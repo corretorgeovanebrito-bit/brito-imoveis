@@ -450,6 +450,70 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
     return { dados };
   }
 
+  // ---------- Assistente: a IA usa as ferramentas do programa ----------
+  async _rodarFerramenta(nome, args) {
+    const f = this.ferramentas && this.ferramentas[nome];
+    if (!f) throw new Error('Ferramenta desconhecida: ' + nome);
+    const r = await f.run(args || {});
+    return r;
+  }
+
+  async assistente({ mensagem, historico }) {
+    const msg = String(mensagem || '').trim().slice(0, 3000);
+    if (!msg) throw new Error('Escreva a mensagem.');
+    const F = this.ferramentas;
+    const lista = Object.values(F).map((f) => `- ${f.nome} [${f.tipo}] ${f.descr} args: ${f.args}`).join('\n');
+    const agora = new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T');
+    const hist = (Array.isArray(historico) ? historico : []).slice(-8).map((h) => `${h.papel === 'ia' ? 'Assistente' : 'Corretor'}: ${String(h.texto || '').slice(0, 600)}`).join('\n');
+    const obs = [];
+    let j = null;
+    for (let i = 0; i < 4; i++) {
+      j = await this.ai.askJson(`Você é o assistente do corretor de imóveis dono do programa "${this.store.config.nomeImobiliaria}" (Brasil, Guaranésia-MG). Fale em português simples, curto e direto. Agora: ${agora} (Brasília, -03:00).
+Você pode CONSULTAR dados e PROPOR ações usando as ferramentas abaixo. Regras:
+- Nunca invente dados (telefone, valor, CPF, endereço). Se faltar algo importante para agir, pergunte na "resposta" e não proponha a ação ainda.
+- Ferramentas [ler] você pede em "consultas"; elas rodam na hora e você recebe o resultado para responder.
+- Ferramentas [interno] e [externo] vão em "propostas" (o corretor aprova). Descreva cada uma em "descricao", em uma frase clara do que vai acontecer.
+- Nunca proponha mensagens em massa nem publicar sem o corretor ter pedido. Dados do dono do imóvel e comissão nunca vão para o público.
+- Se o corretor só perguntou algo, responda com base nas consultas e não proponha nada.
+Ferramentas:
+${lista}
+${hist ? 'Conversa até agora:\n' + hist + '\n' : ''}Mensagem do corretor: "${msg}"
+${obs.length ? 'Resultados das consultas já feitas:\n' + obs.map((o) => `${o.ferramenta}(${JSON.stringify(o.args)}) => ${JSON.stringify(o.resultado).slice(0, 2500)}`).join('\n') + '\n' : ''}Responda SOMENTE JSON: {"resposta":"texto para o corretor","consultas":[{"ferramenta":"","args":{}}],"propostas":[{"ferramenta":"","args":{},"descricao":""}]}. Se ainda precisa consultar, preencha "consultas" e deixe "propostas" vazio.`, { maxTokens: 2500 });
+      const cons = (j && Array.isArray(j.consultas) ? j.consultas : []).filter((c) => F[c.ferramenta] && F[c.ferramenta].tipo === 'ler').slice(0, 4);
+      if (!cons.length || i === 3) break;
+      for (const c of cons) {
+        try { obs.push({ ferramenta: c.ferramenta, args: c.args || {}, resultado: await this._rodarFerramenta(c.ferramenta, c.args) }); }
+        catch (e) { obs.push({ ferramenta: c.ferramenta, args: c.args || {}, resultado: { erro: e.message } }); }
+      }
+    }
+    this.pend = this.pend || new Map();
+    for (const [k, v] of this.pend) if (Date.now() - v.criado > 30 * 60e3) this.pend.delete(k);
+    const auto = this.store.config.assistente.modo === 'interno';
+    const propostas = [];
+    for (const p of (j && Array.isArray(j.propostas) ? j.propostas : []).slice(0, 6)) {
+      const f = F[p.ferramenta];
+      if (!f || f.tipo === 'ler') continue;
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const item = { id, ferramenta: f.nome, tipo: f.tipo, args: p.args || {}, descricao: String(p.descricao || f.descr).slice(0, 300), criado: Date.now() };
+      this.pend.set(id, item);
+      const out = { id, ferramenta: f.nome, tipo: f.tipo, descricao: item.descricao, estado: 'pendente' };
+      if (auto && f.tipo === 'interno') Object.assign(out, await this.assistenteExecutar(id, true));
+      propostas.push(out);
+    }
+    return { resposta: String((j && j.resposta) || 'Não entendi. Pode explicar de outro jeito?').slice(0, 3000), propostas };
+  }
+
+  async assistenteExecutar(id, auto = false) {
+    const item = this.pend && this.pend.get(id);
+    if (!item) throw new Error('Esta ação expirou ou já foi feita. Peça de novo.');
+    this.pend.delete(id);
+    try {
+      const r = await this._rodarFerramenta(item.ferramenta, item.args);
+      return { estado: 'feito', resultado: r && typeof r === 'object' ? r : { resumo: String(r || 'Feito.') } };
+    } catch (e) { return { estado: 'erro', erro: e.message }; }
+  }
+  assistenteIgnorar(id) { return !!(this.pend && this.pend.delete(id)); }
+
   async compromissoIA(txt) {
     const { Agenda } = require('./agenda');
     const agora = new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T');

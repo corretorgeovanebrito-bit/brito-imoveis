@@ -23,7 +23,7 @@ function publicConfig(store) {
       openaiKey: mask(a.openaiKey), openaiModel: a.openaiModel, openaiQuickModel: a.openaiQuickModel,
       metaKey: mask(a.metaKey), metaModel: a.metaModel, metaQuickModel: a.metaQuickModel },
     limiteMensalUSD: c.limiteMensalUSD, baseCidade: c.baseCidade, precos: c.precos, raioPadrao: c.raioPadrao,
-    nomeImobiliaria: c.nomeImobiliaria, whatsappImobiliaria: c.whatsappImobiliaria, empresa: c.empresa, redes: c.redes, aparencia: c.aparencia, backup: c.backup,
+    nomeImobiliaria: c.nomeImobiliaria, whatsappImobiliaria: c.whatsappImobiliaria, empresa: c.empresa, redes: c.redes, aparencia: c.aparencia, backup: c.backup, assistente: c.assistente,
     youtube: { apiKey: mask(c.youtube.apiKey), canais: c.youtube.canais, videosPorCanal: c.youtube.videosPorCanal },
     metaPerfil: { token: mask(c.metaPerfil.token), pageId: c.metaPerfil.pageId, igId: c.metaPerfil.igId },
   };
@@ -50,6 +50,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
   const imv = new Imoveis(store, dataDir);
   const agenda = new Agenda(store);
   const bk = new Backup(store, dataDir);
+  act.ferramentas = require('./ferramentas').criar({ store, act, imv, agenda });
   if (agendador) store.onSave = () => bk.agendar();
   const server = http.createServer(async (req, res) => {
     try {
@@ -100,6 +101,9 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       }
       if (m === 'POST' && p === '/api/varredura') return json(res, 200, { resumo: await act.scan(await body(req)) });
       if (m === 'POST' && p === '/api/mensagem') { const b = await body(req); return json(res, 200, await act.message(b.nome, b.instrucao)); }
+      if (m === 'POST' && p === '/api/assistente') return json(res, 200, await act.assistente(await body(req)));
+      if (m === 'POST' && p === '/api/assistente/executar') return json(res, 200, await act.assistenteExecutar((await body(req)).id));
+      if (m === 'POST' && p === '/api/assistente/ignorar') return json(res, 200, { ok: act.assistenteIgnorar((await body(req)).id) });
       if (m === 'POST' && p === '/api/comando') return json(res, 200, await act.command((await body(req)).texto || ''));
       if (m === 'POST' && p === '/api/config') {
         const b = await body(req);

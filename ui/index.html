@@ -110,7 +110,15 @@ input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(
 <div id="banner"></div>
 
 <section id="t-ia" hidden>
- <div class="card">
+ <div class="card" id="as-card">
+  <div class="row" style="justify-content:space-between;align-items:center"><b>Assistente</b>
+   <label class="row" style="gap:6px;margin:0;font-size:12px">Ações do programa:<select id="as-modo"><option value="perguntar">Perguntar antes de tudo</option><option value="interno">Fazer sozinho o que é interno</option></select></label></div>
+  <div class="mu">Pergunte ou mande fazer qualquer coisa do programa. Eu proponho e você libera com um toque. O que vai para o público (publicar, responder comentário) ou gasta crédito de IA sempre pede a sua permissão.</div>
+  <div id="as-chat" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow-y:auto"></div>
+  <div class="row" id="as-sug" style="margin-top:8px;gap:6px;flex-wrap:wrap"></div>
+  <div class="row" style="margin-top:8px;gap:8px;align-items:flex-end"><textarea id="as-txt" rows="2" style="flex:1;min-height:48px" placeholder="Ex.: quais compradores de sítio eu tenho? / marca visita amanhã às 9h com o João / publica o sítio da Dona Lúcia no Facebook"></textarea><button class="b p" id="as-go">Enviar</button></div>
+ </div>
+ <div class="card" hidden>
   <b>Dê um comando</b>
   <div class="mu">Ex.: "Cadastra o João Silva, quer comprar sítio de até 5 alqueires perto de Guaxupé, telefone 35 99999-1234, orçamento 800 mil, e prepara uma mensagem pra ele".</div>
   <textarea id="c-txt" style="margin-top:8px" placeholder="O que você quer fazer?"></textarea>
@@ -506,7 +514,7 @@ function render(){
  if(tab==="parc"){const f=$("pa-f").value;const L=recs.filter(r=>isParc(r)&&!r.descartado&&(!f||(r.parceria||"possivel")===f));$("parc").replaceChildren(...(L.length?L.map(r=>card(r)):[h("div",{class:"card mu"},"Nenhum parceiro ainda. A busca traz corretores que procuram imóvel para cliente, e você também pode adicionar acima.")]))}
  if(tab==="cart"){const L=segmentos("cart",recs.filter(r=>r.origem!=="varredura"&&!isParc(r)));$("cart").replaceChildren(...(L.length?L.map(r=>card(r,true)):[h("div",{class:"card mu"},"Carteira vazia. Cadastre clientes e imóveis acima.")]))}
  if(tab==="scan")savedList();
- if(tab==="match")renderMatch();if(tab==="ctr")ctrInit();if(tab==="imv")ivRender();if(tab==="red")rdRender();if(tab==="ag")agRender();if(tab==="cfg")cfgExtras()}
+ if(tab==="match")renderMatch();if(tab==="ctr")ctrInit();if(tab==="imv")ivRender();if(tab==="red")rdRender();if(tab==="ag")agRender();if(tab==="cfg")cfgExtras();if(tab==="ia"){asInit();if(window.CFG&&CFG.assistente)$("as-modo").value=CFG.assistente.modo}}
 
 async function renderMatch(){const box=$("match");let m;try{m=await api("GET","/api/cruzamentos"+mq())}catch(e){box.replaceChildren(h("div",{class:"card mu"},e.message));return}
  if(m.erro){box.replaceChildren(h("div",{class:"card mu"},m.erro));return}
@@ -535,6 +543,22 @@ async function saveSearch(){const nome=prompt("Nome da busca:","Sítios perto de
 async function comentarios(rota,out,label){const box=$("y-out");box.replaceChildren(h("div",{class:"mu",style:"margin-top:8px"},"Lendo "+label+"..."));
  try{const j=await api("POST",rota,{});box.replaceChildren(h("div",{style:"margin-top:8px"},(j.lidos!=null?j.lidos+" comentário(s) lido(s). ":"")+(j.semResposta!=null?j.semResposta+" sem resposta. ":"")+j.novo+" novo(s) interessado(s)"+(j.parceiro?", "+j.parceiro+" possível(is) parceiro(s)":"")+".",...(j.erros||[]).map(e=>h("div",{class:"mu"},"⚠️ "+e))));await load()}catch(e){box.replaceChildren(h("div",{class:"mu",style:"margin-top:8px"},e.message))}}
 
+let ASH=[];
+const ASSUG=["O que tenho na agenda esta semana?","Quais compradores de sítio eu tenho?","Quais imóveis estão sem anúncio?","Faz um resumo do meu dia"];
+function asBolha(papel,...kids){return h("div",{style:"align-self:"+(papel==="eu"?"flex-end":"flex-start")+";max-width:92%;padding:10px 13px;border-radius:14px;white-space:pre-wrap;"+(papel==="eu"?"background:var(--ac);color:#fff;border-bottom-right-radius:4px":"background:var(--ac2);border-bottom-left-radius:4px")},...kids)}
+function asProposta(p){const box=h("div",{style:"margin-top:8px;padding:10px;border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx)"});
+ const mostrar=(j)=>{box.replaceChildren(h("div",null,(j.estado==="feito"?"✅ ":"⚠️ ")+(j.estado==="feito"?(j.resultado.resumo||"Feito."):j.erro)),...(j.estado==="feito"&&j.resultado.texto?[h("textarea",{rows:"4",style:"margin-top:6px",readonly:""},"")]:[]),...(j.estado==="feito"&&j.resultado.link?[h("a",{class:"b sm",href:j.resultado.link,target:"_blank",rel:"noopener",style:"margin-top:6px"},"Abrir no WhatsApp")]:[]));const ta=box.querySelector("textarea");if(ta)ta.value=j.resultado.texto;if(j.estado==="feito")load()};
+ const rot={interno:"Ação no programa",externo:"Vai para fora do programa"}[p.tipo];
+ if(p.estado!=="pendente"){mostrar(p);return box}
+ box.append(h("div",{style:"font-size:12px;opacity:.7"},rot),h("div",{style:"margin:2px 0 8px"},p.descricao),h("div",{class:"row",style:"gap:6px"},
+  h("button",{class:"b p sm",onclick:async e=>{e.target.disabled=true;try{mostrar(await api("POST","/api/assistente/executar",{id:p.id}))}catch(x){box.replaceChildren(h("div",null,"⚠️ "+x.message))}}},"Permitir"),
+  h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/assistente/ignorar",{id:p.id});box.replaceChildren(h("div",{class:"mu"},"Ignorado."))}},"Ignorar")));return box}
+async function asEnviar(t){t=(t||$("as-txt").value).trim();if(!t)return;$("as-txt").value="";$("as-sug").hidden=true;const chat=$("as-chat");chat.append(asBolha("eu",t));const esp=asBolha("ia","Pensando...");chat.append(esp);chat.scrollTop=1e9;$("as-go").disabled=true;
+ try{const j=await api("POST","/api/assistente",{mensagem:t,historico:ASH});ASH.push({papel:"eu",texto:t},{papel:"ia",texto:j.resposta});esp.replaceWith(asBolha("ia",j.resposta,...j.propostas.map(asProposta)))}catch(e){esp.replaceWith(asBolha("ia","⚠️ "+e.message))}$("as-go").disabled=false;chat.scrollTop=1e9}
+function asInit(){if($("as-go").onclick)return;$("as-go").onclick=()=>asEnviar();$("as-txt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();asEnviar()}});
+ $("as-sug").replaceChildren(...ASSUG.map(s=>h("button",{class:"b sm",onclick:()=>asEnviar(s)},s)));
+ $("as-modo").onchange=async()=>{try{await api("POST","/api/config",{assistente:{modo:$("as-modo").value}});CFG.assistente={modo:$("as-modo").value};toast("Salvo")}catch(e){toast(e.message)}};
+ if(!ASH.length)$("as-chat").append(asBolha("ia","Oi! Sou seu assistente. Posso consultar seus dados, cadastrar, agendar, montar contratos e preparar publicações. O que você precisa?"))}
 function reduzir(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=()=>rej(new Error("Não consegui ler o arquivo"));fr.onload=()=>{const img=new Image();img.onerror=()=>rej(new Error("Imagem inválida"));img.onload=()=>{const k=Math.min(1,1800/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.88))};img.src=fr.result};fr.readAsDataURL(file)})}
 async function sendPrint(){const f=$("p-file").files[0];if(!f){toast("Escolha uma imagem");return}const out=$("c-out");$("p-go").disabled=true;out.replaceChildren(h("div",{class:"card mu"},"Lendo a imagem..."));
  try{const j=await api("POST","/api/print",{imagem:await reduzir(f),dataPost:$("p-data").value});out.replaceChildren(h("div",{class:"card"},"✅ "+j.novo+" interessado(s) e "+j.parceiro+" possível(is) parceiro(s) cadastrados"+(j.ignorados?" ("+j.ignorados+" ignorado(s): repetidos ou sem interesse)":"")+"."));$("p-file").value="";await load()}catch(e){out.replaceChildren(h("div",{class:"card mu"},e.message))}$("p-go").disabled=false}

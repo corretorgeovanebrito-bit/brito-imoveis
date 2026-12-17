@@ -39,7 +39,15 @@ function fakeFetch(url, opts) {
   const body = JSON.parse(opts.body);
   const p = typeof body.messages[0].content === 'string' ? body.messages[0].content : body.messages[0].content.find((c) => c.type === 'text').text;
   let text = 'ok';
-  if (p.includes('PUBLICAÇÕES PÚBLICAS')) {
+  if (p.includes('assistente do corretor')) {
+    const msg = /Mensagem do corretor: "([^"]*)"/.exec(p)[1];
+    const depois = p.includes('Resultados das consultas');
+    if (msg.startsWith('quantos')) text = JSON.stringify(depois ? { resposta: 'Você tem registros no programa.', consultas: [], propostas: [] } : { resposta: '', consultas: [{ ferramenta: 'resumo_geral', args: {} }], propostas: [] });
+    else if (msg.startsWith('marca')) text = JSON.stringify({ resposta: 'Posso marcar.', consultas: [], propostas: [{ ferramenta: 'criar_compromisso', args: { titulo: 'Visita teste IA', tipo: 'visita', quando: new Date(Date.now() + 72 * 3600e3).toISOString() }, descricao: 'Marcar visita' }] });
+    else if (msg.startsWith('publica')) text = JSON.stringify({ resposta: 'Vou publicar.', consultas: [], propostas: [{ ferramenta: 'publicar_facebook', args: { imovelId: msg.split(' ')[1], texto: 'Sítio lindo', comFotos: false }, descricao: 'Publicar no Facebook' }] });
+    else if (msg.startsWith('cadastra')) text = JSON.stringify({ resposta: 'Cadastrando.', consultas: [], propostas: [{ ferramenta: 'cadastrar_pessoa', args: { nome: 'Pessoa da IA', tipo: 'quer_comprar', imovel: 'casa', cidade: 'Guaranésia MG' }, descricao: 'Cadastrar' }, { ferramenta: 'apagar_tudo', args: {}, descricao: 'x' }] });
+    else text = JSON.stringify({ resposta: 'Não entendi.', consultas: [], propostas: [] });
+  } else if (p.includes('PUBLICAÇÕES PÚBLICAS')) {
     text = 'Achei:\n```json\n' + JSON.stringify({ resultados: [
       { nome: 'Pedro', tipoNegocio: 'quer_vender', tipoImovel: 'sitio', cidade: 'Guaxupé', uf: 'MG', areaAlqueires: 3, preco: 700000, resumo: 'Vendo sítio', contato: '35 98888-1111', link: 'https://facebook.com/post/1', dataPublicacao: hoje, intencao: 'alta', sinal: 'vendo', corretor: false },
       { nome: 'Imob X', tipoNegocio: 'quer_vender', tipoImovel: 'casa', cidade: 'Guaxupé', uf: 'MG', link: 'https://olx.com/2', corretor: true },
@@ -268,6 +276,33 @@ function fakeFetch(url, opts) {
   store.setConfig({ backup: { pasta: path.join(nuvem, 'nao-existe') } });
   assert.ok(/Não achei a pasta/.test((await call('POST', '/api/backup/agora')).j.erro));
   store.setConfig({ backup: { pasta: '' } });
+  // Assistente com ferramentas
+  const as1 = (await call('POST', '/api/assistente', { mensagem: 'quantos registros tenho?' })).j;
+  assert.ok(as1.resposta.includes('registros') && as1.propostas.length === 0);
+  const as2 = (await call('POST', '/api/assistente', { mensagem: 'marca visita amanhã' })).j;
+  assert.strictEqual(as2.propostas[0].estado, 'pendente');
+  assert.strictEqual((await call('GET', '/api/agenda')).j.eventos.some((e) => e.titulo === 'Visita teste IA'), false, 'nada acontece sem permissão');
+  const ex2 = (await call('POST', '/api/assistente/executar', { id: as2.propostas[0].id })).j;
+  assert.strictEqual(ex2.estado, 'feito');
+  assert.ok((await call('GET', '/api/agenda')).j.eventos.some((e) => e.titulo === 'Visita teste IA'));
+  assert.strictEqual((await call('POST', '/api/assistente/executar', { id: as2.propostas[0].id })).status, 400, 'não executa duas vezes');
+  const imA = (await call('POST', '/api/imoveis', { tipo: 'sitio', titulo: 'Sítio do assistente', cidade: 'Guaxupé MG', preco: 500000 })).j.imovel;
+  store.setConfig({ assistente: { modo: 'interno' } });
+  const nPosts = graphPosts.length;
+  const as3 = (await call('POST', '/api/assistente', { mensagem: 'publica ' + imA.id })).j;
+  assert.strictEqual(as3.propostas[0].estado, 'pendente', 'externo sempre pede permissão');
+  assert.strictEqual(graphPosts.length, nPosts);
+  const ex3 = (await call('POST', '/api/assistente/executar', { id: as3.propostas[0].id })).j;
+  assert.strictEqual(ex3.estado, 'feito'); assert.strictEqual(graphPosts.length, nPosts + 1);
+  const as4 = (await call('POST', '/api/assistente', { mensagem: 'cadastra a pessoa' })).j;
+  assert.strictEqual(as4.propostas.length, 1, 'ferramenta inventada é ignorada');
+  assert.strictEqual(as4.propostas[0].estado, 'feito', 'modo interno faz sozinho');
+  assert.ok((await call('GET', '/api/registros')).j.registros.some((r) => r.nome === 'Pessoa da IA'));
+  store.setConfig({ assistente: { modo: 'perguntar' } });
+  const as5 = (await call('POST', '/api/assistente', { mensagem: 'cadastra a pessoa 2' })).j;
+  assert.strictEqual(as5.propostas[0].estado, 'pendente');
+  assert.strictEqual((await call('POST', '/api/assistente/ignorar', { id: as5.propostas[0].id })).j.ok, true);
+  await call('DELETE', '/api/imoveis/' + imA.id);
   // página de captação
   store.data.config.whatsappImobiliaria = '';
   const cap0 = (await call('GET', '/api/captacao')).j;

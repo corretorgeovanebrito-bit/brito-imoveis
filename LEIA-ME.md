@@ -66,3 +66,6 @@ Com o conector, você pode pedir: cadastrar imóvel, criar compromisso ("visita 
 ## Aparência e backup na nuvem
 **Configurações → Aparência:** escolha um tema pronto ou as suas cores, o nome e a foto do topo.
 **Configurações → Backup na nuvem:** instale o "Google Drive para computador" (ou OneDrive/Dropbox), abra o programa, escolha a pasta do Drive e toque em "Salvar e fazer backup agora". Depois disso a cópia é automática (a cada alteração e uma por dia, guardando 30 dias). As chaves de API não vão para a nuvem. Para restaurar num computador novo: instale o programa, escolha a mesma pasta e toque em "Restaurar do backup".
+
+## Assistente (IA que usa o programa todo)
+Na aba **Assistente** você conversa: pergunta (agenda, compradores, imóveis, resumo) ou manda fazer (cadastrar, agendar, montar contrato, escrever legendas e mensagens, publicar no Facebook, rodar busca). A IA propõe e você toca em **Permitir**. Em "Ações do programa" você pode deixar que ela faça sozinha o que é só interno. Publicar, responder comentário e rodar busca (gasta crédito) sempre pedem permissão.

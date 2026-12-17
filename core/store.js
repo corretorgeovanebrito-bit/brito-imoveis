@@ -20,6 +20,7 @@ const DEFAULT_CONFIG = {
   nomeImobiliaria: 'Brito Imóveis',
   whatsappImobiliaria: '',
   empresa: { razao: 'J. V. DE BRITO INTERMEDIACOES IMOBILIARIAS LTDA', fantasia: 'Brito Imóveis', cnpj: '58.786.306/0001-03', creci: 'MGJ0010781', resp: 'GEOVANE LUIS DE BRITO', creciResp: 'MGF0031541', representante: 'GEOVANE LUIS DE BRITO, corretor de imóveis', endereco: '', cidade: 'Guaranésia/MG', foro: 'Guaranésia/MG', telefone: '', email: '', pix: '' },
+  assistente: { modo: 'perguntar' },
   aparencia: { cor: '', cor2: '', nome: '', foto: 0 },
   backup: { pasta: '', ativo: true, ultimo: '', erro: '', fotosCopiadas: 0 },
   agenda: { lembretes: [1440, 60], avisarContato: true, telefones: [] },
@@ -48,6 +49,7 @@ class Store {
         this.data.config = { ...DEFAULT_CONFIG, ...(d.config || {}),
           ai: { ...DEFAULT_CONFIG.ai, ...((d.config || {}).ai || {}) },
           precos: { ...DEFAULT_CONFIG.precos, ...((d.config || {}).precos || {}) },
+          assistente: { ...DEFAULT_CONFIG.assistente, ...((d.config || {}).assistente || {}) },
           aparencia: { ...DEFAULT_CONFIG.aparencia, ...((d.config || {}).aparencia || {}) },
           backup: { ...DEFAULT_CONFIG.backup, ...((d.config || {}).backup || {}) },
           agenda: { ...DEFAULT_CONFIG.agenda, ...((d.config || {}).agenda || {}) },
@@ -112,6 +114,7 @@ class Store {
     if (typeof patch.nomeImobiliaria === 'string') c.nomeImobiliaria = patch.nomeImobiliaria;
     if (typeof patch.whatsappImobiliaria === 'string') c.whatsappImobiliaria = patch.whatsappImobiliaria;
     if (patch.empresa) { const e = { ...c.empresa }; for (const k of Object.keys(DEFAULT_CONFIG.empresa)) if (typeof patch.empresa[k] === 'string') e[k] = patch.empresa[k].trim(); c.empresa = e; }
+    if (patch.assistente && ['perguntar', 'interno'].includes(patch.assistente.modo)) c.assistente = { modo: patch.assistente.modo };
     if (patch.aparencia) {
       const a = { ...c.aparencia }, hex = (v) => (/^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : '');
       if (typeof patch.aparencia.cor === 'string') a.cor = hex(patch.aparencia.cor);
