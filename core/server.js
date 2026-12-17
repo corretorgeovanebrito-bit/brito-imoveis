@@ -1,0 +1,154 @@
+'use strict';
+// Servidor local (só no seu computador, 127.0.0.1). Atende a interface e o conector MCP.
+// Protegido por token e checagem do Host para que nenhum site aberto no navegador consiga usá-lo.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { Store } = require('./store');
+const { AI } = require('./ai');
+const { Actions } = require('./actions');
+const L = require('./logic');
+const { paginaCaptacao } = require('./captacao');
+
+function mask(k) { return k ? '••••' + k.slice(-4) : ''; }
+
+function publicConfig(store) {
+  const c = store.config, a = c.ai;
+  return {
+    ai: { provider: a.provider, claudeKey: mask(a.claudeKey), claudeModel: a.claudeModel, claudeQuickModel: a.claudeQuickModel,
+      openaiKey: mask(a.openaiKey), openaiModel: a.openaiModel, openaiQuickModel: a.openaiQuickModel,
+      metaKey: mask(a.metaKey), metaModel: a.metaModel, metaQuickModel: a.metaQuickModel },
+    limiteMensalUSD: c.limiteMensalUSD, baseCidade: c.baseCidade, precos: c.precos, raioPadrao: c.raioPadrao,
+    nomeImobiliaria: c.nomeImobiliaria, whatsappImobiliaria: c.whatsappImobiliaria,
+    youtube: { apiKey: mask(c.youtube.apiKey), canais: c.youtube.canais, videosPorCanal: c.youtube.videosPorCanal },
+    metaPerfil: { token: mask(c.metaPerfil.token), pageId: c.metaPerfil.pageId, igId: c.metaPerfil.igId },
+  };
+}
+
+function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui'), fetchImpl, agendador = false, onAviso, updater, mcp } = {}) {
+  const store = new Store(dataDir);
+  const ai = new AI(store, fetchImpl);
+  const act = new Actions(store, ai, fetchImpl);
+  if (onAviso) { const orig = store.addAviso.bind(store); store.addAviso = (t, k) => { orig(t, k); try { onAviso(t, k); } catch (e) {} }; }
+  let listenPort = port;
+
+  const json = (res, code, obj) => {
+    const b = JSON.stringify(obj);
+    res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+    res.end(b);
+  };
+  const body = (req, max = 2e6) => new Promise((resolve, reject) => {
+    let d = '';
+    req.on('data', (c) => { d += c; if (d.length > max) { reject(new Error('Corpo grande demais')); req.destroy(); } });
+    req.on('end', () => { try { resolve(d ? JSON.parse(d) : {}); } catch (e) { reject(new Error('JSON inválido')); } });
+  });
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      const host = (req.headers.host || '').toLowerCase();
+      if (host !== `127.0.0.1:${listenPort}` && host !== `localhost:${listenPort}`) { res.writeHead(403); return res.end('host'); }
+      const url = new URL(req.url, 'http://127.0.0.1');
+
+      if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
+        const html = fs.readFileSync(path.join(uiDir, 'index.html'), 'utf8').replace('__BM_TOKEN__', store.token);
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+        return res.end(html);
+      }
+      if (req.method === 'GET' && url.pathname === '/logo.png') {
+        res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=86400' });
+        return res.end(fs.readFileSync(path.join(uiDir, 'logo.png')));
+      }
+      if (!url.pathname.startsWith('/api/')) { res.writeHead(404); return res.end(); }
+      if (req.headers['x-bm-token'] !== store.token) return json(res, 401, { erro: 'não autorizado' });
+
+      const p = url.pathname, m = req.method;
+      if (m === 'GET' && p === '/api/estado') {
+        return json(res, 200, { mcp: mcp || null, versao: require('../package.json').version, registros: act.list(), config: publicConfig(store), uso: store.usage(), etapas: L.ETAPAS, tipos: L.TIPOS, cidades: L.CITIES.map((c) => c[0] + ' ' + c[1]) });
+      }
+      if (m === 'GET' && p === '/api/registros') {
+        const q = Object.fromEntries(url.searchParams);
+        return json(res, 200, { registros: act.list(q) });
+      }
+      if (m === 'POST' && p === '/api/registros') return json(res, 200, { registro: await act.save(await body(req)) });
+      if (m === 'DELETE' && p.startsWith('/api/registros/')) return json(res, 200, { ok: store.remove(decodeURIComponent(p.split('/').pop())) });
+      if (m === 'POST' && p === '/api/etapa') { const b = await body(req); return json(res, 200, { registro: act.setEtapa(b.nome, b.etapa) }); }
+      if (m === 'GET' && p === '/api/cruzamentos') {
+        const q = Object.fromEntries(url.searchParams);
+        return json(res, 200, act.matches({ ...q, carteira: q.carteira !== '0', leads: q.leads !== '0' }));
+      }
+      if (m === 'POST' && p === '/api/varredura') return json(res, 200, { resumo: await act.scan(await body(req)) });
+      if (m === 'POST' && p === '/api/mensagem') { const b = await body(req); return json(res, 200, await act.message(b.nome, b.instrucao)); }
+      if (m === 'POST' && p === '/api/comando') return json(res, 200, await act.command((await body(req)).texto || ''));
+      if (m === 'POST' && p === '/api/config') {
+        const b = await body(req);
+        const ai2 = b.ai || {};
+        const isMasked = (v) => typeof v === 'string' && (v === '' || v.startsWith('••••'));
+        if (b.youtube && isMasked(b.youtube.apiKey)) delete b.youtube.apiKey;
+        if (b.metaPerfil && isMasked(b.metaPerfil.token)) delete b.metaPerfil.token;
+        for (const k of ['claudeKey', 'openaiKey', 'metaKey']) if (typeof ai2[k] === 'string' && (ai2[k] === '' || ai2[k].startsWith('••••'))) delete ai2[k];
+        store.setConfig({ ...b, ai: ai2 });
+        return json(res, 200, { config: publicConfig(store) });
+      }
+      if (m === 'POST' && p === '/api/testar-ia') {
+        const t = await ai.ask('Responda apenas: ok', { quick: true, maxTokens: 20 });
+        return json(res, 200, { ok: true, resposta: t.trim().slice(0, 40) });
+      }
+      if (p.startsWith('/api/atualizacao')) {
+        const semUpdater = { estado: 'indisponivel', atual: require('../package.json').version };
+        if (m === 'GET' && p === '/api/atualizacao') return json(res, 200, updater ? updater.status() : semUpdater);
+        if (!updater) return json(res, 200, semUpdater);
+        if (m === 'POST' && p === '/api/atualizacao/verificar') return json(res, 200, await updater.verificar());
+        if (m === 'POST' && p === '/api/atualizacao/baixar') return json(res, 200, await updater.baixar());
+        if (m === 'POST' && p === '/api/atualizacao/instalar') { json(res, 200, { ok: true }); setTimeout(() => updater.instalar(), 300); return; }
+      }
+      if (m === 'GET' && p === '/api/avisos') return json(res, 200, { avisos: store.data.avisos, naoLidos: store.data.avisos.filter((a) => !a.lido).length });
+      if (m === 'POST' && p === '/api/avisos/lidos') { store.marcarAvisosLidos(); return json(res, 200, { ok: true }); }
+      if (m === 'POST' && p === '/api/descartar') { const b = await body(req); return json(res, 200, { registro: act.setDescartado(b.id, b.descartado !== false) }); }
+      if (m === 'POST' && p === '/api/parceria') { const b = await body(req); return json(res, 200, { registro: act.setParceria(b.id, b.parceria) }); }
+      if (m === 'GET' && p === '/api/buscas') return json(res, 200, { buscas: store.buscas });
+      if (m === 'POST' && p === '/api/buscas') return json(res, 200, { busca: act.salvarBusca(await body(req)) });
+      if (m === 'DELETE' && p.startsWith('/api/buscas/')) { act.apagarBusca(decodeURIComponent(p.split('/').pop())); return json(res, 200, { ok: true }); }
+      if (m === 'POST' && /^\/api\/buscas\/[^/]+\/rodar$/.test(p)) return json(res, 200, { resumo: await act.rodarBusca(decodeURIComponent(p.split('/')[3])) });
+      if (m === 'POST' && p === '/api/print') return json(res, 200, await act.fromImage(await body(req, 14e6)));
+      if (m === 'POST' && p === '/api/youtube') { const b = await body(req); return json(res, 200, await act.youtube(Array.isArray(b.extra) ? b.extra : [])); }
+      if (m === 'POST' && p === '/api/meta-comentarios') return json(res, 200, await act.comentariosSemResposta());
+      if (m === 'GET' && p === '/api/captacao') {
+        const c = store.config;
+        let logo = '';
+        try { logo = 'data:image/png;base64,' + fs.readFileSync(path.join(uiDir, 'logo-pequena.png')).toString('base64'); } catch (e) {}
+        return json(res, 200, { html: paginaCaptacao({ nome: c.nomeImobiliaria, whatsapp: c.whatsappImobiliaria, logoDataUrl: logo }), semWhatsapp: !c.whatsappImobiliaria });
+      }
+      json(res, 404, { erro: 'rota não existe' });
+    } catch (e) {
+      json(res, 400, { erro: e.message || String(e) });
+    }
+  });
+
+  return new Promise((resolve, reject) => {
+    const tryListen = (pt, left) => {
+      listenPort = pt;
+      server.once('error', (e) => { if (e.code === 'EADDRINUSE' && left > 0) tryListen(pt + 1, left - 1); else reject(e); });
+      server.listen(pt, '127.0.0.1', () => {
+        server.removeAllListeners('error');
+        // O conector MCP lê este arquivo para saber porta e token.
+        fs.writeFileSync(path.join(dataDir, 'conexao.json'), JSON.stringify({ porta: pt, token: store.token }), { mode: 0o600 });
+        let timer = null;
+        if (agendador) {
+          const tick = () => act.rodarBuscasVencidas().catch(() => {});
+          timer = setInterval(tick, 10 * 60 * 1000);
+          setTimeout(tick, 15000);
+          server.on('close', () => clearInterval(timer));
+        }
+        resolve({ server, port: pt, store, act, ai });
+      });
+    };
+    tryListen(port, 10);
+  });
+}
+
+module.exports = { start };
+
+if (require.main === module) {
+  const dir = process.env.BRITO_DATA_DIR || path.join(process.env.APPDATA || path.join(require('os').homedir(), '.config'), 'brito-imoveis');
+  start({ dataDir: dir }).then((r) => console.log('Brito Imóveis em http://127.0.0.1:' + r.port));
+}

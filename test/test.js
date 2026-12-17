@@ -1,0 +1,245 @@
+'use strict';
+// Teste de ponta a ponta com uma IA falsa (não gasta nada e não usa internet).
+const assert = require('assert');
+const os = require('os');
+const fs = require('fs');
+const path = require('path');
+const { spawn } = require('child_process');
+const { start } = require('../core/server');
+const L = require('../core/logic');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brito-'));
+const hoje = new Date().toISOString().slice(0, 10);
+
+const ytVideo = 'abcdefghijk';
+function fakeFetch(url, opts) {
+  if (String(url).includes('googleapis.com/youtube')) {
+    const u = new URL(url);
+    let j = {};
+    if (u.pathname.endsWith('/channels')) j = { items: [{ contentDetails: { relatedPlaylists: { uploads: 'UU1' } } }] };
+    else if (u.pathname.endsWith('/playlistItems')) j = { items: [{ snippet: { title: 'Fazenda à venda', resourceId: { videoId: ytVideo } } }] };
+    else if (u.pathname.endsWith('/commentThreads')) j = { items: [
+      { id: 'c1', snippet: { totalReplyCount: 0, topLevelComment: { snippet: { authorDisplayName: 'Luiz', textDisplay: 'Qual o valor? Tenho interesse', publishedAt: new Date().toISOString() } } } },
+      { id: 'c2', snippet: { totalReplyCount: 0, topLevelComment: { snippet: { authorDisplayName: 'Zé', textDisplay: 'Que lindo!', publishedAt: new Date().toISOString() } } } } ] };
+    return Promise.resolve({ ok: true, status: 200, json: async () => j });
+  }
+  if (String(url).includes('graph.facebook.com')) {
+    const u = new URL(url);
+    const j = u.pathname.endsWith('/posts')
+      ? { data: [{ id: 'p1', message: 'Sítio à venda', permalink_url: 'https://facebook.com/p1', comments: { data: [
+          { id: 'k1', message: 'Quanto é? Me chama', created_time: new Date().toISOString(), from: { id: '9', name: 'Rita' }, comments: { data: [] } },
+          { id: 'k2', message: 'Quero saber o valor', created_time: new Date().toISOString(), from: { id: '8', name: 'Sônia' }, comments: { data: [{ from: { id: 'PAGE1' } }] } } ] } }] }
+      : { data: [{ id: 'm1', caption: 'Chácara', permalink: 'https://instagram.com/p/m1/', comments: { data: [
+          { id: 'i1', text: 'valor?', timestamp: new Date().toISOString(), username: 'beto', replies: { data: [] } },
+          { id: 'i2', text: 'tenho interesse', timestamp: new Date().toISOString(), username: 'cida', replies: { data: [{ username: 'brito' }] } } ] } }] };
+    return Promise.resolve({ ok: true, status: 200, json: async () => j });
+  }
+  const body = JSON.parse(opts.body);
+  const p = typeof body.messages[0].content === 'string' ? body.messages[0].content : body.messages[0].content.find((c) => c.type === 'text').text;
+  let text = 'ok';
+  if (p.includes('PUBLICAÇÕES PÚBLICAS')) {
+    text = 'Achei:\n```json\n' + JSON.stringify({ resultados: [
+      { nome: 'Pedro', tipoNegocio: 'quer_vender', tipoImovel: 'sitio', cidade: 'Guaxupé', uf: 'MG', areaAlqueires: 3, preco: 700000, resumo: 'Vendo sítio', contato: '35 98888-1111', link: 'https://facebook.com/post/1', dataPublicacao: hoje, intencao: 'alta', sinal: 'vendo', corretor: false },
+      { nome: 'Imob X', tipoNegocio: 'quer_vender', tipoImovel: 'casa', cidade: 'Guaxupé', uf: 'MG', link: 'https://olx.com/2', corretor: true },
+      { nome: 'Sem link', tipoNegocio: 'quer_vender', link: 'http://ruim' } ] }) + '\n```';
+  } else if (p.includes('captura de tela')) {
+    assert.ok(Array.isArray(body.messages[0].content) && body.messages[0].content[0].type === 'image', 'imagem deve ir no pedido');
+    text = JSON.stringify({ resultados: [
+      { nome: 'Tiago', papel: 'interessado', tipoNegocio: 'quer_comprar', tipoImovel: 'fazenda', cidade: 'Muzambinho', uf: 'MG', contato: '35 97777-0000', resumo: 'Procuro fazenda', intencao: 'alta', sinal: 'procuro fazenda', dataPublicacao: null },
+      { nome: 'Corretor Léo', papel: 'parceiro', corretor: true, tipoNegocio: 'quer_comprar', cidade: 'Guaxupé', uf: 'MG', contato: '35 96666-1111', resumo: 'Tenho cliente para sítio', intencao: 'alta' } ] });
+  } else if (p.includes('Estes são comentários')) {
+    text = JSON.stringify({ interessados: [{ i: 0, tipoNegocio: 'quer_comprar', papel: 'interessado', intencao: 'media', sinal: 'perguntou o valor', contato: '', cidade: 'Guaxupé MG', tipoImovel: 'sitio' }] });
+  } else if (p.includes('Converta o comando')) {
+    text = JSON.stringify({ acoes: [
+      { acao: 'cadastrar', tipo: 'quer_comprar', nome: 'João Silva', contato: '35 99999-1234', imovel: 'sitio', cidade: 'Guaxupé MG', areaMax: 5, preco: 800000 },
+      { acao: 'mensagem', alvo: 'João', instrucao: 'oferecer o sítio do Pedro' } ], resposta: 'feito' });
+  } else if (p.includes('Escreva uma mensagem')) text = 'Olá, tudo bem? Posso ajudar?';
+  return Promise.resolve({ ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text }], usage: { input_tokens: 1000, output_tokens: 200, server_tool_use: { web_search_requests: 2 } } }) });
+}
+
+(async () => {
+  // lógica pura
+  assert.strictEqual(L.findCity('sítio perto de Guaxupé MG')[0], 'Guaxupé');
+  assert.ok(L.dist({ lat: -21.2989, lng: -46.7195 }, { lat: -21.3056, lng: -46.7125 }) < 2);
+  assert.strictEqual(L.scoreOf({ origem: 'varredura', dataPub: hoje, intencao: 'alta', contato: '1', link: 'x' }).f, 'Quente');
+  assert.strictEqual(L.scoreOf({ origem: 'varredura', intencao: 'alta', contato: '1', link: 'x' }).f, 'Incerto');
+
+  const { server, port, store } = await start({ dataDir: dir, port: 48100, fetchImpl: fakeFetch });
+  store.setConfig({ ai: { claudeKey: 'sk-teste' } });
+  const call = async (m, p, b, token = store.token) => {
+    const r = await fetch(`http://127.0.0.1:${port}${p}`, { method: m, headers: { 'x-bm-token': token, 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined });
+    return { status: r.status, j: await r.json() };
+  };
+
+  assert.strictEqual((await call('GET', '/api/estado', null, 'errado')).status, 401);
+  const badHost = await fetch(`http://127.0.0.1:${port}/api/estado`, { headers: { host: 'evil.com', 'x-bm-token': store.token } }).catch(() => null);
+  // (fetch não deixa trocar Host; a checagem é coberta abaixo com http cru)
+  await new Promise((res) => {
+    const req = require('http').request({ host: '127.0.0.1', port, path: '/api/estado', headers: { host: 'evil.com', 'x-bm-token': store.token } }, (r) => { assert.strictEqual(r.statusCode, 403); r.resume(); res(); });
+    req.end();
+  });
+
+  // varredura: 1 lead válido; corretor e link inseguro ignorados
+  const sc = await call('POST', '/api/varredura', { tipo: 'quer_vender', imovel: 'sitio', regiao: 'Guaxupé MG', redes: ['facebook'], langs: ['pt'] });
+  assert.strictEqual(sc.j.resumo[0].novos, 1);
+  assert.strictEqual(sc.j.resumo[0].ignorados, 2);
+  // repetir não duplica
+  const sc2 = await call('POST', '/api/varredura', { tipo: 'quer_vender', regiao: 'Guaxupé MG', redes: ['facebook'] });
+  assert.strictEqual(sc2.j.resumo[0].novos, 0);
+
+  // comando: cadastra o João e prepara mensagem com link do WhatsApp
+  const cmd = await call('POST', '/api/comando', { texto: 'cadastra o João...' });
+  assert.strictEqual(cmd.j.resultados[0].tipo, 'cadastrado');
+  assert.ok(cmd.j.resultados[1].whatsapp.startsWith('https://wa.me/5535999991234?text='), cmd.j.resultados[1].whatsapp);
+
+  // cruzamento: João (compra sítio até 5 alq, R$800k) x Pedro (vende 3 alq, R$700k)
+  const cr = await call('GET', '/api/cruzamentos?base=' + encodeURIComponent('Guaranésia MG') + '&raio=200');
+  assert.strictEqual(cr.j.pares.length, 1);
+  assert.strictEqual(cr.j.pares[0].comprador.nome, 'João Silva');
+  // fora do raio / área não cabe => nenhum
+  const cr2 = await call('GET', '/api/cruzamentos?base=' + encodeURIComponent('Guaranésia MG') + '&raio=1');
+  assert.strictEqual(cr2.j.pares.length, 0);
+
+  // etapa e exclusão
+  assert.strictEqual((await call('POST', '/api/etapa', { nome: 'Pedro', etapa: 'visita' })).j.registro.etapa, 'visita');
+  assert.strictEqual((await call('POST', '/api/etapa', { nome: 'Pedro', etapa: 'xx' })).status, 400);
+
+  // limite de gasto bloqueia a IA
+  store.setConfig({ limiteMensalUSD: 0.0001 });
+  const bloq = await call('POST', '/api/mensagem', { nome: 'Pedro' });
+  assert.strictEqual(bloq.status, 400);
+  assert.ok(/Limite mensal/.test(bloq.j.erro));
+  store.setConfig({ limiteMensalUSD: 30 });
+
+  // chave não vaza pela API
+  const est = await call('GET', '/api/estado');
+  assert.ok(!JSON.stringify(est.j).includes('sk-teste'));
+
+  // ---------- recursos novos ----------
+  assert.ok(L.cidadesProximas('Guaranésia MG', 60, 5).includes('Guaxupé MG'));
+  // busca com parceiros, telefone obrigatório e cidades vizinhas no pedido
+  const prompts = [];
+  const f0 = fakeFetch;
+  const comLog = (url, o) => { try { const b = JSON.parse(o.body); if (typeof b.messages[0].content === 'string') prompts.push(b.messages[0].content); } catch (e) {} return f0(url, o); };
+  const { Actions } = require('../core/actions');
+  const { AI } = require('../core/ai');
+  const act2 = new Actions(store, new AI(store, comLog), comLog);
+  const r1 = await act2.scan({ tipo: 'quer_comprar', regiao: 'Guaranésia MG', raio: 60, redes: ['facebook'], parceiros: true, evitar: 'temporada' });
+  assert.ok(prompts.some((q) => q.includes('Guaxupé MG') && q.includes('temporada') && q.includes('CORRETORES')));
+  assert.strictEqual(r1[0].novos, 0); // o resultado do teste é repetido (mesmo link)
+  // avaliação de imóvel: pedido certo e tipo aceito ao salvar
+  prompts.length = 0;
+  await act2.scan({ tipo: 'quer_avaliar', regiao: 'Guaxupé MG', redes: ['instagram'] });
+  assert.ok(prompts.some((q) => q.includes('PRECISAM AVALIAR UM IMÓVEL') && q.includes('avaliador')));
+  const av1 = await act2.save({ nome: 'Dona Célia', tipo: 'quer_avaliar', cidade: 'Guaxupé MG', contato: '35 93333-4444', origem: 'carteira' });
+  assert.strictEqual(av1.tipo, 'quer_avaliar');
+  await act2.ai; // sem efeito
+  // print: cria interessado e parceiro; repetir não duplica
+  const png = 'data:image/png;base64,' + Buffer.from('x').toString('base64');
+  const pr = await call('POST', '/api/print', { imagem: png, dataPost: hoje });
+  assert.strictEqual(pr.j.novo, 1); assert.strictEqual(pr.j.parceiro, 1);
+  const pr2 = await call('POST', '/api/print', { imagem: png });
+  assert.strictEqual(pr2.j.novo + pr2.j.parceiro, 0); // repetidos pelo telefone
+  assert.strictEqual((await call('POST', '/api/print', { imagem: 'texto' })).status, 400);
+  const parc = (await call('GET', '/api/registros?categoria=parceiro')).j.registros;
+  assert.strictEqual(parc.length, 1); assert.strictEqual(parc[0].parceria, 'possivel');
+  assert.strictEqual((await call('POST', '/api/parceria', { id: parc[0].id, parceria: 'parceiro' })).j.registro.parceria, 'parceiro');
+  // parceiro não entra no cruzamento
+  const crP = await call('GET', '/api/cruzamentos?base=' + encodeURIComponent('Guaranésia MG') + '&raio=200');
+  assert.ok(crP.j.pares.every((x) => x.comprador.categoria !== 'parceiro' && x.vendedor.categoria !== 'parceiro'));
+  // filtro só com telefone e descartar
+  const tel = (await call('GET', '/api/registros?categoria=interessado&comTelefone=1')).j.registros;
+  assert.ok(tel.length >= 1 && tel.every((x) => (x.contato || '').replace(/\D/g, '').length >= 10));
+  const pedro = (await call('GET', '/api/registros?q=Pedro')).j.registros.find((x) => x.origem === 'varredura') || (await call('GET', '/api/registros?q=Pedro')).j.registros[0];
+  await call('POST', '/api/descartar', { id: pedro.id, descartado: true });
+  assert.ok(!(await call('GET', '/api/registros')).j.registros.some((x) => x.id === pedro.id));
+  assert.ok((await call('GET', '/api/registros?descartados=1')).j.registros.some((x) => x.id === pedro.id));
+  assert.strictEqual((await call('GET', '/api/cruzamentos?base=' + encodeURIComponent('Guaranésia MG') + '&raio=200')).j.pares.length, 0);
+  await call('POST', '/api/descartar', { id: pedro.id, descartado: false });
+  // avisos de combinação
+  const av = (await call('GET', '/api/avisos')).j;
+  assert.ok(av.avisos.some((a) => a.tipo === 'combinacao'));
+  await call('POST', '/api/avisos/lidos');
+  assert.strictEqual((await call('GET', '/api/avisos')).j.naoLidos, 0);
+  // buscas salvas e execução vencida
+  const bs = (await call('POST', '/api/buscas', { nome: 'Sítios', params: { tipo: 'quer_vender', regiao: 'Guaxupé MG', redes: ['facebook'] }, ativa: true })).j.busca;
+  assert.strictEqual(await act2.rodarBuscasVencidas(), 1);
+  assert.strictEqual(await act2.rodarBuscasVencidas(), 0); // já rodou nas últimas 24h
+  assert.strictEqual(await act2.rodarBuscasVencidas(Date.now() + 25 * 36e5), 1);
+  await call('DELETE', '/api/buscas/' + bs.id);
+  // YouTube
+  assert.strictEqual((await call('POST', '/api/youtube', {})).status, 400); // sem chave/canais
+  store.setConfig({ youtube: { apiKey: 'yt-key', canais: ['@canalteste'] } });
+  const ytr = (await call('POST', '/api/youtube', {})).j;
+  assert.strictEqual(ytr.lidos, 2); assert.strictEqual(ytr.novo, 1);
+  assert.ok((await call('GET', '/api/registros?q=Luiz')).j.registros[0].link.includes('lc=c1'));
+  // comentários sem resposta nos seus perfis
+  assert.strictEqual((await call('POST', '/api/meta-comentarios', {})).status, 400);
+  store.setConfig({ metaPerfil: { token: 'tok', pageId: 'PAGE1', igId: 'IG1' } });
+  const mr = (await call('POST', '/api/meta-comentarios', {})).j;
+  assert.strictEqual(mr.semResposta, 2); // Rita (FB) e beto (IG); Sônia e cida já foram respondidas
+  // página de captação
+  const cap0 = (await call('GET', '/api/captacao')).j;
+  assert.strictEqual(cap0.semWhatsapp, true);
+  store.setConfig({ whatsappImobiliaria: '35 99999-1234', nomeImobiliaria: 'Brito Imóveis' });
+  const cap = (await call('GET', '/api/captacao')).j;
+  assert.ok(cap.html.includes('wa.me/5535999991234') && cap.html.includes('Autorizo'));
+  // tokens não vazam
+  const estx = JSON.stringify((await call('GET', '/api/estado')).j);
+  assert.ok(!estx.includes('yt-key') && !estx.includes('"tok"'));
+
+  // provedor Muse (Meta): endereço, cabeçalho e fallback sem busca
+  const vistos = [];
+  const museFetch = (url, o) => { const b = JSON.parse(o.body); vistos.push({ url, auth: o.headers.authorization, tools: !!b.tools });
+    if (b.tools) return Promise.resolve({ ok: false, status: 400, json: async () => ({ error: { message: 'tool' } }) });
+    return Promise.resolve({ ok: true, status: 200, json: async () => ({ output_text: 'ok muse', usage: { input_tokens: 100, output_tokens: 10 } }) }); };
+  store.setConfig({ ai: { provider: 'meta', metaKey: 'meta-key' } });
+  const t = await new AI(store, museFetch).ask('oi', { search: true });
+  assert.strictEqual(t, 'ok muse');
+  assert.strictEqual(vistos[0].url, 'https://api.meta.ai/v1/responses');
+  assert.strictEqual(vistos[0].auth, 'Bearer meta-key');
+  assert.strictEqual(vistos.length, 2); assert.strictEqual(vistos[1].tools, false);
+  store.setConfig({ ai: { provider: 'claude' } });
+  assert.ok(!JSON.stringify((await call('GET', '/api/estado')).j).includes('meta-key'));
+
+  // atualização: sem updater => indisponível; com updater falso => fluxo completo
+  assert.strictEqual((await call('GET', '/api/atualizacao')).j.estado, 'indisponivel');
+  const fase = { estado: 'ocioso', instalou: false };
+  const fake = { status: () => ({ estado: fase.estado, atual: '0.2.0', versao: '0.3.0' }),
+    verificar: async () => { fase.estado = 'disponivel'; return fake.status(); },
+    baixar: async () => { fase.estado = 'pronta'; return fake.status(); },
+    instalar: () => { fase.instalou = true; } };
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'brito-up-'));
+  const s2 = await start({ dataDir: dir2, port: 48200, fetchImpl: fakeFetch, updater: fake });
+  const c2 = async (m, p) => (await (await fetch(`http://127.0.0.1:${s2.port}${p}`, { method: m, headers: { 'x-bm-token': s2.store.token } })).json());
+  assert.strictEqual((await c2('POST', '/api/atualizacao/verificar')).estado, 'disponivel');
+  assert.strictEqual((await c2('POST', '/api/atualizacao/baixar')).estado, 'pronta');
+  await c2('POST', '/api/atualizacao/instalar');
+  await new Promise((r) => setTimeout(r, 600));
+  assert.strictEqual(fase.instalou, true);
+  assert.ok((await c2('GET', '/api/estado')).versao);
+  s2.server.close();
+
+  // conector MCP por stdio
+  const mcp = spawn('node', [path.join(__dirname, '..', 'mcp', 'brito-mcp.js')], { env: { ...process.env, BRITO_DATA_DIR: dir } });
+  let out = '';
+  mcp.stdout.on('data', (d) => (out += d));
+  const rpc = (o) => mcp.stdin.write(JSON.stringify(o) + '\n');
+  rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 't', version: '1' } } });
+  rpc({ jsonrpc: '2.0', method: 'notifications/initialized' });
+  rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+  rpc({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'bm_listar', arguments: { origem: 'carteira' } } });
+  rpc({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'bm_cadastrar', arguments: { nome: 'Maria', tipo: 'quer_alugar', cidade: 'Guaranésia MG' } } });
+  await new Promise((r) => setTimeout(r, 1500));
+  const msgs = out.trim().split('\n').map((l) => JSON.parse(l));
+  assert.strictEqual(msgs.find((m) => m.id === 1).result.serverInfo.name, 'brito-imoveis');
+  assert.strictEqual(msgs.find((m) => m.id === 2).result.tools.length, 9);
+  assert.ok(msgs.find((m) => m.id === 3).result.content[0].text.includes('João Silva'));
+  assert.ok(msgs.find((m) => m.id === 4).result.content[0].text.includes('Maria'));
+  assert.ok(!msgs.some((m) => m.id === undefined), 'notificação não deve ter resposta');
+  mcp.kill();
+
+  server.close();
+  console.log('TODOS OS TESTES PASSARAM');
+  process.exit(0);
+})().catch((e) => { console.error('FALHOU:', e); process.exit(1); });

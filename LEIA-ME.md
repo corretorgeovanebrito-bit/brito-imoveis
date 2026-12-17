@@ -1,0 +1,44 @@
+# Brito Imóveis — como instalar (Windows)
+
+## Como instalar (Windows)
+1. Abra https://github.com/corretorgeovanebrito-bit/brito-imoveis/releases/latest
+2. Em **Assets**, baixe o arquivo `Brito-Imoveis-Setup-...exe` e abra.
+3. Se o Windows mostrar "O Windows protegeu seu computador", clique em **Mais informações** e depois em **Executar assim mesmo**. Isso acontece porque o programa ainda não tem assinatura digital paga; é normal.
+4. Termine a instalação. O ícone "Brito Imóveis" aparece na área de trabalho.
+
+## Como atualizar
+No programa, vá em **Configurações → Atualização do programa** e clique em **Verificar atualização**. Se houver versão nova, clique em **Baixar atualização** e depois em **Reiniciar e atualizar**. Os seus dados (clientes, interessados, chaves) continuam como estavam. O programa também verifica sozinho ao abrir e avisa no topo da tela.
+
+## Para quem for mexer no código (opcional)
+Precisa do Node.js (nodejs.org, versão LTS). Na pasta do projeto: `npm install`, `npm run teste` e `npm start`.
+
+## Colocar a IA
+No programa, aba **Configurações**:
+1. Escolha Claude, ChatGPT ou Muse (Meta).
+2. Cole a chave da API (Claude: console.anthropic.com → API Keys. OpenAI: platform.openai.com → API keys. Muse: dev.meta.ai, na Meta Model API).
+3. Defina o **limite mensal** em dólares. Quando chegar nele, a IA para sozinha.
+4. Clique em **Testar IA**.
+
+Para o ChatGPT, preencha também o nome do modelo (veja o nome atual no site da OpenAI). Para a Muse, o modelo já vem como `muse-spark-1.1`; se a Meta indicar um mais novo, troque o nome.
+
+## Comandar pelo Claude Desktop
+1. Instale o Claude Desktop (claude.ai/download).
+2. Em Configurações → Desenvolvedor → Editar configuração, cole o bloco que aparece em **Configurações → Conectar ao Claude Desktop** no programa. Ele já vem com o caminho certo e não precisa do Node.js.
+3. Reinicie o Claude Desktop. Com o Brito Imóveis aberto, peça: "cadastra o João Silva, quer comprar sítio até 5 alqueires perto de Guaxupé...".
+
+O conector só funciona com o programa aberto.
+
+## Recursos extras (Configurações)
+- **YouTube:** crie uma chave gratuita da API do YouTube Data v3 no Google Cloud, cole em Configurações e liste os canais (@canal) ou links de vídeo. Na aba Busca, "Ler comentários do YouTube".
+- **Comentários sem resposta nos seus perfis:** precisa de um token de acesso da Meta (Graph API) com permissão para ler comentários da sua página do Facebook e do seu Instagram profissional, mais os IDs da página e do Instagram. É a parte mais trabalhosa de configurar e não foi testada com a Meta de verdade; se der erro de permissão, me mande a mensagem.
+- **Busca automática:** na aba Busca, salve uma busca e marque "automática". Ela roda a cada 24 horas enquanto o programa estiver aberto e avisa o que for novo. Gasta créditos a cada vez.
+- **Página de captação:** preencha o WhatsApp da imobiliária, salve e clique em "Baixar página de captação". Publique o arquivo `captacao.html` onde quiser.
+
+## Onde ficam os dados
+`%APPDATA%\brito-imoveis` (arquivo `dados.json`, mais um backup por dia). As chaves de API ficam nesse mesmo arquivo, só neste computador. Não compartilhe a pasta.
+
+## Limites desta versão
+- O WhatsApp abre com número e texto prontos; você aperta enviar. Envio automático (API do WhatsApp Business) é uma etapa futura e só vale para clientes que já falaram com você.
+- A varredura usa só a busca na web da IA em publicações públicas. A data da publicação nem sempre é encontrada (o lead fica "Incerto").
+- A Muse está em prévia pública e o acesso pode depender do país e da conta. O programa tenta a busca na web e, se ela recusar, responde sem busca (a varredura fica mais fraca).
+- O nome do modelo e da ferramenta de busca do Claude estão em Configurações/`core/store.js` e podem precisar de ajuste se a Anthropic mudar. Se aparecer erro de modelo ou de ferramenta, me avise.

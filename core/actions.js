@@ -1,0 +1,363 @@
+'use strict';
+// Ações do programa. A interface, o conector (MCP) e o Assistente usam exatamente estas funções.
+const L = require('./logic');
+const yt = require('./youtube');
+const meta = require('./meta');
+
+const REDES = {
+  facebook: ['Facebook', 'site:facebook.com'],
+  instagram: ['Instagram', 'site:instagram.com'],
+  tiktok: ['TikTok', 'site:tiktok.com'],
+  linkedin: ['LinkedIn', 'site:linkedin.com'],
+  youtube: ['YouTube', 'site:youtube.com'],
+  portais: ['Portais', 'portais e classificados de imóveis (OLX, ZAP Imóveis, VivaReal, Mercado Livre, Chaves na Mão)'],
+};
+const LANG = { pt: 'português do Brasil', en: 'inglês', es: 'espanhol' };
+const VERBOS = {
+  quer_comprar: 'pessoas que QUEREM COMPRAR (frases como "procuro", "quero comprar", "alguém sabe de", "estou atrás de")',
+  quer_vender: 'pessoas que QUEREM VENDER (frases como "vendo", "à venda", "passo", "oportunidade")',
+  quer_alugar: 'pessoas que PROCURAM ALUGAR (frases como "procuro para alugar", "preciso alugar")',
+  oferece_aluguel: 'pessoas que OFERECEM IMÓVEL PARA ALUGAR ("alugo", "aluga-se")',
+  quer_avaliar: 'pessoas que PRECISAM AVALIAR UM IMÓVEL ou procuram avaliador, perito ou engenheiro avaliador (frases como "preciso avaliar", "quanto vale meu sítio", "alguém avalia imóvel?", "laudo de avaliação", "avaliação para financiamento, inventário, partilha, divórcio ou venda")',
+};
+
+const newId = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+const hoje = () => new Date().toISOString().slice(0, 10);
+
+class Actions {
+  constructor(store, ai, fetchImpl) {
+    this.store = store;
+    this.ai = ai;
+    this.fetch = fetchImpl || globalThis.fetch;
+    this.geoCache = {};
+  }
+
+  async geo(txt) {
+    const c = L.findCity(txt);
+    if (c) return { lat: c[2], lng: c[3], approx: false };
+    const k = L.norm(txt);
+    if (!k) return { lat: null, lng: null, approx: false };
+    if (this.geoCache[k]) return this.geoCache[k];
+    let r = { lat: null, lng: null, approx: true };
+    try {
+      const j = await this.ai.askJson(
+        `Retorne SOMENTE JSON {"lat":número,"lng":número} com as coordenadas aproximadas do centro deste município brasileiro: "${txt}". Se não tiver certeza, use {"lat":null,"lng":null}.`,
+        { quick: true, maxTokens: 100 });
+      if (j && typeof j.lat === 'number' && typeof j.lng === 'number' && Math.abs(j.lat) <= 90 && Math.abs(j.lng) <= 180) r = { lat: j.lat, lng: j.lng, approx: true };
+    } catch (e) { /* sem IA ou sem chave: fica sem localização */ }
+    this.geoCache[k] = r;
+    return r;
+  }
+
+  find(nome) {
+    const k = L.norm(nome);
+    if (!k) return null;
+    const rs = this.store.records;
+    return rs.find((r) => L.norm(r.nome) === k) || rs.find((r) => L.norm(r.nome).includes(k) || k.includes(L.norm(r.nome))) || null;
+  }
+
+  // categoria: 'interessado' (varredura), 'carteira', 'parceiro'. Descartados ficam escondidos.
+  list({ categoria, origem, tipo, etapa, faixa, q, comTelefone, descartados } = {}) {
+    const nq = L.norm(q);
+    const cat = (r) => (r.categoria === 'parceiro' ? 'parceiro' : r.origem === 'varredura' ? 'interessado' : 'carteira');
+    const o = categoria || (origem === 'varredura' ? 'interessado' : origem === 'carteira' ? 'carteira' : '');
+    return this.store.records
+      .map((r) => ({ ...r, nota: L.scoreOf(r) }))
+      .filter((r) => (!o || cat(r) === o) && (descartados === true || descartados === '1' || !r.descartado) &&
+        (!tipo || r.tipo === tipo) && (!etapa || (r.etapa || 'novo') === etapa) && (!faixa || r.nota.f === faixa) &&
+        (!(comTelefone === true || comTelefone === '1') || L.soDigitos(r.contato).length >= 10) &&
+        (!nq || L.norm([r.nome, r.cidade, r.resumo].join(' ')).includes(nq)))
+      .sort((a, b) => b.nota.s - a.nota.s);
+  }
+
+  async save(d) {
+    const old = this.store.records.find((x) => x.id === d.id) || {};
+    const nome = String(d.nome || old.nome || '').trim().slice(0, 120);
+    if (!nome) throw new Error('Informe o nome.');
+    const categoria = d.categoria || old.categoria || '';
+    const cidade = String(d.cidade != null ? d.cidade : old.cidade || '').trim().slice(0, 120);
+    let g = { lat: old.lat ?? null, lng: old.lng ?? null, approx: !!old.approx };
+    if (cidade && (cidade !== (old.cidade || '') || g.lat == null)) g = await this.geo(cidade);
+    const r = {
+      ...old,
+      id: old.id || newId(),
+      origem: old.origem || d.origem || 'carteira',
+      categoria,
+      parceria: categoria === 'parceiro' ? (['possivel', 'parceiro'].includes(d.parceria) ? d.parceria : old.parceria || 'possivel') : undefined,
+      tipo: L.TIPOS[d.tipo] ? d.tipo : old.tipo || 'quer_comprar',
+      nome, contato: String(d.contato != null ? d.contato : old.contato || '').slice(0, 60),
+      imovel: L.IMOVEIS.includes(d.imovel) ? d.imovel : old.imovel || 'qualquer',
+      cidade, lat: g.lat, lng: g.lng, approx: !!g.approx,
+      areaMin: d.areaMin !== undefined ? num(d.areaMin) : old.areaMin ?? null,
+      areaMax: d.areaMax !== undefined ? num(d.areaMax) : old.areaMax ?? null,
+      preco: d.preco !== undefined ? num(d.preco) : old.preco ?? null,
+      obs: String(d.obs != null ? d.obs : old.obs || '').slice(0, 600),
+      etapa: L.ETAPAS.includes(d.etapa) ? d.etapa : old.etapa || 'novo',
+      criadoEm: old.criadoEm || new Date().toISOString(),
+    };
+    if (r.parceria === undefined) delete r.parceria;
+    this.store.upsert(r);
+    this.checkMatches();
+    return r;
+  }
+
+  setEtapa(nome, etapa) {
+    if (!L.ETAPAS.includes(etapa)) throw new Error('Etapa inválida: ' + etapa);
+    const r = this.find(nome);
+    if (!r) throw new Error('Não encontrei "' + nome + '" na carteira ou nos interessados.');
+    return this.store.upsert({ ...r, etapa });
+  }
+
+  setDescartado(id, descartado) {
+    const r = this.store.records.find((x) => x.id === id);
+    if (!r) throw new Error('Registro não encontrado.');
+    return this.store.upsert({ ...r, descartado: !!descartado });
+  }
+
+  setParceria(id, parceria) {
+    const r = this.store.records.find((x) => x.id === id);
+    if (!r || r.categoria !== 'parceiro') throw new Error('Parceiro não encontrado.');
+    if (!['possivel', 'parceiro'].includes(parceria)) throw new Error('Valor inválido.');
+    return this.store.upsert({ ...r, parceria });
+  }
+
+  matches(p = {}) {
+    const c = this.store.config;
+    return L.buildMatches(this.store.records, {
+      base: p.base || c.baseCidade, raio: Number(p.raio) || c.raioPadrao || 200, dias: Number(p.dias) || 180,
+      usarCarteira: p.carteira !== false, usarLeads: p.leads !== false,
+    });
+  }
+
+  // Avisa quando surge uma combinação nova entre comprador e vendedor.
+  checkMatches() {
+    const m = this.matches();
+    if (!m.pares) return 0;
+    const vistos = new Set(this.store.data.paresVistos);
+    let novos = 0;
+    for (const p of m.pares) {
+      const k = p.comprador.id + '|' + p.vendedor.id;
+      if (vistos.has(k)) continue;
+      vistos.add(k);
+      novos++;
+      this.store.addAviso(`Nova combinação: ${p.comprador.nome || 'comprador'} × ${p.vendedor.nome || 'vendedor'} (${p.kmEntreOsDois} km)`, 'combinacao');
+    }
+    if (novos) { this.store.data.paresVistos = [...vistos]; this.store.save(); }
+    return novos;
+  }
+
+  // ---------- busca na web ----------
+  scanPrompt(src, o) {
+    const im = !o.imovel || o.imovel === 'qualquer' ? 'imóveis em geral' : o.imovel;
+    const lg = o.langs.map((c) => LANG[c]).join(', ');
+    const viz = o.vizinhas.length ? ` Busque também nestas cidades próximas: ${o.vizinhas.join(', ')}.` : '';
+    return `Você é um assistente de prospecção imobiliária no Brasil. Use a busca na web para encontrar PUBLICAÇÕES PÚBLICAS reais (${src[0]}) de ${VERBOS[o.tipo]}.
+Fonte: ${src[1]}. Imóvel: ${im}. Região de interesse: ${o.regiao}.${viz}${o.extra ? ' Palavras extras: ' + o.extra + '.' : ''} Idiomas das publicações: ${lg}.
+Use também os jeitos regionais de falar: sítio, chácara, roça, terra, propriedade rural, fazendinha, alqueire, hectare.${o.evitar ? '\nIGNORE publicações que tenham estas palavras: ' + o.evitar + '.' : ''}
+Inclua também SINAIS IMPLÍCITOS de interesse, mesmo sem a frase explícita: pergunta por preço ou "valor?", "onde fica?", "tem interesse", "me chama", "quanto custa o alqueire", pedido de indicação de corretor ou de região, comentário em anúncio pedindo detalhes, reclamação do aluguel atual, menção a mudança, herança, separação, dívida ou inventário de terras (possível vendedor). Nesses casos use intenção "media" ou "baixa" ("alta" só quando o desejo é explícito) e explique em "sinal" o trecho ou fato que indica o interesse.${o.parceiros ? '\nINCLUA TAMBÉM CORRETORES e imobiliárias que estejam PROCURANDO imóvel para um cliente ("tenho cliente", "alguém tem?", "procuro para cliente") ou propondo parceria: para esses use papel "parceiro", corretor=true e descreva no resumo o que procuram e onde.' : ''}
+Faça buscas combinando o operador de site (quando a fonte tiver um) com essas frases, a cidade e a região.
+REGRAS: inclua só o que você realmente encontrou, com URL real da publicação. Nunca invente nome, telefone, data ou link. "contato" só se aparecer escrito no resultado público (telefone, WhatsApp ou e-mail), senão "". "dataPublicacao" só se aparecer (AAAA-MM-DD), senão null. Para anúncios de outros corretores/imobiliárias que não sejam pedido de parceria, marque corretor=true. Se a área vier em hectares, converta para alqueires (1 alqueire paulista = 2,42 ha; mineiro/goiano = 4,84 ha; em Minas Gerais e Goiás use o mineiro) e coloque em areaAlqueires. No máximo 10 resultados. Se não achar nada, devolva lista vazia.
+Responda SOMENTE com JSON: {"resultados":[{"nome":"","papel":"interessado|parceiro","tipoNegocio":"quer_comprar|quer_vender|quer_alugar|oferece_aluguel|quer_avaliar","tipoImovel":"sitio|fazenda|chacara|casa|apartamento|terreno|comercial|outro","cidade":"","uf":"","areaAlqueires":null,"preco":null,"resumo":"","contato":"","link":"","dataPublicacao":null,"intencao":"alta|media|baixa","sinal":"","corretor":false}]}`;
+  }
+
+  jaExiste(link, contato) {
+    const d = L.soDigitos(contato);
+    return this.store.records.some((r) => (link && r.link === link) || (d.length >= 10 && L.soDigitos(r.contato) === d));
+  }
+
+  // Salva um resultado da IA (varredura ou print). Devolve 'novo', 'parceiro' ou o motivo de ter ignorado.
+  async salvarResultado(x, ctx) {
+    const link = typeof x.link === 'string' && x.link.startsWith('https://') ? x.link : '';
+    if (ctx.exigeLink && !link) return 'sem link';
+    const contato = String(x.contato || '').slice(0, 120);
+    if (this.jaExiste(link, contato)) return 'repetido';
+    if (ctx.exigirTelefone && L.soDigitos(contato).length < 10) return 'sem telefone';
+    const parceiro = x.papel === 'parceiro' && ctx.parceiros;
+    if (x.corretor === true && !parceiro && ctx.tipo !== 'oferece_aluguel') return 'corretor';
+    const cidade = [x.cidade, x.uf].filter(Boolean).join(' ') || ctx.regiao || '';
+    const g = await this.geo(cidade);
+    const dp = typeof x.dataPublicacao === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.dataPublicacao) ? x.dataPublicacao : ctx.dataPadrao || '';
+    this.store.upsert({
+      id: newId(), origem: 'varredura', rede: ctx.rede, categoria: parceiro ? 'parceiro' : '', ...(parceiro ? { parceria: 'possivel' } : {}),
+      tipo: L.TIPOS[x.tipoNegocio] ? x.tipoNegocio : ctx.tipo || 'quer_comprar',
+      nome: String(x.nome || '').slice(0, 120), contato,
+      imovel: L.IMOVEIS.includes(x.tipoImovel) ? x.tipoImovel : 'qualquer',
+      cidade, lat: g.lat, lng: g.lng, approx: !!g.approx,
+      areaMin: num(x.areaAlqueires), areaMax: num(x.areaAlqueires), preco: num(x.preco),
+      resumo: String(x.resumo || '').slice(0, 600), sinal: String(x.sinal || '').slice(0, 300), link, dataPub: dp,
+      intencao: ['alta', 'media', 'baixa'].includes(x.intencao) ? x.intencao : 'media',
+      etapa: 'novo', criadoEm: new Date().toISOString(),
+    });
+    return parceiro ? 'parceiro' : 'novo';
+  }
+
+  // Varredura em fontes públicas. onProgress(msg) é opcional.
+  async scan(o, onProgress = () => {}) {
+    const langs = (o.langs && o.langs.length ? o.langs : ['pt']).filter((l) => LANG[l]);
+    const redes = (o.redes && o.redes.length ? o.redes : Object.keys(REDES)).filter((r) => REDES[r]);
+    const regiao = o.regiao || this.store.config.baseCidade;
+    const raio = Number(o.raio) || 0;
+    const opts = {
+      tipo: L.TIPOS[o.tipo] ? o.tipo : 'quer_comprar', imovel: o.imovel, regiao, extra: o.extra || '', langs,
+      evitar: String(o.evitar || '').trim(), parceiros: !!o.parceiros, exigirTelefone: !!o.exigirTelefone,
+      vizinhas: raio > 0 ? L.cidadesProximas(regiao, raio, 8).filter((c) => L.norm(c) !== L.norm(regiao)) : [],
+    };
+    const resumo = [];
+    let totalNovos = 0, totalParceiros = 0;
+    for (const rede of redes) {
+      const src = REDES[rede];
+      onProgress('Buscando em ' + src[0] + '...');
+      const c = { novo: 0, parceiro: 0, ignorados: 0, erro: '' };
+      try {
+        const j = await this.ai.askJson(this.scanPrompt(src, opts), { search: true, maxTokens: 6000 });
+        for (const x of Array.isArray(j && j.resultados) ? j.resultados : []) {
+          const r = await this.salvarResultado(x, { ...opts, rede: src[0], exigeLink: true });
+          if (r === 'novo') c.novo++; else if (r === 'parceiro') c.parceiro++; else c.ignorados++;
+        }
+      } catch (e) { c.erro = e.message; }
+      totalNovos += c.novo; totalParceiros += c.parceiro;
+      resumo.push({ fonte: src[0], novos: c.novo, parceiros: c.parceiro, ignorados: c.ignorados, erro: c.erro });
+      if (c.erro && /Limite mensal/.test(c.erro)) break;
+    }
+    if (totalNovos || totalParceiros) this.checkMatches();
+    resumo.totalNovos = totalNovos;
+    return resumo;
+  }
+
+  // ---------- buscas salvas e agendador ----------
+  salvarBusca(b) {
+    const id = b.id || newId();
+    const old = this.store.buscas.find((x) => x.id === id) || {};
+    const nova = { ...old, id, nome: String(b.nome || 'Busca ' + (this.store.buscas.length + 1)).slice(0, 80), params: b.params || old.params || {}, ativa: !!b.ativa, ultimaExecucao: old.ultimaExecucao || null };
+    const i = this.store.buscas.findIndex((x) => x.id === id);
+    if (i >= 0) this.store.buscas[i] = nova; else this.store.buscas.push(nova);
+    this.store.save();
+    return nova;
+  }
+  apagarBusca(id) { this.store.data.buscas = this.store.buscas.filter((x) => x.id !== id); this.store.save(); }
+
+  async rodarBusca(id) {
+    const b = this.store.buscas.find((x) => x.id === id);
+    if (!b) throw new Error('Busca não encontrada.');
+    const r = await this.scan(b.params);
+    b.ultimaExecucao = new Date().toISOString();
+    this.store.save();
+    const erro = r.find((x) => x.erro);
+    this.store.addAviso(erro && !r.totalNovos ? `Busca "${b.nome}": ${erro.erro}` : `Busca "${b.nome}": ${r.totalNovos} novo(s) interessado(s)` + (r.some((x) => x.parceiros) ? ' e possíveis parceiros' : ''), 'busca');
+    return r;
+  }
+
+  // Roda as buscas ativas que não rodaram nas últimas 24 horas (chamado pelo agendador).
+  async rodarBuscasVencidas(agora = Date.now()) {
+    let n = 0;
+    for (const b of this.store.buscas.filter((x) => x.ativa)) {
+      if (b.ultimaExecucao && agora - Date.parse(b.ultimaExecucao) < 864e5) continue;
+      try { await this.rodarBusca(b.id); n++; } catch (e) { this.store.addAviso(`Busca "${b.nome}": ${e.message}`, 'erro'); }
+      if (this.ai.limiteAtingido()) break;
+    }
+    return n;
+  }
+
+  // ---------- print (imagem) ----------
+  async fromImage({ imagem, dataPost, tipo }) {
+    const m = /^data:(image\/(?:png|jpeg|webp|gif));base64,(.+)$/s.exec(String(imagem || ''));
+    if (!m) throw new Error('Envie uma imagem PNG, JPG, WEBP ou GIF.');
+    const prompt = `Esta é uma captura de tela de uma rede social, grupo ou comentários, enviada por um corretor de imóveis no Brasil. Leia o texto da imagem e liste as pessoas que demonstram interesse em COMPRAR, VENDER ou ALUGAR imóvel (inclusive sinais implícitos, como perguntar o valor) e corretores que procuram imóvel para um cliente (papel "parceiro"). Nunca invente nada que não esteja na imagem. "contato" só se estiver escrito na imagem. "dataPublicacao" só se aparecer (AAAA-MM-DD), senão null. Se a área vier em hectares, converta para alqueires (paulista 2,42 ha; mineiro/goiano 4,84 ha).
+Responda SOMENTE com JSON: {"resultados":[{"nome":"","papel":"interessado|parceiro","tipoNegocio":"quer_comprar|quer_vender|quer_alugar|oferece_aluguel|quer_avaliar","tipoImovel":"sitio|fazenda|chacara|casa|apartamento|terreno|comercial|outro","cidade":"","uf":"","areaAlqueires":null,"preco":null,"resumo":"","contato":"","dataPublicacao":null,"intencao":"alta|media|baixa","sinal":"","corretor":false}]}`;
+    const j = await this.ai.askJson(prompt, { images: [{ mediaType: m[1], data: m[2] }], maxTokens: 4000 });
+    const c = { novo: 0, parceiro: 0, ignorados: 0 };
+    const dp = /^\d{4}-\d{2}-\d{2}$/.test(dataPost || '') ? dataPost : '';
+    for (const x of Array.isArray(j && j.resultados) ? j.resultados : []) {
+      const r = await this.salvarResultado(x, { rede: 'Print', tipo: L.TIPOS[tipo] ? tipo : 'quer_comprar', parceiros: true, dataPadrao: dp, exigeLink: false });
+      if (r === 'novo') c.novo++; else if (r === 'parceiro') c.parceiro++; else c.ignorados++;
+    }
+    if (c.novo || c.parceiro) this.checkMatches();
+    return c;
+  }
+
+  // ---------- comentários (YouTube e seus perfis) ----------
+  async classificarComentarios(coms, rede) {
+    const c = { novo: 0, parceiro: 0, ignorados: 0 };
+    for (let i = 0; i < coms.length; i += 40) {
+      const lote = coms.slice(i, i + 40);
+      const lista = lote.map((x, k) => `${k}. [${x.autor}] ${String(x.texto).replace(/\s+/g, ' ').slice(0, 300)}`).join('\n');
+      const j = await this.ai.askJson(
+        `Estes são comentários de redes sociais sobre imóveis (Brasil). Aponte só os que demonstram interesse em COMPRAR, VENDER ou ALUGAR imóvel, inclusive sinais implícitos (perguntar valor, "onde fica?", "tenho interesse", "me chama") e corretores que procuram imóvel para cliente (papel "parceiro"). Ignore elogios, piadas e spam. Nunca invente.
+Comentários:\n${lista}
+Responda SOMENTE com JSON: {"interessados":[{"i":0,"tipoNegocio":"quer_comprar|quer_vender|quer_alugar|oferece_aluguel|quer_avaliar","papel":"interessado|parceiro","intencao":"alta|media|baixa","sinal":"trecho que mostra o interesse","contato":"telefone se estiver escrito no comentário, senão vazio","cidade":"se citada","tipoImovel":"sitio|fazenda|chacara|casa|apartamento|terreno|comercial|outro"}]}`,
+        { quick: true, maxTokens: 3000 });
+      for (const it of Array.isArray(j && j.interessados) ? j.interessados : []) {
+        const com = lote[it.i];
+        if (!com) continue;
+        const r = await this.salvarResultado({
+          nome: com.autor, papel: it.papel, tipoNegocio: it.tipoNegocio, tipoImovel: it.tipoImovel, cidade: it.cidade,
+          resumo: String(com.texto).slice(0, 400) + (com.post ? ' (no post: ' + String(com.post).slice(0, 100) + ')' : ''), contato: it.contato,
+          link: com.link, dataPublicacao: (com.quando || '').slice(0, 10), intencao: it.intencao, sinal: it.sinal, corretor: it.papel === 'parceiro',
+        }, { rede, parceiros: true, exigeLink: true, tipo: 'quer_comprar', regiao: this.store.config.baseCidade });
+        if (r === 'novo') c.novo++; else if (r === 'parceiro') c.parceiro++; else c.ignorados++;
+      }
+    }
+    if (c.novo || c.parceiro) this.checkMatches();
+    return c;
+  }
+
+  async youtube(extra = []) {
+    const y = this.store.config.youtube;
+    const entradas = [...(y.canais || []), ...extra].filter(Boolean);
+    if (!entradas.length) throw new Error('Informe canais ou links de vídeo em Configurações.');
+    const { comentarios, erros } = await yt.buscarComentarios({ apiKey: y.apiKey, entradas, videosPorCanal: y.videosPorCanal || 5, fetchImpl: this.fetch });
+    const c = comentarios.length ? await this.classificarComentarios(comentarios, 'YouTube (comentário)') : { novo: 0, parceiro: 0, ignorados: 0 };
+    return { lidos: comentarios.length, ...c, erros };
+  }
+
+  async comentariosSemResposta() {
+    const m = this.store.config.metaPerfil;
+    const { comentarios, erros } = await meta.semResposta({ token: m.token, pageId: m.pageId, igId: m.igId, fetchImpl: this.fetch });
+    let c = { novo: 0, parceiro: 0, ignorados: 0 };
+    for (const rede of ['Facebook (seu perfil)', 'Instagram (seu perfil)']) {
+      const lote = comentarios.filter((x) => x.rede === rede);
+      if (lote.length) { const r = await this.classificarComentarios(lote, rede); c = { novo: c.novo + r.novo, parceiro: c.parceiro + r.parceiro, ignorados: c.ignorados + r.ignorados }; }
+    }
+    return { semResposta: comentarios.length, ...c, erros };
+  }
+
+  // ---------- mensagem e comando ----------
+  async message(nome, instrucao) {
+    const r = this.find(nome);
+    if (!r) throw new Error('Não encontrei "' + nome + '".');
+    const parc = r.categoria === 'parceiro';
+    const texto = (await this.ai.ask(
+      `Escreva uma mensagem curta, cordial e natural em português do Brasil (WhatsApp ou Messenger) de um corretor de imóveis para ${parc ? 'um colega corretor, propondo ajudar e uma parceria' : 'esta pessoa, respondendo ao que ELA mesma publicou ou pediu'}. Sem pressão, sem inventar fatos ou imóveis. Se o interesse for implícito, seja leve ("vi seu comentário e posso ajudar"). Termine com uma pergunta.${instrucao ? ' Instrução do corretor: ' + instrucao : ''}\nDados:\n${L.detalhes(r)}\nResponda só com a mensagem.`,
+      { quick: true, maxTokens: 500 })).trim();
+    return { nome: r.nome, contato: r.contato || '', texto, whatsapp: L.waLink(r.contato, texto), semTelefone: L.soDigitos(r.contato).length < 10 };
+  }
+
+  async command(txt) {
+    const ctx = this.store.records.slice(0, 60).map((r) => `${r.nome} (${L.TIPOS[r.tipo]}, ${r.cidade || ''})`).join('; ');
+    const j = await this.ai.askJson(
+      `Você controla o app de um corretor de imóveis no Brasil. Converta o comando em ações. Comando: "${txt}"
+Registros existentes: ${ctx || 'nenhum'}
+Ações possíveis:
+- {"acao":"cadastrar","tipo":"quer_comprar|quer_vender|quer_alugar|oferece_aluguel|quer_avaliar","nome":"","contato":"","imovel":"qualquer|sitio|fazenda|chacara|casa|apartamento|terreno|comercial","cidade":"cidade e UF","areaMin":null,"areaMax":null,"preco":null,"obs":""}
+- {"acao":"parceiro","nome":"","contato":"","cidade":"","obs":"","parceria":"possivel|parceiro"} para cadastrar um corretor parceiro
+- {"acao":"mensagem","alvo":"nome","instrucao":"o que a mensagem deve dizer"}
+- {"acao":"etapa","alvo":"nome","etapa":"novo|contatado|visita|proposta|fechado|perdido"}
+- {"acao":"cruzar"}
+Use só o que o comando pediu. Não invente telefone nem dados. Valores em número (R$ e alqueires). Responda SOMENTE JSON: {"acoes":[...],"resposta":"frase curta"}`,
+      { quick: true, maxTokens: 1500 });
+    const out = [];
+    for (const a of (j && Array.isArray(j.acoes) ? j.acoes : [])) {
+      try {
+        if (a.acao === 'cadastrar' && a.nome) { const r = await this.save({ ...a, origem: 'carteira' }); out.push({ tipo: 'cadastrado', registro: r }); }
+        else if (a.acao === 'parceiro' && a.nome) { const r = await this.save({ ...a, origem: 'carteira', categoria: 'parceiro' }); out.push({ tipo: 'cadastrado', registro: r }); }
+        else if (a.acao === 'mensagem') out.push({ tipo: 'mensagem', ...(await this.message(a.alvo, a.instrucao)) });
+        else if (a.acao === 'etapa') { const r = this.setEtapa(a.alvo, a.etapa); out.push({ tipo: 'etapa', nome: r.nome, etapa: r.etapa }); }
+        else if (a.acao === 'cruzar') out.push({ tipo: 'cruzar', ...this.matches() });
+      } catch (e) { out.push({ tipo: 'erro', erro: e.message }); }
+    }
+    return { resposta: (j && j.resposta) || '', resultados: out };
+  }
+}
+
+module.exports = { Actions, REDES };

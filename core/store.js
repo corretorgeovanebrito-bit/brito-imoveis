@@ -1,0 +1,106 @@
+'use strict';
+// Armazenamento em arquivo JSON no computador do usuário (sem banco, sem servidor).
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+
+const DEFAULT_CONFIG = {
+  ai: {
+    provider: 'claude', // 'claude' | 'openai' | 'meta' (Muse)
+    claudeKey: '', claudeModel: 'claude-sonnet-5-5', claudeQuickModel: 'claude-haiku-5-5',
+    claudeSearchTool: 'web_search_20250305',
+    openaiKey: '', openaiModel: '', openaiQuickModel: '',
+    metaKey: '', metaModel: 'muse-spark-1.1', metaQuickModel: '',
+  },
+  // Preços em USD por milhão de tokens (confira nas páginas oficiais; usados só para estimar o gasto).
+  precos: { claude: { in: 2, out: 10, search: 0.01 }, openai: { in: 2.5, out: 10, search: 0.01 }, meta: { in: 1.25, out: 4.25, search: 0.01 } },
+  limiteMensalUSD: 30,
+  baseCidade: 'Guaranésia MG',
+  raioPadrao: 200,
+  nomeImobiliaria: 'Brito Imóveis',
+  whatsappImobiliaria: '',
+  youtube: { apiKey: '', canais: [], videosPorCanal: 5 },
+  metaPerfil: { token: '', pageId: '', igId: '' }, // comentários dos SEUS perfis (Meta Graph API)
+};
+
+class Store {
+  constructor(dir) {
+    this.dir = dir;
+    fs.mkdirSync(dir, { recursive: true });
+    this.file = path.join(dir, 'dados.json');
+    this.data = { records: [], config: DEFAULT_CONFIG, usage: {}, avisos: [], paresVistos: [], buscas: [] };
+    if (fs.existsSync(this.file)) {
+      try {
+        const d = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+        this.data.records = Array.isArray(d.records) ? d.records : [];
+        this.data.usage = d.usage || {};
+        this.data.avisos = Array.isArray(d.avisos) ? d.avisos : [];
+        this.data.paresVistos = Array.isArray(d.paresVistos) ? d.paresVistos : [];
+        this.data.buscas = Array.isArray(d.buscas) ? d.buscas : [];
+        this.data.config = { ...DEFAULT_CONFIG, ...(d.config || {}),
+          ai: { ...DEFAULT_CONFIG.ai, ...((d.config || {}).ai || {}) },
+          precos: { ...DEFAULT_CONFIG.precos, ...((d.config || {}).precos || {}) },
+          youtube: { ...DEFAULT_CONFIG.youtube, ...((d.config || {}).youtube || {}) },
+          metaPerfil: { ...DEFAULT_CONFIG.metaPerfil, ...((d.config || {}).metaPerfil || {}) } };
+      } catch (e) {
+        fs.copyFileSync(this.file, this.file + '.corrompido-' + Date.now());
+      }
+    }
+    const tf = path.join(dir, 'token.txt');
+    this.token = fs.existsSync(tf) ? fs.readFileSync(tf, 'utf8').trim() : '';
+    if (!this.token) { this.token = crypto.randomBytes(24).toString('hex'); fs.writeFileSync(tf, this.token, { mode: 0o600 }); }
+  }
+  save() {
+    const tmp = this.file + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(this.data, null, 1), { mode: 0o600 });
+    fs.renameSync(tmp, this.file);
+    // cópia de segurança simples, no máximo uma por dia
+    const b = path.join(this.dir, 'backup-' + new Date().toISOString().slice(0, 10) + '.json');
+    if (!fs.existsSync(b)) fs.copyFileSync(this.file, b);
+  }
+  get records() { return this.data.records; }
+  get config() { return this.data.config; }
+  upsert(r) {
+    const i = this.data.records.findIndex((x) => x.id === r.id);
+    if (i >= 0) this.data.records[i] = r; else this.data.records.push(r);
+    this.save();
+    return r;
+  }
+  remove(id) {
+    const n = this.data.records.length;
+    this.data.records = this.data.records.filter((x) => x.id !== id);
+    this.save();
+    return n !== this.data.records.length;
+  }
+  addAviso(texto, tipo = 'info') {
+    this.data.avisos.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), quando: new Date().toISOString(), texto, tipo, lido: false });
+    this.data.avisos = this.data.avisos.slice(0, 100);
+    this.save();
+  }
+  marcarAvisosLidos() { for (const a of this.data.avisos) a.lido = true; this.save(); }
+  get buscas() { return this.data.buscas; }
+  month() { return new Date().toISOString().slice(0, 7); }
+  usage() { return this.data.usage[this.month()] || { usd: 0, calls: 0, searches: 0, inTok: 0, outTok: 0 }; }
+  addUsage(u) {
+    const m = this.month();
+    const c = this.data.usage[m] || { usd: 0, calls: 0, searches: 0, inTok: 0, outTok: 0 };
+    for (const k of Object.keys(u)) c[k] = (c[k] || 0) + u[k];
+    this.data.usage[m] = c;
+    this.save();
+  }
+  setConfig(patch) {
+    const c = this.data.config;
+    if (patch.ai) c.ai = { ...c.ai, ...patch.ai };
+    if (typeof patch.limiteMensalUSD === 'number') c.limiteMensalUSD = patch.limiteMensalUSD;
+    if (typeof patch.baseCidade === 'string') c.baseCidade = patch.baseCidade;
+    if (patch.precos) c.precos = { ...c.precos, ...patch.precos };
+    if (typeof patch.raioPadrao === 'number' && patch.raioPadrao > 0) c.raioPadrao = patch.raioPadrao;
+    if (typeof patch.nomeImobiliaria === 'string') c.nomeImobiliaria = patch.nomeImobiliaria;
+    if (typeof patch.whatsappImobiliaria === 'string') c.whatsappImobiliaria = patch.whatsappImobiliaria;
+    if (patch.youtube) c.youtube = { ...c.youtube, ...patch.youtube };
+    if (patch.metaPerfil) c.metaPerfil = { ...c.metaPerfil, ...patch.metaPerfil };
+    this.save();
+  }
+}
+
+module.exports = { Store, DEFAULT_CONFIG };

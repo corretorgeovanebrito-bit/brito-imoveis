@@ -1,0 +1,51 @@
+{
+  "name": "brito-imoveis",
+  "productName": "Brito Imóveis",
+  "version": "0.2.0",
+  "description": "Carteira, varredura por IA, funil e cruzamento comprador x vendedor para corretores.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "servidor": "node core/server.js",
+    "teste": "node test/test.js",
+    "instalador": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "br.brito.imoveis",
+    "productName": "Brito Imóveis",
+    "files": [
+      "main.js",
+      "core/**",
+      "ui/**",
+      "mcp/**",
+      "package.json"
+    ],
+    "icon": "icon.png",
+    "win": {
+      "target": "nsis"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Brito-Imoveis-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "corretorgeovanebrito-bit",
+        "repo": "brito-imoveis",
+        "releaseType": "release"
+      }
+    ],
+    "asarUnpack": [
+      "mcp/**"
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.0"
+  }
+}

@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="bm-token" content="__BM_TOKEN__">
+<title>Brito Imóveis</title>
+<style>
+:root{--bg:#f7f4ef;--card:#fff;--tx:#17301c;--mu:#6b7468;--bd:#e6e0d4;--ac:#1f5a2e;--ac2:#eef3e6;--gold:#b8862e;--q:#c2410c;--b:#a16207;--m:#475569;--i:#6b7280;--sh:0 1px 2px rgba(23,48,28,.06),0 6px 18px rgba(23,48,28,.06)}
+@media(prefers-color-scheme:dark){:root{--bg:#101611;--card:#19211b;--tx:#eaf0e6;--mu:#9aa89c;--bd:#2b362d;--ac:#6fbf5a;--ac2:#1d2a1f;--gold:#d4a64a;--sh:none;--q:#fb923c;--b:#facc15;--m:#94a3b8;--i:#9ca3af}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
+header{padding:18px 16px 12px;max-width:1000px;margin:0 auto;display:flex;align-items:center;gap:14px}
+header img{width:64px;height:64px;border-radius:50%;box-shadow:var(--sh);flex:none}
+h1{font-size:22px;margin:0;letter-spacing:-.2px}.sub{color:var(--mu);font-size:13px;margin:2px 0 0}
+.hl{height:2px;max-width:968px;margin:0 auto 10px;background:linear-gradient(90deg,var(--gold),transparent)}
+nav{display:flex;gap:6px;overflow-x:auto;padding:0 16px 8px;max-width:1000px;margin:0 auto;position:sticky;top:0;background:var(--bg);z-index:5}
+nav button{flex:none;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:8px 14px;border-radius:999px;font:inherit;cursor:pointer}
+nav button[aria-selected=true]{background:var(--ac);color:#fff;border-color:var(--ac);box-shadow:0 0 0 2px var(--gold) inset}
+nav button{transition:background .15s}
+button.b:hover,a.b:hover{border-color:var(--gold)}
+nav .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--q);color:#fff;font-size:11px;text-align:center}
+main{max-width:1000px;margin:0 auto;padding:8px 16px 60px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px 16px;margin:12px 0;box-shadow:var(--sh)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}
+label{display:block;font-size:12px;color:var(--mu);margin:0 0 3px}
+input,select,textarea{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:9px}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-offset:0}
+textarea{min-height:70px}
+button.b,a.b{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:9px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+.p{background:var(--ac)!important;color:#fff!important;border-color:var(--ac)!important}
+button:disabled{opacity:.5;cursor:default}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:6px;padding:2px 8px;color:#fff}
+.Quente{background:var(--q)}.Bom{background:var(--b);color:#1b1b1b}.Morno{background:var(--m)}.Incerto{background:var(--i)}.Carteira{background:var(--ac)}
+.mu{color:var(--mu);font-size:13px}.res{white-space:pre-wrap;margin:6px 0}a{color:var(--ac)}
+.chk{display:flex;gap:6px;flex-wrap:wrap}
+.chk label{display:flex;align-items:center;gap:5px;font-size:14px;color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:6px 10px;margin:0}
+.chk input{width:auto}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:620px){.pair{grid-template-columns:1fr}}
+.pair>div{background:var(--ac2);border-radius:8px;padding:8px 10px}
+.warn{background:var(--ac2);border-radius:8px;padding:8px 10px;font-size:13px;margin:8px 0}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:8px 14px;border-radius:8px;display:none;z-index:9}
+
+.av{background:var(--ac2);border:1px solid var(--gold);border-radius:12px;padding:10px 14px;margin:10px 0}
+.av div{font-size:14px;margin:2px 0}
+.sm{font-size:13px;padding:6px 10px!important}
+.sep{border:0;border-top:1px solid var(--bd);margin:14px 0}
+.dim{opacity:.55}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.seg button{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ac);color:#fff;border-color:var(--ac);box-shadow:0 0 0 2px var(--gold) inset}
+.seg b{font-weight:600;opacity:.85;margin-left:4px}
+.seglbl{font-size:12px;color:var(--mu);margin-top:8px}
+code{background:var(--ac2);padding:1px 5px;border-radius:4px}
+</style>
+</head>
+<body>
+<header><img src="/logo.png" alt="Brito Imóveis"><div><h1>Brito Imóveis</h1><p class="sub">Interessados, negociações e combinação entre comprador e vendedor</p></div></header>
+<div class="hl"></div>
+<nav id="tabs"></nav>
+<main>
+<div id="banner"></div>
+
+<section id="t-ia" hidden>
+ <div class="card">
+  <b>Dê um comando</b>
+  <div class="mu">Ex.: "Cadastra o João Silva, quer comprar sítio de até 5 alqueires perto de Guaxupé, telefone 35 99999-1234, orçamento 800 mil, e prepara uma mensagem pra ele".</div>
+  <textarea id="c-txt" style="margin-top:8px" placeholder="O que você quer fazer?"></textarea>
+  <div class="row" style="margin-top:8px"><button class="b p" id="c-go">Executar</button></div>
+  <div class="warn">A mensagem sai pronta com o botão <b>Abrir no WhatsApp</b>: o WhatsApp abre com o número e o texto, e você só aperta enviar.</div>
+ </div>
+ <div class="card">
+  <b>Enviar um print</b>
+  <div class="mu">Viu um post ou comentários num grupo, no perfil de um corretor ou em qualquer rede? Tire um print e envie. A IA lê a imagem e cadastra quem tem interesse (e corretores que procuram imóvel para cliente).</div>
+  <div class="grid" style="margin-top:8px">
+   <div><label for="p-file">Imagem</label><input id="p-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></div>
+   <div><label for="p-data">Data do post (se souber)</label><input id="p-data" type="date"></div>
+  </div>
+  <div class="row" style="margin-top:8px"><button class="b p" id="p-go">Ler print</button></div>
+ </div>
+ <div id="c-out"></div>
+</section>
+
+<section id="t-leads" hidden>
+ <div class="card"><div class="seglbl">Quero ver</div><div class="seg" id="sg-leads-t"></div><div class="seglbl">Tipo de imóvel</div><div class="seg" id="sg-leads-i"></div><div class="grid" style="margin-top:8px">
+  <div><label for="fl-faixa">Interesse</label><select id="fl-faixa"><option value="">Todos</option><option>Quente</option><option>Bom</option><option>Morno</option><option>Incerto</option></select></div>
+  <div><label for="fl-etapa">Etapa</label><select id="fl-etapa"></select></div>
+  <div><label for="fl-q">Buscar</label><input id="fl-q" placeholder="nome, cidade, texto"></div>
+ </div>
+ <div class="chk" style="margin-top:8px"><label><input id="fl-tel" type="checkbox"> Só com telefone</label><label><input id="fl-desc" type="checkbox"> Mostrar descartados</label></div></div>
+ <div id="leads"></div>
+</section>
+
+<section id="t-parc" hidden>
+ <div class="card">
+  <b>Parceiros</b>
+  <div class="mu">Corretores e imobiliárias que procuram imóvel para um cliente, ou que podem fazer parceria. A busca coloca aqui como <b>possível parceiro</b>; quando fecharem a parceria, mude para <b>parceiro</b>.</div>
+  <div class="grid" style="margin-top:8px">
+   <div><label for="pa-nome">Nome</label><input id="pa-nome"></div>
+   <div><label for="pa-contato">WhatsApp / contato</label><input id="pa-contato" inputmode="tel"></div>
+   <div><label for="pa-cidade">Cidade</label><input id="pa-cidade" list="cidades"></div>
+   <div><label for="pa-obs">Observações</label><input id="pa-obs" placeholder="o que ele procura, onde atua"></div>
+  </div>
+  <div class="row" style="margin-top:8px"><button class="b p" id="pa-add">Adicionar parceiro</button>
+   <select id="pa-f" style="width:auto"><option value="">Todos</option><option value="possivel">Possíveis parceiros</option><option value="parceiro">Parceiros</option></select></div>
+ </div>
+ <div id="parc"></div>
+</section>
+
+<section id="t-scan" hidden>
+ <div class="card">
+  <div class="grid">
+   <div><label for="s-tipo">O que procurar</label><select id="s-tipo"></select></div>
+   <div><label for="s-imovel">Imóvel</label><select id="s-imovel"></select></div>
+   <div><label for="s-regiao">Região</label><input id="s-regiao" list="cidades" value="Guaranésia MG"></div>
+   <div><label for="s-raio">Buscar também nas cidades até (km)</label><input id="s-raio" type="number" min="0" value="60"></div>
+   <div><label for="s-extra">Palavras extras</label><input id="s-extra" placeholder="ex.: alqueires, represa"></div>
+   <div><label for="s-evitar">Ignorar quem tiver</label><input id="s-evitar" placeholder="ex.: temporada, não aceito corretor"></div>
+  </div>
+  <label style="margin-top:10px">Onde buscar</label><div class="chk" id="s-redes"></div>
+  <label style="margin-top:10px">Idiomas</label><div class="chk" id="s-lang"></div>
+  <div class="chk" style="margin-top:10px"><label><input id="s-parc" type="checkbox" checked> Incluir possíveis parceiros (corretores)</label><label><input id="s-tel" type="checkbox"> Só com telefone</label></div>
+  <div class="row" style="margin-top:12px"><button class="b p" id="s-go">Iniciar busca</button><button class="b" id="s-save">Salvar esta busca</button></div>
+  <div class="warn">Só publicações públicas achadas pela internet. Não entra em perfis nem grupos fechados. Fale com cada pessoa individualmente sobre o que ela mesma publicou (LGPD; sem mensagens em massa). Cada busca gasta créditos da sua chave de API.</div>
+ </div>
+ <div id="s-log"></div>
+ <div class="card">
+  <b>Buscas salvas</b>
+  <div class="mu">Ative para o programa repetir a busca sozinho a cada 24 horas, enquanto estiver aberto, e te avisar do que for novo. Gasta créditos a cada vez.</div>
+  <div id="s-saved" style="margin-top:8px"></div>
+ </div>
+ <div class="card">
+  <b>Comentários</b>
+  <div class="mu">YouTube: lê os comentários dos canais e vídeos que você cadastrou em Configurações. Seus perfis: lista quem comentou e ficou sem resposta (precisa do token da Meta em Configurações).</div>
+  <div class="row" style="margin-top:8px"><button class="b" id="y-go">Ler comentários do YouTube</button><button class="b" id="m-go">Comentários sem resposta nos meus perfis</button></div>
+  <div id="y-out"></div>
+ </div>
+</section>
+
+<section id="t-cart" hidden>
+ <div class="card">
+  <b id="f-title">Novo cliente ou imóvel</b>
+  <div class="grid" style="margin-top:8px">
+   <div><label for="f-tipo">Tipo</label><select id="f-tipo"></select></div>
+   <div><label for="f-nome">Nome</label><input id="f-nome"></div>
+   <div><label for="f-contato">WhatsApp / contato</label><input id="f-contato" inputmode="tel"></div>
+   <div><label for="f-imovel">Imóvel</label><select id="f-imovel"></select></div>
+   <div><label for="f-cidade">Cidade</label><input id="f-cidade" list="cidades" value="Guaranésia MG"></div>
+   <div><label for="f-amin">Área mín. (alqueires)</label><input id="f-amin" type="number" step="any" min="0"></div>
+   <div><label for="f-amax">Área máx. (alqueires)</label><input id="f-amax" type="number" step="any" min="0"></div>
+   <div><label for="f-preco">Preço / orçamento (R$)</label><input id="f-preco" type="number" step="any" min="0"></div>
+  </div>
+  <label for="f-obs" style="margin-top:8px">Observações</label><textarea id="f-obs"></textarea>
+  <div class="row" style="margin-top:8px"><button class="b p" id="f-save">Salvar</button><button class="b" id="f-cancel" hidden>Cancelar edição</button></div>
+ </div>
+ <div class="card" style="padding-top:10px"><div class="seglbl" style="margin-top:0">Quero ver</div><div class="seg" id="sg-cart-t"></div><div class="seglbl">Tipo de imóvel</div><div class="seg" id="sg-cart-i"></div></div>
+ <div id="cart"></div>
+</section>
+
+<section id="t-match" hidden>
+ <div class="card"><div class="grid">
+  <div><label for="m-base">Cidade-base</label><input id="m-base" list="cidades" value="Guaranésia MG"></div>
+  <div><label for="m-raio">Raio (km)</label><input id="m-raio" type="number" value="200" min="1"></div>
+  <div><label for="m-dias">Interessados: idade máx. (dias)</label><input id="m-dias" type="number" value="180" min="1"></div>
+ </div>
+ <div class="chk" style="margin-top:8px"><label><input id="m-cart" type="checkbox" checked> Carteira</label><label><input id="m-leads" type="checkbox" checked> Interessados da busca</label></div>
+ <div class="mu" style="margin-top:6px">Junta quem quer comprar com quem quer vender, olhando tipo de imóvel, tamanho, preço e distância. Os dois precisam estar dentro do raio.</div></div>
+ <div id="match"></div>
+</section>
+
+<section id="t-cfg" hidden>
+ <div class="card">
+  <b>Inteligência artificial</b>
+  <div class="grid" style="margin-top:8px">
+   <div><label for="c-prov">IA em uso</label><select id="c-prov"><option value="claude">Claude (Anthropic)</option><option value="openai">ChatGPT (OpenAI)</option><option value="meta">Muse (Meta)</option></select></div>
+   <div><label for="c-ckey">Chave Claude</label><input id="c-ckey" type="password" autocomplete="off" placeholder="cole a chave"></div>
+   <div><label for="c-cmodel">Modelo Claude (principal)</label><input id="c-cmodel"></div>
+   <div><label for="c-cquick">Modelo Claude (rápido)</label><input id="c-cquick"></div>
+   <div><label for="c-okey">Chave OpenAI</label><input id="c-okey" type="password" autocomplete="off" placeholder="cole a chave"></div>
+   <div><label for="c-omodel">Modelo OpenAI (principal)</label><input id="c-omodel" placeholder="nome do modelo"></div>
+   <div><label for="c-oquick">Modelo OpenAI (rápido)</label><input id="c-oquick" placeholder="nome do modelo"></div>
+   <div><label for="c-mkey">Chave Muse (Meta)</label><input id="c-mkey" type="password" autocomplete="off" placeholder="cole a chave"></div>
+   <div><label for="c-mmodel">Modelo Muse (principal)</label><input id="c-mmodel"></div>
+   <div><label for="c-mquick">Modelo Muse (rápido, opcional)</label><input id="c-mquick"></div>
+   <div><label for="c-limite">Limite mensal (US$)</label><input id="c-limite" type="number" min="0" step="1"></div>
+  </div>
+  <hr class="sep">
+  <b>Imobiliária</b>
+  <div class="grid" style="margin-top:8px">
+   <div><label for="c-nome">Nome</label><input id="c-nome"></div>
+   <div><label for="c-wa">WhatsApp da imobiliária</label><input id="c-wa" inputmode="tel" placeholder="DDD + número"></div>
+   <div><label for="c-base">Cidade-base padrão</label><input id="c-base" list="cidades"></div>
+   <div><label for="c-raiop">Raio padrão (km)</label><input id="c-raiop" type="number" min="1"></div>
+  </div>
+  <hr class="sep">
+  <b>YouTube (comentários)</b>
+  <div class="grid" style="margin-top:8px">
+   <div><label for="c-ykey">Chave da API do YouTube (grátis no Google Cloud)</label><input id="c-ykey" type="password" autocomplete="off" placeholder="cole a chave"></div>
+   <div><label for="c-yvid">Vídeos por canal</label><input id="c-yvid" type="number" min="1" max="20"></div>
+  </div>
+  <label for="c-ycan" style="margin-top:8px">Canais ou vídeos (um por linha: @canal, link do canal ou link do vídeo)</label><textarea id="c-ycan"></textarea>
+  <hr class="sep">
+  <b>Meus perfis (comentários sem resposta)</b>
+  <div class="grid" style="margin-top:8px">
+   <div><label for="c-mtok">Token de acesso da Meta</label><input id="c-mtok" type="password" autocomplete="off" placeholder="cole o token"></div>
+   <div><label for="c-mpage">ID da página do Facebook</label><input id="c-mpage"></div>
+   <div><label for="c-mig">ID do Instagram profissional</label><input id="c-mig"></div>
+  </div>
+  <div class="row" style="margin-top:10px"><button class="b p" id="c-save">Salvar</button><button class="b" id="c-test">Testar IA</button></div>
+  <div class="mu" id="c-uso" style="margin-top:8px"></div>
+  <div class="warn">As chaves ficam guardadas só neste computador, em um arquivo da sua pasta de usuário, e vão apenas para a empresa que você escolher. O gasto é uma estimativa feita pelo programa; o valor oficial está na conta da sua API.</div>
+ </div>
+ <div class="card">
+  <b>Atualização do programa</b>
+  <div class="mu" id="up-txt" style="margin-top:6px">Verificando...</div>
+  <div class="row" style="margin-top:8px"><button class="b" id="up-check">Verificar atualização</button><button class="b p" id="up-go" hidden>Atualizar agora</button></div>
+ </div>
+ <div class="card">
+  <b>Página de captação</b>
+  <div class="mu" style="margin-top:6px">Gera uma página "Quer vender, comprar ou alugar?" com a sua logo. A pessoa preenche, autoriza o contato e o WhatsApp abre com tudo escrito, no seu número. Publique onde quiser (site, link na bio, anúncio). Use o botão abaixo depois de salvar o WhatsApp da imobiliária.</div>
+  <div class="row" style="margin-top:8px"><button class="b" id="cap-go">Baixar página de captação</button></div>
+ </div>
+ <div class="card">
+  <b>Conectar ao Claude Desktop</b>
+  <div class="mu" style="margin-top:6px">Para comandar o programa pelo Claude Desktop, adicione no arquivo <code>claude_desktop_config.json</code> (Configurações do Claude Desktop → Desenvolvedor → Editar configuração):</div>
+  <textarea id="c-mcp" readonly style="min-height:110px;font-family:monospace;font-size:12px"></textarea>
+  <div class="row" style="margin-top:6px"><button class="b" id="c-mcpcopy">Copiar</button></div>
+ </div>
+</section>
+</main>
+<datalist id="cidades"></datalist>
+<div id="toast"></div>
+<script>
+const TOKEN=document.querySelector('meta[name=bm-token]').content;
+const IMOVEIS=[["qualquer","Qualquer"],["sitio","Sítio"],["fazenda","Fazenda"],["chacara","Chácara"],["casa","Casa"],["apartamento","Apartamento"],["terreno","Terreno"],["comercial","Comercial"]];
+const IM={sitio:"sítio",fazenda:"fazenda",chacara:"chácara",casa:"casa",apartamento:"apartamento",terreno:"terreno",comercial:"comercial",qualquer:"qualquer"};const im=v=>IM[v]||v||"";
+const REDES=[["facebook","Facebook"],["instagram","Instagram"],["tiktok","TikTok"],["linkedin","LinkedIn"],["youtube","YouTube"],["portais","Portais (OLX, ZAP, VivaReal...)"]];
+const LANGS=[["pt","Português"],["en","Inglês"],["es","Espanhol"]];
+const ETAPAS=[["novo","Novo"],["contatado","Contatado"],["visita","Visita"],["proposta","Proposta"],["fechado","Fechado"],["perdido","Perdido"]];
+const GRUPOS=[['','Todos'],['compra','Querem comprar'],['venda','Querem vender'],['aluguel','Aluguel'],['avaliacao','Avaliação']];
+const grupoDe=t=>t==='quer_comprar'?'compra':t==='quer_vender'?'venda':t==='quer_avaliar'?'avaliacao':'aluguel';
+const SEG={leads:{t:'',i:''},cart:{t:'',i:''}};
+let UP={estado:'ocioso'},VERSAO='';
+let TIPOS={},recs=[],buscas=[],avisos=[],tab="ia",editingId=null,nMatch=0;
+const $=id=>document.getElementById(id);
+function h(tag,attrs,...kids){const e=document.createElement(tag);for(const k in(attrs||{})){const v=attrs[k];if(k==="class")e.className=v;else if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
+const norm=s=>(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+function toast(t){const e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3200)}
+async function copy(t){try{await navigator.clipboard.writeText(t);toast("Copiado")}catch(e){toast("Não consegui copiar")}}
+async function api(m,p,b){const r=await fetch(p,{method:m,headers:{"x-bm-token":TOKEN,"content-type":"application/json"},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.erro||("erro "+r.status));return j}
+const money=v=>v==null||v===""?"":"R$ "+Number(v).toLocaleString("pt-BR");
+const waLink=(c,t)=>{const d=(c||"").replace(/\D/g,"");const n=d.length>=10?(d.length<=11?"55"+d:d):"";return"https://wa.me/"+n+(t?"?text="+encodeURIComponent(t):"")};
+function ageText(r){const a=r.nota&&r.nota.a;if(a==null)return"data não encontrada";if(a===0)return"hoje";if(a<60)return"há "+a+" dia"+(a>1?"s":"");return"há "+Math.round(a/30)+" meses"}
+function details(r){return[(TIPOS[r.tipo]||r.tipo)+" ("+(r.nota?r.nota.f:"")+")",r.nome||"sem nome",r.contato?"Contato: "+r.contato:"",[r.imovel&&r.imovel!=="qualquer"?im(r.imovel):"",r.cidade].filter(Boolean).join(" · "),r.areaMin||r.areaMax?"Área: "+(r.areaMin||"?")+" a "+(r.areaMax||"?")+" alqueires":"",r.preco?"Valor: "+money(r.preco):"",r.resumo||"",r.sinal?"Sinal: "+r.sinal:"",r.link?"Link: "+r.link:"","Publicado: "+ageText(r)].filter(Boolean).join("\n")}
+function sel(id,opts,val){const e=$(id);e.replaceChildren(...opts.map(o=>h("option",{value:o[0]},o[1])));if(val!==undefined)e.value=val}
+const isParc=r=>r.categoria==="parceiro";
+
+async function load(){
+ const s=await api("GET","/api/estado");TIPOS=s.tipos;VERSAO=s.versao;if(s.mcp&&!$("c-mcp").dataset.set){$("c-mcp").value=JSON.stringify({mcpServers:{"brito-imoveis":s.mcp}},null,2);$("c-mcp").dataset.set=1}
+ recs=(await api("GET","/api/registros?descartados=1")).registros;
+ buscas=(await api("GET","/api/buscas")).buscas;avisos=(await api("GET","/api/avisos")).avisos;
+ $("cidades").replaceChildren(...s.cidades.map(c=>h("option",{value:c})));
+ const cf=s.config;$("c-prov").value=cf.ai.provider;$("c-cmodel").value=cf.ai.claudeModel;$("c-cquick").value=cf.ai.claudeQuickModel;$("c-omodel").value=cf.ai.openaiModel;$("c-oquick").value=cf.ai.openaiQuickModel;$("c-mmodel").value=cf.ai.metaModel;$("c-mquick").value=cf.ai.metaQuickModel;$("c-limite").value=cf.limiteMensalUSD;$("c-base").value=cf.baseCidade;$("c-raiop").value=cf.raioPadrao;$("c-nome").value=cf.nomeImobiliaria;$("c-wa").value=cf.whatsappImobiliaria;$("c-yvid").value=cf.youtube.videosPorCanal;$("c-ycan").value=(cf.youtube.canais||[]).join("\n");$("c-mpage").value=cf.metaPerfil.pageId;$("c-mig").value=cf.metaPerfil.igId;
+ $("c-ckey").placeholder=cf.ai.claudeKey||"cole a chave";$("c-okey").placeholder=cf.ai.openaiKey||"cole a chave";$("c-mkey").placeholder=cf.ai.metaKey||"cole a chave";$("c-ykey").placeholder=cf.youtube.apiKey||"cole a chave";$("c-mtok").placeholder=cf.metaPerfil.token||"cole o token";
+ $("c-uso").textContent="Gasto estimado no mês: US$ "+s.uso.usd.toFixed(2)+" · "+s.uso.calls+" chamadas · "+s.uso.searches+" buscas na web";
+ if(!$("m-base").dataset.set){$("m-base").value=cf.baseCidade;$("m-raio").value=cf.raioPadrao;$("s-regiao").value=cf.baseCidade;$("f-cidade").value=cf.baseCidade;$("m-base").dataset.set=1}
+ try{const m=await api("GET","/api/cruzamentos"+mq());nMatch=m.pares?m.pares.length:0}catch(e){nMatch=0}
+ render()}
+function mq(){return"?"+new URLSearchParams({base:$("m-base").value,raio:$("m-raio").value,dias:$("m-dias").value,carteira:$("m-cart").checked?1:0,leads:$("m-leads").checked?1:0})}
+
+// Botões de grupo (comprar/vender/aluguel) e de tipo de imóvel, com contagem. Devolve a lista já filtrada.
+function segmentos(key,base){
+ const st=SEG[key];
+ const doTipo=l=>l.filter(r=>!st.t||grupoDe(r.tipo)===st.t),doIm=l=>l.filter(r=>!st.i||(r.imovel||"qualquer")===st.i);
+ const mk=(id,opts,cur,count,set)=>{$(id).replaceChildren(...opts.map(([v,t])=>h("button",{"aria-pressed":String(cur===v),onclick:()=>{set(v);render()}},t,h("b",null,String(count(v))))))};
+ mk("sg-"+key+"-t",GRUPOS,st.t,v=>doIm(base).filter(r=>!v||grupoDe(r.tipo)===v).length,v=>{st.t=v});
+ mk("sg-"+key+"-i",[["","Todos"],...IMOVEIS.filter(x=>x[0]!=="qualquer"),["qualquer","Sem tipo"]],st.i,v=>doTipo(base).filter(r=>!v||(r.imovel||"qualquer")===v).length,v=>{st.i=v});
+ return doIm(doTipo(base))}
+function card(r,cart){
+ const c=h("div",{class:"card"+(r.descartado?" dim":"")}),n=r.nota,a=n.a;
+ c.append(h("div",{class:"row"},isParc(r)?h("span",{class:"tag Carteira"},r.parceria==="parceiro"?"Parceiro":"Possível parceiro"):h("span",{class:"tag "+n.f},n.f),h("b",null,r.nome||"Sem nome"),isParc(r)?null:h("span",{class:"mu"},TIPOS[r.tipo]),r.descartado?h("span",{class:"mu"},"descartado"):null));
+ c.append(h("div",{class:"mu"},[r.imovel&&r.imovel!=="qualquer"?im(r.imovel):"",r.cidade,r.areaMin||r.areaMax?(r.areaMin||"?")+"–"+(r.areaMax||"?")+" alq.":"",money(r.preco),r.origem==="varredura"?ageText(r)+(a!=null&&a>90?" · pode já ter negociado":""):"",r.rede].filter(Boolean).join(" · ")));
+ if(r.resumo||r.obs)c.append(h("div",{class:"res"},r.resumo||r.obs));
+ if(r.sinal)c.append(h("div",{class:"mu"},"Sinal de interesse ("+(r.intencao==="alta"?"explícito":"implícito")+"): "+r.sinal));
+ const l=h("div",{class:"row"});
+ if(r.contato)l.append(h("span",null,"📞 "+r.contato));
+ if(r.contato&&r.contato.replace(/\D/g,"").length>=10)l.append(h("a",{href:waLink(r.contato),target:"_blank",rel:"noopener"},"WhatsApp"));
+ if(r.link&&r.link.startsWith("https://"))l.append(h("a",{href:r.link,target:"_blank",rel:"noopener"},"Abrir publicação"));
+ if(r.lat==null&&r.cidade)l.append(h("span",{class:"mu"},"sem localização"));else if(r.approx)l.append(h("span",{class:"mu"},"local aproximado"));
+ c.append(l);
+ const act=h("div",{class:"row",style:"margin-top:8px"});
+ if(isParc(r)){const ps=h("select",{style:"width:auto",onchange:async e=>{try{await api("POST","/api/parceria",{id:r.id,parceria:e.target.value});await load()}catch(x){toast(x.message)}}},h("option",{value:"possivel"},"Possível parceiro"),h("option",{value:"parceiro"},"Parceiro"));ps.value=r.parceria||"possivel";act.append(ps)}
+ else{const st=h("select",{style:"width:auto",onchange:async e=>{try{await api("POST","/api/etapa",{nome:r.nome,etapa:e.target.value});await load()}catch(x){toast(x.message)}}});for(const [v,t] of ETAPAS)st.append(h("option",{value:v},t));st.value=r.etapa||"novo";act.append(st)}
+ act.append(h("button",{class:"b",onclick:()=>copy(details(r))},"Copiar"),h("button",{class:"b",onclick:()=>msg(r,c)},"Mensagem pela IA"));
+ if(cart)act.append(h("button",{class:"b",onclick:()=>editRec(r)},"Editar"));
+ if(r.origem==="varredura")act.append(h("button",{class:"b",onclick:async()=>{await api("POST","/api/descartar",{id:r.id,descartado:!r.descartado});load()}},r.descartado?"Restaurar":"Descartar"));
+ act.append(h("button",{class:"b",onclick:async()=>{if(confirm("Excluir "+(r.nome||"este registro")+"?")){await api("DELETE","/api/registros/"+encodeURIComponent(r.id));load()}}},"Excluir"));
+ c.append(act);return c}
+
+function msgBox(m){return h("div",null,h("b",null,"Mensagem para "+m.nome),h("div",{class:"res"},m.texto),m.semTelefone?h("div",{class:"mu"},"Sem telefone cadastrado: o WhatsApp vai pedir para escolher o contato."):null,h("div",{class:"row"},h("a",{class:"b p",href:m.whatsapp,target:"_blank",rel:"noopener"},"Abrir no WhatsApp"),h("button",{class:"b",onclick:()=>copy(m.texto)},"Copiar")))}
+async function msg(r,c){let box=c.querySelector(".ia");if(!box){box=h("div",{class:"warn ia"});c.append(box)}box.textContent="Escrevendo...";try{box.replaceChildren(msgBox(await api("POST","/api/mensagem",{nome:r.nome})));load()}catch(e){box.textContent=e.message}}
+
+function savedList(){const box=$("s-saved");if(!buscas.length){box.replaceChildren(h("div",{class:"mu"},"Nenhuma busca salva ainda."));return}
+ box.replaceChildren(...buscas.map(b=>h("div",{class:"row",style:"margin:6px 0"},h("b",null,b.nome),h("span",{class:"mu"},(TIPOS[b.params.tipo]||"")+" · "+(b.params.regiao||"")+(b.ultimaExecucao?" · última: "+new Date(b.ultimaExecucao).toLocaleString("pt-BR"):"")),
+  h("label",{style:"display:flex;gap:4px;align-items:center;margin:0;color:var(--tx);font-size:13px"},h("input",{type:"checkbox",style:"width:auto",...(b.ativa?{checked:"checked"}:{}),onchange:async e=>{await api("POST","/api/buscas",{id:b.id,nome:b.nome,params:b.params,ativa:e.target.checked});load()}}),"automática"),
+  h("button",{class:"b sm",onclick:async e=>{e.target.disabled=true;toast("Buscando...");try{await api("POST","/api/buscas/"+encodeURIComponent(b.id)+"/rodar");toast("Busca concluída")}catch(x){toast(x.message)}load()}},"Rodar agora"),
+  h("button",{class:"b sm",onclick:async()=>{await api("DELETE","/api/buscas/"+encodeURIComponent(b.id));load()}},"Excluir")))) }
+
+function render(){
+ $("tabs").replaceChildren(...[["ia","Assistente"],["leads","Interessados"],["parc","Parceiros"],["scan","Busca"],["cart","Carteira"],["match","Combinações"],["cfg","Configurações"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(tab===k),onclick:()=>{tab=k;render()}},t,k==="match"&&nMatch?h("span",{class:"n"},nMatch):null)));
+ for(const k of["ia","leads","parc","scan","cart","match","cfg"])$("t-"+k).hidden=tab!==k;
+ const novos=avisos.filter(a=>!a.lido);
+ const upAviso=["disponivel","pronta"].includes(UP.estado)?[h("div",{class:"av"},h("div",null,"⬆️ "+(UP.estado==="pronta"?"Atualização pronta para instalar.":"Nova versão "+UP.versao+" disponível.")),h("div",{class:"row",style:"margin-top:6px"},h("button",{class:"b p sm",onclick:()=>{tab="cfg";render();upAgir()}},UP.estado==="pronta"?"Reiniciar e atualizar":"Atualizar agora")))]:[];
+ $("banner").replaceChildren(...upAviso,...(novos.length?[h("div",{class:"av"},...novos.slice(0,5).map(a=>h("div",null,"🔔 "+a.texto)),h("div",{class:"row",style:"margin-top:6px"},h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/avisos/lidos");load()}},"Marcar como lidos")))]:[]));
+ if(tab==="leads"){const f=$("fl-faixa").value,e=$("fl-etapa").value,q=norm($("fl-q").value),tel=$("fl-tel").checked,d=$("fl-desc").checked;
+  const base=recs.filter(r=>r.origem==="varredura"&&!isParc(r)&&(d||!r.descartado)&&(!f||r.nota.f===f)&&(!e||(r.etapa||"novo")===e)&&(!tel||(r.contato||"").replace(/\D/g,"").length>=10)&&(!q||norm([r.nome,r.cidade,r.resumo].join(" ")).includes(q)));
+  const L=segmentos("leads",base);
+  $("leads").replaceChildren(...(L.length?L.map(r=>card(r)):[h("div",{class:"card mu"},"Nenhum interessado neste grupo. Vá em Busca para procurar ou mude os filtros.")]))}
+ if(tab==="parc"){const f=$("pa-f").value;const L=recs.filter(r=>isParc(r)&&!r.descartado&&(!f||(r.parceria||"possivel")===f));$("parc").replaceChildren(...(L.length?L.map(r=>card(r)):[h("div",{class:"card mu"},"Nenhum parceiro ainda. A busca traz corretores que procuram imóvel para cliente, e você também pode adicionar acima.")]))}
+ if(tab==="cart"){const L=segmentos("cart",recs.filter(r=>r.origem!=="varredura"&&!isParc(r)));$("cart").replaceChildren(...(L.length?L.map(r=>card(r,true)):[h("div",{class:"card mu"},"Carteira vazia. Cadastre clientes e imóveis acima.")]))}
+ if(tab==="scan")savedList();
+ if(tab==="match")renderMatch()}
+
+async function renderMatch(){const box=$("match");let m;try{m=await api("GET","/api/cruzamentos"+mq())}catch(e){box.replaceChildren(h("div",{class:"card mu"},e.message));return}
+ if(m.erro){box.replaceChildren(h("div",{class:"card mu"},m.erro));return}
+ nMatch=m.pares.length;
+ const side=(r,t)=>h("div",null,h("b",null,t),h("div",null,r.nome||"Sem nome"),h("div",{class:"mu"},[im(r.imovel),r.cidade,r.areaMin||r.areaMax?(r.areaMin||"?")+"–"+(r.areaMax||"?")+" alq.":"",money(r.preco)].filter(Boolean).join(" · ")),h("div",null,r.contato||"sem contato"),r.link&&r.link.startsWith("https://")?h("a",{href:r.link,target:"_blank",rel:"noopener"},"Abrir publicação"):null);
+ const full=r=>details({...r,nota:{f:r.origem==="varredura"?"Interessado":"Carteira",a:null}});
+ box.replaceChildren(...(m.pares.length?m.pares.map(p=>{const u=p.tipoPar==="quer_comprar"?"Comprador":"Inquilino",v=p.tipoPar==="quer_comprar"?"Vendedor":"Proprietário";
+  return h("div",{class:"card"},h("div",{class:"row"},h("span",{class:"tag Quente"},"Combina "+p.pontos),h("span",{class:"mu"},p.kmEntreOsDois+" km entre os dois")),h("div",{class:"pair",style:"margin-top:8px"},side(p.comprador,u),side(p.vendedor,v)),h("div",{class:"row",style:"margin-top:8px"},h("button",{class:"b",onclick:()=>copy(u+":\n"+full(p.comprador)+"\n\n"+v+":\n"+full(p.vendedor))},"Copiar os dois")))}):[h("div",{class:"card mu"},"Nenhuma combinação dentro dos critérios agora.")]));
+ const b=[...$("tabs").children].find(x=>x.textContent.startsWith("Combinações"));if(b){const s=b.querySelector(".n");if(s)s.remove();if(nMatch)b.append(h("span",{class:"n"},nMatch))}}
+
+function editRec(r){editingId=r.id;tab="cart";$("f-title").textContent="Editando";$("f-cancel").hidden=false;$("f-tipo").value=r.tipo;$("f-nome").value=r.nome||"";$("f-contato").value=r.contato||"";$("f-imovel").value=r.imovel||"qualquer";$("f-cidade").value=r.cidade||"";$("f-amin").value=r.areaMin??"";$("f-amax").value=r.areaMax??"";$("f-preco").value=r.preco??"";$("f-obs").value=r.obs||"";render();scrollTo(0,0)}
+function resetForm(){editingId=null;$("f-title").textContent="Novo cliente ou imóvel";$("f-cancel").hidden=true;for(const i of["f-nome","f-contato","f-amin","f-amax","f-preco","f-obs"])$(i).value=""}
+async function saveForm(){const nome=$("f-nome").value.trim();if(!nome){toast("Informe o nome");return}
+ const num=v=>v===""?null:Number(v);$("f-save").disabled=true;
+ try{await api("POST","/api/registros",{id:editingId||undefined,tipo:$("f-tipo").value,nome,contato:$("f-contato").value.trim(),imovel:$("f-imovel").value,cidade:$("f-cidade").value.trim(),areaMin:num($("f-amin").value),areaMax:num($("f-amax").value),preco:num($("f-preco").value),obs:$("f-obs").value.trim(),origem:"carteira"});resetForm();toast("Salvo");await load()}catch(e){toast(e.message)}$("f-save").disabled=false}
+async function addParc(){const nome=$("pa-nome").value.trim();if(!nome){toast("Informe o nome");return}
+ try{await api("POST","/api/registros",{nome,contato:$("pa-contato").value.trim(),cidade:$("pa-cidade").value.trim(),obs:$("pa-obs").value.trim(),categoria:"parceiro",parceria:"possivel",origem:"carteira"});for(const i of["pa-nome","pa-contato","pa-cidade","pa-obs"])$(i).value="";toast("Parceiro adicionado");await load()}catch(e){toast(e.message)}}
+
+function scanParams(){return{tipo:$("s-tipo").value,imovel:$("s-imovel").value,regiao:$("s-regiao").value.trim(),raio:Number($("s-raio").value)||0,extra:$("s-extra").value.trim(),evitar:$("s-evitar").value.trim(),parceiros:$("s-parc").checked,exigirTelefone:$("s-tel").checked,redes:[...document.querySelectorAll("#s-redes input:checked")].map(x=>x.value),langs:[...document.querySelectorAll("#s-lang input:checked")].map(x=>x.value)}}
+async function scan(){$("s-go").disabled=true;const log=$("s-log");log.replaceChildren(h("div",{class:"card mu"},"Busca em andamento. Pode levar alguns minutos..."));
+ try{const j=await api("POST","/api/varredura",scanParams());
+  log.replaceChildren(...j.resumo.map(x=>h("div",{class:"card"},h("b",null,x.fonte),h("div",{class:"mu"},x.erro?"Erro: "+x.erro:x.novos+" novo(s)"+(x.parceiros?", "+x.parceiros+" possível(is) parceiro(s)":"")+(x.ignorados?", "+x.ignorados+" ignorado(s) (repetidos, sem link ou fora do filtro)":"")))));
+  await load();if(j.resumo.some(x=>x.novos)){tab="leads";render()}}catch(e){log.replaceChildren(h("div",{class:"card"},e.message))}$("s-go").disabled=false}
+async function saveSearch(){const nome=prompt("Nome da busca:","Sítios perto de "+($("s-regiao").value||""));if(!nome)return;try{await api("POST","/api/buscas",{nome,params:scanParams(),ativa:false});toast("Busca salva");await load()}catch(e){toast(e.message)}}
+
+async function comentarios(rota,out,label){const box=$("y-out");box.replaceChildren(h("div",{class:"mu",style:"margin-top:8px"},"Lendo "+label+"..."));
+ try{const j=await api("POST",rota,{});box.replaceChildren(h("div",{style:"margin-top:8px"},(j.lidos!=null?j.lidos+" comentário(s) lido(s). ":"")+(j.semResposta!=null?j.semResposta+" sem resposta. ":"")+j.novo+" novo(s) interessado(s)"+(j.parceiro?", "+j.parceiro+" possível(is) parceiro(s)":"")+".",...(j.erros||[]).map(e=>h("div",{class:"mu"},"⚠️ "+e))));await load()}catch(e){box.replaceChildren(h("div",{class:"mu",style:"margin-top:8px"},e.message))}}
+
+function reduzir(file){return new Promise((res,rej)=>{const fr=new FileReader();fr.onerror=()=>rej(new Error("Não consegui ler o arquivo"));fr.onload=()=>{const img=new Image();img.onerror=()=>rej(new Error("Imagem inválida"));img.onload=()=>{const k=Math.min(1,1800/Math.max(img.width,img.height));const c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);res(c.toDataURL("image/jpeg",.88))};img.src=fr.result};fr.readAsDataURL(file)})}
+async function sendPrint(){const f=$("p-file").files[0];if(!f){toast("Escolha uma imagem");return}const out=$("c-out");$("p-go").disabled=true;out.replaceChildren(h("div",{class:"card mu"},"Lendo a imagem..."));
+ try{const j=await api("POST","/api/print",{imagem:await reduzir(f),dataPost:$("p-data").value});out.replaceChildren(h("div",{class:"card"},"✅ "+j.novo+" interessado(s) e "+j.parceiro+" possível(is) parceiro(s) cadastrados"+(j.ignorados?" ("+j.ignorados+" ignorado(s): repetidos ou sem interesse)":"")+"."));$("p-file").value="";await load()}catch(e){out.replaceChildren(h("div",{class:"card mu"},e.message))}$("p-go").disabled=false}
+
+async function runCmd(){const t=$("c-txt").value.trim();if(!t)return;const out=$("c-out");$("c-go").disabled=true;out.replaceChildren(h("div",{class:"card mu"},"Entendendo o comando..."));
+ try{const j=await api("POST","/api/comando",{texto:t});const cards=[];
+  for(const r of j.resultados){
+   if(r.tipo==="cadastrado")cards.push(h("div",{class:"card"},"✅ Cadastrado: "+r.registro.nome+(r.registro.categoria==="parceiro"?" (parceiro)":" ("+TIPOS[r.registro.tipo]+(r.registro.cidade?", "+r.registro.cidade:"")+")")));
+   else if(r.tipo==="mensagem")cards.push(h("div",{class:"card"},msgBox(r)));
+   else if(r.tipo==="etapa")cards.push(h("div",{class:"card"},"✅ "+r.nome+" → "+r.etapa));
+   else if(r.tipo==="cruzar"){tab="match";await load();$("c-go").disabled=false;return}
+   else if(r.tipo==="erro")cards.push(h("div",{class:"card mu"},"⚠️ "+r.erro))}
+  out.replaceChildren(...(cards.length?cards:[h("div",{class:"card mu"},j.resposta||"Não entendi o que fazer.")]));if(cards.length)$("c-txt").value="";await load()}
+ catch(e){out.replaceChildren(h("div",{class:"card mu"},e.message))}$("c-go").disabled=false}
+
+async function saveCfg(){const ai={provider:$("c-prov").value,claudeModel:$("c-cmodel").value.trim(),claudeQuickModel:$("c-cquick").value.trim(),openaiModel:$("c-omodel").value.trim(),openaiQuickModel:$("c-oquick").value.trim(),metaModel:$("c-mmodel").value.trim(),metaQuickModel:$("c-mquick").value.trim()};
+ if($("c-ckey").value.trim())ai.claudeKey=$("c-ckey").value.trim();if($("c-okey").value.trim())ai.openaiKey=$("c-okey").value.trim();if($("c-mkey").value.trim())ai.metaKey=$("c-mkey").value.trim();
+ const youtube={canais:$("c-ycan").value.split("\n").map(x=>x.trim()).filter(Boolean),videosPorCanal:Number($("c-yvid").value)||5};if($("c-ykey").value.trim())youtube.apiKey=$("c-ykey").value.trim();
+ const metaPerfil={pageId:$("c-mpage").value.trim(),igId:$("c-mig").value.trim()};if($("c-mtok").value.trim())metaPerfil.token=$("c-mtok").value.trim();
+ try{await api("POST","/api/config",{ai,youtube,metaPerfil,limiteMensalUSD:Number($("c-limite").value)||0,baseCidade:$("c-base").value.trim(),raioPadrao:Number($("c-raiop").value)||200,nomeImobiliaria:$("c-nome").value.trim(),whatsappImobiliaria:$("c-wa").value.trim()});for(const i of["c-ckey","c-okey","c-mkey","c-ykey","c-mtok"])$(i).value="";toast("Salvo");await load()}catch(e){toast(e.message)}}
+function upTexto(){const u=UP,t={ocioso:"Clique em verificar para ver se há versão nova.",verificando:"Verificando...",atualizado:"Você está na versão mais recente.",disponivel:"Nova versão "+u.versao+" disponível.",baixando:"Baixando a atualização... "+(u.progresso||0)+"%",pronta:"Atualização pronta. Ao atualizar, o programa fecha e abre de novo.",erro:"Não consegui verificar agora"+(u.erro?" ("+u.erro+")":"")+".",desenvolvimento:"Modo de teste: a atualização só funciona no programa instalado.",indisponivel:"Atualização indisponível nesta versão."}[u.estado]||"";return"Versão instalada: "+(u.atual||VERSAO)+". "+t}
+function upRender(){$("up-txt").textContent=upTexto();$("up-go").hidden=!["disponivel","pronta"].includes(UP.estado);$("up-go").textContent=UP.estado==="pronta"?"Reiniciar e atualizar":"Baixar atualização"}
+async function upRefresh(){try{UP=await api("GET","/api/atualizacao")}catch(e){}upRender();render()}
+async function upVerificar(){$("up-check").disabled=true;try{UP=await api("POST","/api/atualizacao/verificar")}catch(e){toast(e.message)}$("up-check").disabled=false;upRender();render()}
+async function upAgir(){try{if(UP.estado==="pronta"){await api("POST","/api/atualizacao/instalar");toast("Atualizando...");return}UP=await api("POST","/api/atualizacao/baixar");upRender();const t=setInterval(async()=>{await upRefresh();if(!["baixando"].includes(UP.estado))clearInterval(t)},1500)}catch(e){toast(e.message)}}
+async function baixarCaptacao(){try{const j=await api("GET","/api/captacao");if(j.semWhatsapp){toast("Preencha e salve o WhatsApp da imobiliária primeiro");return}const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([j.html],{type:"text/html"}));a.download="captacao.html";document.body.append(a);a.click();a.remove();toast("Página baixada: captacao.html")}catch(e){toast(e.message)}}
+
+function init(){
+ sel("s-imovel",IMOVEIS,"sitio");sel("f-imovel",IMOVEIS,"sitio");sel("fl-etapa",[["","Todas"],...ETAPAS]);
+ $("s-redes").replaceChildren(...REDES.map(r=>h("label",null,h("input",{type:"checkbox",value:r[0],checked:"checked"}),r[1])));
+ $("s-lang").replaceChildren(...LANGS.map(l=>h("label",null,h("input",{type:"checkbox",value:l[0],...(l[0]==="pt"?{checked:"checked"}:{})}),l[1])));
+ for(const i of["fl-faixa","fl-etapa","fl-q","fl-tel","fl-desc","pa-f"])$(i).addEventListener("input",render);
+ for(const i of["m-base","m-raio","m-dias","m-cart","m-leads"])$(i).addEventListener("input",()=>{if(tab==="match")renderMatch()});
+ $("f-save").onclick=saveForm;$("f-cancel").onclick=resetForm;$("s-go").onclick=scan;$("s-save").onclick=saveSearch;$("c-go").onclick=runCmd;$("c-save").onclick=saveCfg;$("pa-add").onclick=addParc;$("p-go").onclick=sendPrint;$("cap-go").onclick=baixarCaptacao;$("up-check").onclick=upVerificar;$("up-go").onclick=upAgir;
+ $("y-go").onclick=()=>comentarios("/api/youtube",null,"comentários do YouTube");$("m-go").onclick=()=>comentarios("/api/meta-comentarios",null,"comentários dos seus perfis");
+ $("c-test").onclick=async()=>{try{const j=await api("POST","/api/testar-ia");toast("IA respondeu: "+j.resposta)}catch(e){toast(e.message)}};
+ $("c-mcp").value=JSON.stringify({mcpServers:{"brito-imoveis":{command:"node",args:["CAMINHO\\brito-imoveis\\mcp\\brito-mcp.js"]}}},null,2);
+ $("c-mcpcopy").onclick=()=>copy($("c-mcp").value);
+ api("GET","/api/estado").then(s=>{TIPOS=s.tipos;const t=Object.entries(TIPOS);sel("s-tipo",t,"quer_comprar");sel("f-tipo",t,"quer_comprar");return load()}).catch(e=>toast(e.message));
+ upRefresh();setInterval(upRefresh,60000);setInterval(()=>{api("GET","/api/avisos").then(j=>{if(j.avisos.filter(a=>!a.lido).length!==avisos.filter(a=>!a.lido).length)load()}).catch(()=>{})},60000)}
+init();
+</script>
+</body>
+</html>

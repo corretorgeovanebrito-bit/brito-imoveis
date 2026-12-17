@@ -1,0 +1,126 @@
+'use strict';
+// Camada de IA: o resto do programa só chama ask()/askJson(). Troque de IA em Configurações.
+// Claude e OpenAI são chamados direto pela API, com a chave do próprio usuário.
+
+class AI {
+  constructor(store, fetchImpl) {
+    this.store = store;
+    this.fetch = fetchImpl || globalThis.fetch;
+  }
+
+  _cfg() { return this.store.config; }
+
+  limiteAtingido() {
+    const c = this._cfg();
+    return c.limiteMensalUSD > 0 && this.store.usage().usd >= c.limiteMensalUSD;
+  }
+
+  _prices(provider) { return this._cfg().precos[provider] || { in: 0, out: 0, search: 0 }; }
+
+  // opts: { search: bool, quick: bool, maxTokens: number }
+  async ask(prompt, opts = {}) {
+    const cfg = this._cfg().ai;
+    if (this.limiteAtingido()) {
+      throw new Error(`Limite mensal de gasto com IA atingido (US$ ${this._cfg().limiteMensalUSD}). Aumente em Configurações para continuar.`);
+    }
+    const provider = cfg.provider;
+    if (provider === 'claude') return this._claude(cfg, prompt, opts);
+    if (provider === 'openai') return this._compat('openai', 'https://api.openai.com/v1', cfg.openaiKey, cfg.openaiModel, cfg.openaiQuickModel, prompt, opts);
+    // Muse (Meta Model API) fala o mesmo formato da OpenAI, em outro endereço.
+    if (provider === 'meta') return this._compat('meta', 'https://api.meta.ai/v1', cfg.metaKey, cfg.metaModel, cfg.metaQuickModel, prompt, opts);
+    throw new Error('IA não configurada.');
+  }
+
+  async _claude(cfg, prompt, opts) {
+    if (!cfg.claudeKey) throw new Error('Cole a chave da API da Anthropic em Configurações.');
+    const body = {
+      model: (opts.quick && cfg.claudeQuickModel) || cfg.claudeModel,
+      max_tokens: opts.maxTokens || 4096,
+      messages: [{ role: 'user', content: opts.images && opts.images.length
+        ? [...opts.images.map((im) => ({ type: 'image', source: { type: 'base64', media_type: im.mediaType, data: im.data } })), { type: 'text', text: prompt }]
+        : prompt }],
+    };
+    if (opts.search) body.tools = [{ type: cfg.claudeSearchTool, name: 'web_search', max_uses: opts.maxSearches || 5 }];
+    const res = await this.fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': cfg.claudeKey, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify(body),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error('Claude: ' + ((j.error && j.error.message) || res.status));
+    const text = (j.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
+    const u = j.usage || {};
+    const searches = (u.server_tool_use && u.server_tool_use.web_search_requests) || 0;
+    this._count('claude', u.input_tokens || 0, u.output_tokens || 0, searches);
+    return text;
+  }
+
+  async _compat(provider, base, key, modelMain, modelQuick, prompt, opts) {
+    const nome = provider === 'meta' ? 'Muse (Meta)' : 'OpenAI';
+    if (!key) throw new Error(`Cole a chave da API do ${nome} em Configurações.`);
+    const model = (opts.quick && modelQuick) || modelMain;
+    if (!model) throw new Error(`Informe o nome do modelo do ${nome} em Configurações.`);
+    const call = async (withSearch) => {
+      const body = { model, input: opts.images && opts.images.length
+        ? [{ role: 'user', content: [{ type: 'input_text', text: prompt }, ...opts.images.map((im) => ({ type: 'input_image', image_url: `data:${im.mediaType};base64,${im.data}` }))] }]
+        : prompt };
+      if (withSearch) body.tools = [{ type: 'web_search' }];
+      const res = await this.fetch(base + '/responses', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+        body: JSON.stringify(body),
+      });
+      const j = await res.json().catch(() => ({}));
+      return { res, j };
+    };
+    let { res, j } = await call(!!opts.search);
+    // A busca da Muse pode usar outro formato: se recusar a ferramenta, tenta sem ela (e avisa).
+    if (!res.ok && opts.search && provider === 'meta') {
+      const again = await call(false);
+      if (again.res.ok) { res = again.res; j = again.j; this.aviso = 'A Muse não aceitou a busca na web neste formato; a resposta veio sem busca.'; }
+    }
+    if (!res.ok) throw new Error(`${nome}: ` + ((j.error && j.error.message) || res.status));
+    let text = j.output_text || '';
+    if (!text) {
+      for (const o of j.output || []) for (const c of o.content || []) if (c.type === 'output_text' || c.text) text += (c.text || '') + '\n';
+    }
+    const u = j.usage || {};
+    const searches = (j.output || []).filter((o) => o.type === 'web_search_call').length;
+    this._count(provider, u.input_tokens || 0, u.output_tokens || 0, searches);
+    return text;
+  }
+
+  _count(provider, inTok, outTok, searches) {
+    const p = this._prices(provider);
+    const usd = (inTok * p.in + outTok * p.out) / 1e6 + searches * p.search;
+    this.store.addUsage({ usd, calls: 1, searches, inTok, outTok });
+  }
+
+  // Pede JSON e extrai o primeiro objeto/array válido da resposta.
+  async askJson(prompt, opts = {}) {
+    const text = await this.ask(prompt, opts);
+    return extractJson(text);
+  }
+}
+
+function extractJson(text) {
+  const s = String(text || '');
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch !== '{' && ch !== '[') continue;
+    const close = ch === '{' ? '}' : ']';
+    let depth = 0, inStr = false, esc = false;
+    for (let k = i; k < s.length; k++) {
+      const c = s[k];
+      if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue; }
+      if (c === '"') inStr = true;
+      else if (c === ch) depth++;
+      else if (c === close && --depth === 0) {
+        try { return JSON.parse(s.slice(i, k + 1)); } catch (e) { break; }
+      }
+    }
+  }
+  return null;
+}
+
+module.exports = { AI, extractJson };

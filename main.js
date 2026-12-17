@@ -1,0 +1,54 @@
+'use strict';
+// Janela do programa (Electron). Toda a lógica fica em core/ e roda só neste computador.
+const { app, BrowserWindow, shell, Notification } = require('electron');
+const path = require('path');
+const { start } = require('./core/server');
+const { autoUpdater } = require('electron-updater');
+
+// Atualização pelo GitHub (Releases). O usuário só clica em "Atualizar" no programa.
+autoUpdater.autoDownload = false;
+autoUpdater.autoInstallOnAppQuit = true;
+const up = { estado: 'ocioso', versao: '', progresso: 0, erro: '' };
+autoUpdater.on('update-available', (i) => { up.estado = 'disponivel'; up.versao = i.version; });
+autoUpdater.on('update-not-available', () => { up.estado = 'atualizado'; });
+autoUpdater.on('download-progress', (pr) => { up.estado = 'baixando'; up.progresso = Math.round(pr.percent); });
+autoUpdater.on('update-downloaded', () => { up.estado = 'pronta'; });
+autoUpdater.on('error', (e) => { up.estado = 'erro'; up.erro = String((e && e.message) || e).slice(0, 200); });
+const updater = {
+  status: () => ({ ...up, atual: app.getVersion() }),
+  verificar: async () => {
+    if (!app.isPackaged) return { ...up, estado: 'desenvolvimento', atual: app.getVersion() };
+    up.estado = 'verificando'; up.erro = '';
+    try { await autoUpdater.checkForUpdates(); } catch (e) { up.estado = 'erro'; up.erro = String(e.message || e).slice(0, 200); }
+    return updater.status();
+  },
+  baixar: async () => { if (up.estado === 'disponivel') { up.estado = 'baixando'; up.progresso = 0; autoUpdater.downloadUpdate().catch((e) => { up.estado = 'erro'; up.erro = String(e.message || e).slice(0, 200); }); } return updater.status(); },
+  instalar: () => autoUpdater.quitAndInstall(),
+};
+
+app.setPath('userData', path.join(app.getPath('appData'), 'brito-imoveis'));
+
+if (!app.requestSingleInstanceLock()) app.quit();
+
+let win;
+async function createWindow() {
+  const { port } = await start({
+    dataDir: app.getPath('userData'), agendador: true, updater,
+    // Como o Claude Desktop deve iniciar o conector: o próprio programa roda o script (não precisa instalar o Node.js).
+    mcp: app.isPackaged
+      ? { command: process.execPath, args: [path.join(process.resourcesPath, 'app.asar.unpacked', 'mcp', 'brito-mcp.js')], env: { ELECTRON_RUN_AS_NODE: '1' } }
+      : { command: 'node', args: [path.join(__dirname, 'mcp', 'brito-mcp.js')] },
+    onAviso: (texto) => { if (Notification.isSupported()) new Notification({ title: 'Brito Imóveis', body: texto }).show(); },
+  });
+  win = new BrowserWindow({ width: 1100, height: 800, title: 'Brito Imóveis', autoHideMenuBar: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  // links externos (WhatsApp, publicações) abrem no navegador padrão
+  win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('http://127.0.0.1:')) { e.preventDefault(); if (url.startsWith('https://')) shell.openExternal(url); } });
+  win.loadURL('http://127.0.0.1:' + port + '/');
+  if (app.isPackaged) { setTimeout(() => updater.verificar(), 20000); setInterval(() => updater.verificar(), 6 * 3600 * 1000); }
+}
+
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
+app.whenReady().then(createWindow);
+app.on('window-all-closed', () => app.quit());
