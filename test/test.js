@@ -206,6 +206,35 @@ function fakeFetch(url, opts) {
   await call('DELETE', '/api/imoveis/' + imP.id);
   assert.strictEqual((await call('POST', '/api/config', { redes: { tiktok: 'https://tiktok.com/@brito' } })).status, 200);
   assert.strictEqual((await call('GET', '/api/estado')).j.config.redes.tiktok, 'https://tiktok.com/@brito');
+  // agenda e avisos
+  store.setConfig({ agenda: { telefones: [{ nome: 'Ana secretária', telefone: '35 99999-1111' }] } });
+  const T = Date.parse('2026-12-20T12:00:00Z'); // 09:00 em Brasília
+  const ev = (await call('POST', '/api/agenda', { titulo: 'Visita ao sítio X', tipo: 'visita', quando: new Date(T).toISOString(), local: 'Estrada Y', contatoNome: 'João Souza', contatoTelefone: '35 98888-0000' })).j;
+  assert.deepStrictEqual(ev.evento.lembretes, [1440, 60]);
+  assert.ok(ev.mensagemContato.includes('João') && ev.mensagemContato.includes('Visita'));
+  const v = async (t) => (await call('POST', '/api/agenda/verificar', { agora: t })).j.avisos;
+  const nAv = () => store.data.avisos.length;
+  let a0 = nAv();
+  assert.strictEqual(await v(T - 25 * 3600e3), 0);
+  assert.strictEqual(await v(T - 23.9 * 3600e3), 1);
+  const av24 = store.data.avisos[0];
+  assert.ok(av24.texto.includes('Visita ao sítio X') && av24.texto.includes('1 dia') && av24.acoes.length === 2 && av24.acoes[0].url.includes('wa.me/5535988880000') && av24.acoes[1].texto.includes('Ana'));
+  assert.strictEqual(await v(T - 23 * 3600e3), 0, 'não repete');
+  assert.strictEqual(await v(T - 50 * 60e3), 1);
+  assert.ok(store.data.avisos[0].texto.includes('1 hora'));
+  assert.strictEqual(await v(T + 60e3), 0, 'evento passado não avisa');
+  const ev2 = (await call('POST', '/api/agenda', { titulo: 'Assinatura', tipo: 'assinatura', quando: new Date(Date.now() + 20 * 60e3).toISOString() })).j.evento;
+  const a1 = nAv(); await v(Date.now()); assert.strictEqual(nAv(), a1 + 1, 'programa fechado: só o aviso mais próximo');
+  assert.strictEqual((await call('POST', '/api/agenda', { titulo: '', quando: new Date().toISOString() })).status, 400);
+  assert.ok((await call('GET', '/api/agenda/' + ev.evento.id + '/ics')).j.ics.includes('TRIGGER:-PT1440M'));
+  await call('POST', '/api/agenda/' + ev2.id + '/feito', {});
+  assert.strictEqual((await call('DELETE', '/api/agenda/' + ev.evento.id)).j.ok, true);
+  // divulgar tudo de uma vez
+  const imD = (await call('POST', '/api/imoveis', { tipo: 'casa', titulo: 'Casa Centro', cidade: 'Guaranésia MG', preco: 400000, proprietario: { nome: 'Dona Rosa' } })).j.imovel;
+  const dv = (await call('POST', '/api/divulgar', { imovelId: imD.id, publicarFacebook: true })).j;
+  assert.ok(dv.descricaoCriada && Object.keys(dv.legendas).length === 5 && dv.facebook && dv.facebook.id);
+  assert.strictEqual((await call('GET', '/api/imoveis')).j.imoveis.find((i) => i.id === imD.id).status, 'anunciado');
+  await call('DELETE', '/api/imoveis/' + imD.id);
   // página de captação
   store.data.config.whatsappImobiliaria = '';
   const cap0 = (await call('GET', '/api/captacao')).j;
@@ -294,7 +323,7 @@ function fakeFetch(url, opts) {
   await new Promise((r) => setTimeout(r, 1500));
   const msgs = out.trim().split('\n').map((l) => JSON.parse(l));
   assert.strictEqual(msgs.find((m) => m.id === 1).result.serverInfo.name, 'brito-imoveis');
-  assert.strictEqual(msgs.find((m) => m.id === 2).result.tools.length, 12);
+  assert.strictEqual(msgs.find((m) => m.id === 2).result.tools.length, 15);
   assert.ok(msgs.find((m) => m.id === 3).result.content[0].text.includes('João Silva'));
   assert.ok(msgs.find((m) => m.id === 4).result.content[0].text.includes('Maria'));
   assert.ok(!msgs.some((m) => m.id === undefined), 'notificação não deve ter resposta');

@@ -170,6 +170,35 @@ code{background:var(--ac2);padding:1px 5px;border-radius:4px}
  <div id="match"></div>
 </section>
 
+<section id="t-ag" hidden>
+ <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><b>Agenda</b><button class="b p" id="ag-novo">+ Novo compromisso</button></div>
+  <div class="mu">Visitas, assinaturas e reuniões. O programa avisa na tela e com notificação do Windows 24 horas e 1 hora antes (você muda abaixo). Funciona com o programa aberto.</div></div>
+ <div class="card" id="ag-form" hidden><b id="ag-ftit">Novo compromisso</b>
+  <div class="grid" style="margin-top:8px">
+   <div><label for="ag-tipo">Tipo</label><select id="ag-tipo"><option value="visita">Visita ao imóvel</option><option value="assinatura">Assinatura de contrato</option><option value="reuniao">Reunião</option><option value="avaliacao">Avaliação do imóvel</option><option value="outro">Outro</option></select></div>
+   <div><label for="ag-tit">Título</label><input id="ag-tit" placeholder="Ex.: Visita ao sítio da Dona Lúcia"></div>
+   <div><label for="ag-qd">Dia e hora</label><input id="ag-qd" type="datetime-local"></div>
+   <div><label for="ag-loc">Local</label><input id="ag-loc" placeholder="Endereço ou como chegar"></div>
+   <div><label for="ag-cn">Contato — nome</label><input id="ag-cn"></div>
+   <div><label for="ag-ct">Contato — WhatsApp</label><input id="ag-ct" inputmode="tel"></div>
+   <div style="grid-column:1/-1"><label for="ag-imv">Imóvel (opcional)</label><select id="ag-imv"><option value="">—</option></select></div>
+   <div style="grid-column:1/-1"><label for="ag-obs">Observações</label><textarea id="ag-obs" rows="2"></textarea></div>
+   <div style="grid-column:1/-1;font-weight:700">Avisar antes</div>
+   <div class="chk" style="grid-column:1/-1"><label><input type="checkbox" class="ag-l" value="1440"> 24 horas</label><label><input type="checkbox" class="ag-l" value="60"> 1 hora</label><label><input type="checkbox" class="ag-l" value="30"> 30 min</label><label><input type="checkbox" class="ag-l" value="10080"> 7 dias</label></div>
+   <div><label for="ag-lx">Outro aviso (minutos antes)</label><input id="ag-lx" inputmode="numeric" placeholder="Ex.: 180 = 3 horas"></div>
+   <div class="chk"><label><input type="checkbox" id="ag-avc"> Preparar WhatsApp de lembrete para o contato</label></div>
+  </div>
+  <div class="row" style="margin-top:8px"><button class="b p" id="ag-save">Salvar</button><button class="b" id="ag-cancel">Cancelar</button></div></div>
+ <div id="ag-lista"></div>
+ <div class="card"><b>Avisos padrão</b>
+  <div class="mu">Valem para compromissos novos.</div>
+  <div class="chk" style="margin-top:6px"><label><input type="checkbox" class="ag-d" value="1440"> 24 horas</label><label><input type="checkbox" class="ag-d" value="60"> 1 hora</label><label><input type="checkbox" class="ag-d" value="30"> 30 min</label><label><input type="checkbox" class="ag-d" value="10080"> 7 dias</label></div>
+  <label for="ag-dx" style="margin-top:6px">Outros avisos (minutos, separados por vírgula)</label><input id="ag-dx" placeholder="Ex.: 180, 2880">
+  <div class="chk" style="margin-top:6px"><label><input type="checkbox" id="ag-davc"> Preparar WhatsApp de lembrete para o contato</label></div>
+  <label for="ag-tel" style="margin-top:6px">Pessoas que também recebem o lembrete (uma por linha: nome - telefone)</label><textarea id="ag-tel" rows="3" placeholder="Ex.: Ana (secretária) - 35 99999-1111"></textarea>
+  <div class="mu">O programa mostra o aviso e deixa o WhatsApp pronto com a mensagem; você aperta enviar. O envio 100% automático pelo WhatsApp da empresa depende do WhatsApp Business (etapa futura).</div>
+  <div class="row" style="margin-top:8px"><button class="b" id="ag-dsave">Salvar avisos padrão</button></div></div>
+</section>
 <section id="t-red" hidden>
  <div class="card"><b>Redes sociais</b>
   <div class="mu">Conecte seus perfis. O programa lê os comentários, separa quem tem interesse e escreve a resposta com o link do seu WhatsApp. <b>Nada é publicado sem você aprovar, um comentário por vez.</b></div></div>
@@ -393,11 +422,11 @@ function savedList(){const box=$("s-saved");if(!buscas.length){box.replaceChildr
   h("button",{class:"b sm",onclick:async()=>{await api("DELETE","/api/buscas/"+encodeURIComponent(b.id));load()}},"Excluir")))) }
 
 function render(){
- $("tabs").replaceChildren(...[["ia","Assistente"],["leads","Interessados"],["parc","Parceiros"],["scan","Busca"],["cart","Carteira"],["imv","Imóveis"],["red","Redes"],["match","Combinações"],["ctr","Contratos"],["cfg","Configurações"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(tab===k),onclick:()=>{tab=k;render()}},t,k==="match"&&nMatch?h("span",{class:"n"},nMatch):null)));
- for(const k of["ia","leads","parc","scan","cart","match","imv","red","ctr","cfg"])$("t-"+k).hidden=tab!==k;
+ $("tabs").replaceChildren(...[["ia","Assistente"],["leads","Interessados"],["parc","Parceiros"],["scan","Busca"],["cart","Carteira"],["imv","Imóveis"],["ag","Agenda"],["red","Redes"],["match","Combinações"],["ctr","Contratos"],["cfg","Configurações"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(tab===k),onclick:()=>{tab=k;render()}},t,k==="match"&&nMatch?h("span",{class:"n"},nMatch):null)));
+ for(const k of["ia","leads","parc","scan","cart","match","imv","ag","red","ctr","cfg"])$("t-"+k).hidden=tab!==k;
  const novos=avisos.filter(a=>!a.lido);
  const upAviso=["disponivel","pronta"].includes(UP.estado)?[h("div",{class:"av"},h("div",null,"⬆️ "+(UP.estado==="pronta"?"Atualização pronta para instalar.":"Nova versão "+UP.versao+" disponível.")),h("div",{class:"row",style:"margin-top:6px"},h("button",{class:"b p sm",onclick:()=>{tab="cfg";render();upAgir()}},UP.estado==="pronta"?"Reiniciar e atualizar":"Atualizar agora")))]:[];
- $("banner").replaceChildren(...upAviso,...(novos.length?[h("div",{class:"av"},...novos.slice(0,5).map(a=>h("div",null,"🔔 "+a.texto)),h("div",{class:"row",style:"margin-top:6px"},h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/avisos/lidos");load()}},"Marcar como lidos")))]:[]));
+ $("banner").replaceChildren(...upAviso,...(novos.length?[h("div",{class:"av"},...novos.slice(0,5).map(a=>h("div",null,"🔔 "+a.texto,...(a.acoes||[]).map(x=>h("a",{class:"b sm",href:x.url,target:"_blank",rel:"noopener",style:"margin-left:6px"},x.texto)))),h("div",{class:"row",style:"margin-top:6px"},h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/avisos/lidos");load()}},"Marcar como lidos")))]:[]));
  if(tab==="leads"){const f=$("fl-faixa").value,e=$("fl-etapa").value,q=norm($("fl-q").value),tel=$("fl-tel").checked,d=$("fl-desc").checked;
   const base=recs.filter(r=>r.origem==="varredura"&&!isParc(r)&&(d||!r.descartado)&&(!f||r.nota.f===f)&&(!e||(r.etapa||"novo")===e)&&(!tel||(r.contato||"").replace(/\D/g,"").length>=10)&&(!q||norm([r.nome,r.cidade,r.resumo].join(" ")).includes(q)));
   const L=segmentos("leads",base);
@@ -405,7 +434,7 @@ function render(){
  if(tab==="parc"){const f=$("pa-f").value;const L=recs.filter(r=>isParc(r)&&!r.descartado&&(!f||(r.parceria||"possivel")===f));$("parc").replaceChildren(...(L.length?L.map(r=>card(r)):[h("div",{class:"card mu"},"Nenhum parceiro ainda. A busca traz corretores que procuram imóvel para cliente, e você também pode adicionar acima.")]))}
  if(tab==="cart"){const L=segmentos("cart",recs.filter(r=>r.origem!=="varredura"&&!isParc(r)));$("cart").replaceChildren(...(L.length?L.map(r=>card(r,true)):[h("div",{class:"card mu"},"Carteira vazia. Cadastre clientes e imóveis acima.")]))}
  if(tab==="scan")savedList();
- if(tab==="match")renderMatch();if(tab==="ctr")ctrInit();if(tab==="imv")ivRender();if(tab==="red")rdRender()}
+ if(tab==="match")renderMatch();if(tab==="ctr")ctrInit();if(tab==="imv")ivRender();if(tab==="red")rdRender();if(tab==="ag")agRender()}
 
 async function renderMatch(){const box=$("match");let m;try{m=await api("GET","/api/cruzamentos"+mq())}catch(e){box.replaceChildren(h("div",{class:"card mu"},e.message));return}
  if(m.erro){box.replaceChildren(h("div",{class:"card mu"},m.erro));return}
@@ -459,6 +488,39 @@ function upRender(){$("up-txt").textContent=upTexto();$("up-go").hidden=!["dispo
 async function upRefresh(){try{UP=await api("GET","/api/atualizacao")}catch(e){}upRender();render()}
 async function upVerificar(){$("up-check").disabled=true;try{UP=await api("POST","/api/atualizacao/verificar")}catch(e){toast(e.message)}$("up-check").disabled=false;upRender();render()}
 async function upAgir(){try{if(UP.estado==="pronta"){await api("POST","/api/atualizacao/instalar");toast("Atualizando...");return}UP=await api("POST","/api/atualizacao/baixar");upRender();const t=setInterval(async()=>{await upRefresh();if(!["baixando"].includes(UP.estado))clearInterval(t)},1500)}catch(e){toast(e.message)}}
+let AG={eventos:[],config:{lembretes:[1440,60],avisarContato:true,telefones:[]}},AGedit=null;
+const AGT={visita:"Visita",assinatura:"Assinatura",reuniao:"Reunião",avaliacao:"Avaliação",outro:"Outro"};
+const AGOP=["1440","60","30","10080"];
+function agFmt(iso){return new Date(iso).toLocaleString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}
+function agLocalInput(iso){const d=new Date(iso),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes())}
+function agMarcar(sel,lista){const set=new Set(lista.map(String));document.querySelectorAll(sel).forEach(c=>c.checked=set.has(c.value));return lista.filter(n=>!AGOP.includes(String(n)))}
+function agLer(sel,extra){const v=[...document.querySelectorAll(sel)].filter(c=>c.checked).map(c=>Number(c.value));for(const x of String(extra||"").split(",")){const n=Number(x.trim());if(n>0)v.push(n)}return v}
+async function agLoad(){try{AG=await api("GET","/api/agenda")}catch(e){toast(e.message)}}
+function agBind(){if($("ag-novo").onclick)return;$("ag-novo").onclick=()=>agForm(null);$("ag-cancel").onclick=()=>{$("ag-form").hidden=true};$("ag-save").onclick=agSalvar;$("ag-dsave").onclick=agSalvarPadrao}
+function agForm(e){AGedit=e;$("ag-form").hidden=false;$("ag-ftit").textContent=e?"Editando compromisso":"Novo compromisso";const s=(i,v)=>{$(i).value=v==null?"":v};
+ s("ag-tipo",e?e.tipo:"visita");s("ag-tit",e&&e.titulo);s("ag-qd",e?agLocalInput(e.quando):"");s("ag-loc",e&&e.local);s("ag-cn",e&&e.contatoNome);s("ag-ct",e&&e.contatoTelefone);s("ag-obs",e&&e.obs);
+ $("ag-imv").replaceChildren(h("option",{value:""},"—"),...(window.IVLIST||[]).map(i=>h("option",{value:i.id},i.titulo)));s("ag-imv",e&&e.imovelId);
+ const outros=agMarcar(".ag-l",e?e.lembretes:AG.config.lembretes);s("ag-lx",outros.join(", "));$("ag-avc").checked=e?e.avisarContato:AG.config.avisarContato;$("ag-form").scrollIntoView({behavior:"smooth"})}
+async function agSalvar(){const q=$("ag-qd").value;if(!q){toast("Escolha o dia e a hora");return}
+ try{await api("POST","/api/agenda",{id:AGedit&&AGedit.id,tipo:$("ag-tipo").value,titulo:$("ag-tit").value,quando:new Date(q).toISOString(),local:$("ag-loc").value,contatoNome:$("ag-cn").value,contatoTelefone:$("ag-ct").value,obs:$("ag-obs").value,imovelId:$("ag-imv").value,lembretes:agLer(".ag-l",$("ag-lx").value),avisarContato:$("ag-avc").checked});$("ag-form").hidden=true;toast("Compromisso salvo");await agLoad();agRender()}catch(e){toast(e.message)}}
+async function agSalvarPadrao(){const tel=$("ag-tel").value.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const m=/^(.*?)[\s-–:]*([\d()+][\d\s()+-]{8,})$/.exec(l);return m?{nome:m[1].trim(),telefone:m[2].trim()}:{nome:"",telefone:l}});
+ try{await api("POST","/api/config",{agenda:{lembretes:agLer(".ag-d",$("ag-dx").value),avisarContato:$("ag-davc").checked,telefones:tel}});toast("Avisos padrão salvos");await agLoad()}catch(e){toast(e.message)}}
+function agDia(iso){const d=new Date(iso),h0=new Date();h0.setHours(0,0,0,0);const dias=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-h0)/864e5);return dias<0?"Passados":dias===0?"Hoje":dias===1?"Amanhã":"Próximos dias"}
+function agCard(e){const feito=e.feito;return h("div",{class:"card",style:"margin:0 0 8px"+(feito?";opacity:.55":"")},
+ h("div",{class:"row",style:"justify-content:space-between"},h("b",null,AGT[e.tipo]+" — "+e.titulo),h("span",{class:"mu"},agFmt(e.quando))),
+ h("div",{class:"mu"},[e.local,e.contatoNome?"Com "+e.contatoNome+(e.contatoTelefone?" · "+e.contatoTelefone:""):"","Avisos: "+(e.lembretes.length?e.lembretes.map(m=>m>=1440&&m%1440===0?m/1440+" d":m>=60&&m%60===0?m/60+" h":m+" min").join(", ")+" antes":"nenhum")].filter(Boolean).join(" · ")),
+ e.obs?h("div",{class:"mu"},e.obs):null,
+ h("div",{class:"row",style:"margin-top:6px;gap:6px;flex-wrap:wrap"},
+  h("button",{class:"b sm",onclick:()=>agForm(e)},"Editar"),
+  h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/agenda/"+e.id+"/feito",{feito:!feito});await agLoad();agRender()}},feito?"Reabrir":"Concluído"),
+  e.contatoTelefone?h("button",{class:"b sm",onclick:async()=>{const j=await api("POST","/api/agenda",{...e,quando:e.quando});const d=String(e.contatoTelefone).replace(/\D/g,"");window.open("https://wa.me/"+(d.length<=11?"55"+d:d)+"?text="+encodeURIComponent(j.mensagemContato),"_blank","noopener")}},"Lembrar o contato"):null,
+  h("button",{class:"b sm",onclick:async()=>{const j=await api("GET","/api/agenda/"+e.id+"/ics");const a=h("a",{href:URL.createObjectURL(new Blob([j.ics],{type:"text/calendar"})),download:"compromisso.ics"});a.click()}},"Pôr no calendário do celular"),
+  h("button",{class:"b sm",onclick:async()=>{if(confirm("Excluir este compromisso?")){await api("DELETE","/api/agenda/"+e.id);await agLoad();agRender()}}},"Excluir")))}
+async function agRender(){agBind();try{window.IVLIST=(await api("GET","/api/imoveis")).imoveis}catch(e){}await agLoad();
+ const c=AG.config;agMarcar(".ag-d",c.lembretes);$("ag-dx").value=c.lembretes.filter(n=>!AGOP.includes(String(n))).join(", ");$("ag-davc").checked=c.avisarContato;$("ag-tel").value=(c.telefones||[]).map(t=>(t.nome?t.nome+" - ":"")+t.telefone).join("\n");
+ const g={};for(const e of AG.eventos)(g[agDia(e.quando)]=g[agDia(e.quando)]||[]).push(e);
+ const ordem=["Hoje","Amanhã","Próximos dias","Passados"],nodes=[];for(const k of ordem)if(g[k])nodes.push(h("div",{style:"font-weight:700;margin:10px 0 4px"},k),...g[k].map(agCard));
+ $("ag-lista").replaceChildren(...(nodes.length?nodes:[h("div",{class:"card mu"},"Nenhum compromisso. Toque em “+ Novo compromisso”, ou peça pelo assistente: “visita ao sítio X amanhã às 9h com o João”.")]))}
 const REDES_UI=[
  {k:"facebook",n:"Facebook",ic:"📘",modo:"meta"},{k:"instagram",n:"Instagram",ic:"📷",modo:"meta"},
  {k:"youtube",n:"YouTube",ic:"▶️",modo:"yt"},{k:"tiktok",n:"TikTok",ic:"🎵",modo:"print"},{k:"kwai",n:"Kwai",ic:"🎬",modo:"print"}];

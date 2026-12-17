@@ -10,6 +10,7 @@ const { Actions } = require('./actions');
 const L = require('./logic');
 const { paginaCaptacao } = require('./captacao');
 const Contratos = require('./contratos');
+const { Agenda, TIPOS: TIPOS_AGENDA } = require('./agenda');
 const { Imoveis, TIPOS: TIPOS_IMOVEL, STATUS: STATUS_IMOVEL } = require('./imoveis');
 
 function mask(k) { return k ? '••••' + k.slice(-4) : ''; }
@@ -31,7 +32,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
   const store = new Store(dataDir);
   const ai = new AI(store, fetchImpl);
   const act = new Actions(store, ai, fetchImpl);
-  if (onAviso) { const orig = store.addAviso.bind(store); store.addAviso = (t, k) => { orig(t, k); try { onAviso(t, k); } catch (e) {} }; }
+  if (onAviso) { const orig = store.addAviso.bind(store); store.addAviso = (t, k, a) => { orig(t, k, a); try { onAviso(t, k); } catch (e) {} }; }
   let listenPort = port;
 
   const json = (res, code, obj) => {
@@ -46,6 +47,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
   });
 
   const imv = new Imoveis(store, dataDir);
+  const agenda = new Agenda(store);
   const server = http.createServer(async (req, res) => {
     try {
       const host = (req.headers.host || '').toLowerCase();
@@ -123,6 +125,14 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'POST' && p === '/api/print') return json(res, 200, await act.fromImage(await body(req, 14e6)));
       if (m === 'POST' && p === '/api/youtube') { const b = await body(req); return json(res, 200, await act.youtube(Array.isArray(b.extra) ? b.extra : [])); }
       if (m === 'POST' && p === '/api/meta-comentarios') return json(res, 200, await act.comentariosSemResposta());
+      if (m === 'GET' && p === '/api/agenda') return json(res, 200, { eventos: agenda.list(), tipos: TIPOS_AGENDA, config: store.config.agenda });
+      if (m === 'POST' && p === '/api/agenda') { const e = agenda.save(await body(req)); return json(res, 200, { evento: e, mensagemContato: agenda.mensagemContato(e) }); }
+      if (m === 'POST' && p === '/api/agenda/verificar') return json(res, 200, { avisos: agenda.verificar(Number((await body(req)).agora) || Date.now()) });
+      let ma;
+      if (m === 'DELETE' && (ma = /^\/api\/agenda\/([\w-]+)$/.exec(p))) return json(res, 200, { ok: agenda.remove(ma[1]) });
+      if (m === 'POST' && (ma = /^\/api\/agenda\/([\w-]+)\/feito$/.exec(p))) return json(res, 200, { evento: agenda.setFeito(ma[1], (await body(req)).feito !== false) });
+      if (m === 'GET' && (ma = /^\/api\/agenda\/([\w-]+)\/ics$/.exec(p))) { const e = agenda.get(ma[1]); if (!e) return json(res, 404, { erro: 'não encontrado' }); return json(res, 200, { ics: agenda.ics(e) }); }
+      if (m === 'POST' && p === '/api/divulgar') return json(res, 200, await act.divulgar(await body(req)));
       if (m === 'POST' && p === '/api/publicar/legenda') { const b = await body(req); return json(res, 200, await act.legendaImovel(b.imovelId, b.rede, b.instrucao)); }
       if (m === 'POST' && p === '/api/publicar/facebook') return json(res, 200, await act.publicarFacebook(await body(req)));
       if (m === 'POST' && p === '/api/resposta/rascunho') return json(res, 200, await act.rascunhoResposta((await body(req)).id));
@@ -179,6 +189,9 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         let timer = null;
         if (agendador) {
           const tick = () => act.rodarBuscasVencidas().catch(() => {});
+          const tAg = setInterval(() => { try { agenda.verificar(); } catch (e) {} }, 60 * 1000);
+          setTimeout(() => { try { agenda.verificar(); } catch (e) {} }, 5000);
+          server.on('close', () => clearInterval(tAg));
           timer = setInterval(tick, 10 * 60 * 1000);
           setTimeout(tick, 15000);
           server.on('close', () => clearInterval(timer));

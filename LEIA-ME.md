@@ -56,3 +56,9 @@ Aba **Redes**: Facebook, Instagram, YouTube, TikTok e Kwai.
 - YouTube: lê os comentários dos seus canais; a resposta você cola no YouTube.
 - TikTok e Kwai: essas redes não liberam os comentários por programa. Use o print (aba Assistente).
 - Publicar imóvel: a IA escreve a legenda de cada rede. No **Facebook (página)** publica direto, com fotos, depois que você aprova (máx. 10 por dia). Nas outras, copie a legenda e poste pelo celular.
+
+## Agenda e avisos
+Aba **Agenda**: visitas, assinaturas, reuniões e avaliações. O programa avisa na tela e com notificação do Windows **24 horas e 1 hora antes** (padrão). Você muda os avisos por compromisso ou nos "Avisos padrão" (30 min, 7 dias ou o horário que quiser) e pode desligar. Também prepara o WhatsApp de lembrete para o contato (com o nome dele) e para pessoas extras que você cadastrar; você aperta enviar. "Pôr no calendário do celular" baixa um arquivo que o celular entende. Os avisos só saem com o programa aberto.
+
+## Pelo celular (Claude)
+Com o conector, você pode pedir: cadastrar imóvel, criar compromisso ("visita ao sítio X amanhã às 9h com o João") e divulgar um imóvel (descrição, legendas das redes e publicação no Facebook).

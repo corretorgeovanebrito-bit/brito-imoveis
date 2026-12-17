@@ -133,6 +133,27 @@ Responda só com o texto.`, { quick: true, maxTokens: 500 })).trim();
     return { texto, fotos: i.fotos.length };
   }
 
+  // Tudo de uma vez para um imóvel: descrição, legendas das 5 redes e (se o corretor mandou) publicação na página do Facebook.
+  async divulgar({ imovelId, publicarFacebook }) {
+    const { Imoveis } = require('./imoveis');
+    const imv = new Imoveis(this.store, this.store.dir);
+    let i = imv.get(imovelId);
+    if (!i) throw new Error('Imóvel não encontrado.');
+    const out = { imovel: i.titulo, descricaoCriada: false, legendas: {}, facebook: null };
+    if (!String(i.descricao || '').trim()) {
+      const un = { m2: 'm²', alqueire: 'alqueires', hectare: 'hectares' }[i.areaUnidade];
+      const d = (await this.ai.ask(`Escreva a descrição de anúncio (3 a 5 linhas, português do Brasil, tom caloroso e honesto) deste imóvel, usando SÓ os dados abaixo, sem inventar nada e sem citar proprietário nem comissão.\nTipo ${i.tipo}; título ${i.titulo}; local ${[i.bairro, i.cidade].filter(Boolean).join(', ')}; área ${i.area != null ? i.area + ' ' + un : 'não informada'}; quartos ${i.quartos || '-'}; banheiros ${i.banheiros || '-'}; vagas ${i.vagas || '-'}; valor ${i.preco != null ? 'R$ ' + i.preco : 'a consultar'}.\nResponda só com o texto.`, { quick: true, maxTokens: 400 })).trim();
+      imv.save({ ...i, id: i.id, descricao: d }); out.descricaoCriada = true;
+    }
+    for (const rede of ['facebook', 'instagram', 'tiktok', 'kwai', 'youtube']) out.legendas[rede] = (await this.legendaImovel(imovelId, rede)).texto;
+    if (publicarFacebook) {
+      try { out.facebook = await this.publicarFacebook({ imovelId, texto: out.legendas.facebook, comFotos: true }); imv.setStatus(imovelId, 'anunciado'); }
+      catch (e) { out.facebook = { erro: e.message }; }
+    }
+    this.store.addAviso(`Divulgação pronta: ${i.titulo}. ${out.facebook && out.facebook.id ? 'Publicado no Facebook.' : 'Legendas prontas para copiar na aba Redes.'}`, 'info');
+    return out;
+  }
+
   async publicarFacebook({ imovelId, texto, comFotos }) {
     const fs = require('fs');
     const { publicarPagina } = require('./publicar');
@@ -429,6 +450,14 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
     return { dados };
   }
 
+  async compromissoIA(txt) {
+    const { Agenda } = require('./agenda');
+    const agora = new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T');
+    const j = await this.ai.askJson(`Agora são ${agora} (horário de Brasília, UTC-03:00; hoje é ${new Date().toLocaleDateString('pt-BR', { weekday: 'long', timeZone: 'America/Sao_Paulo' })}). Extraia o compromisso do corretor: "${txt}". Responda SOMENTE JSON: {"titulo":"","tipo":"visita|assinatura|reuniao|avaliacao|outro","quando":"AAAA-MM-DDTHH:MM:00-03:00","local":"","contatoNome":"","contatoTelefone":"","obs":""}. Se não houver dia e hora claros, devolva "quando":"". Não invente telefone.`, { quick: true, maxTokens: 400 });
+    if (!j || !j.quando) throw new Error('Não entendi o dia e a hora. Diga, por exemplo: "visita ao sítio X amanhã às 9h com o João".');
+    return new Agenda(this.store).save(j);
+  }
+
   async command(txt) {
     const ctx = this.store.records.slice(0, 60).map((r) => `${r.nome} (${L.TIPOS[r.tipo]}, ${r.cidade || ''})`).join('; ');
     const j = await this.ai.askJson(
@@ -440,6 +469,7 @@ Ações possíveis:
 - {"acao":"mensagem","alvo":"nome","instrucao":"o que a mensagem deve dizer"}
 - {"acao":"etapa","alvo":"nome","etapa":"novo|contatado|visita|proposta|fechado|perdido"}
 - {"acao":"cruzar"}
+- {"acao":"compromisso","texto":"frase original do compromisso, com dia, hora, local e contato"} para agendar visita, assinatura, reunião ou avaliação
 Use só o que o comando pediu. Não invente telefone nem dados. Valores em número (R$ e alqueires). Responda SOMENTE JSON: {"acoes":[...],"resposta":"frase curta"}`,
       { quick: true, maxTokens: 1500 });
     const out = [];
@@ -449,6 +479,7 @@ Use só o que o comando pediu. Não invente telefone nem dados. Valores em núme
         else if (a.acao === 'parceiro' && a.nome) { const r = await this.save({ ...a, origem: 'carteira', categoria: 'parceiro' }); out.push({ tipo: 'cadastrado', registro: r }); }
         else if (a.acao === 'mensagem') out.push({ tipo: 'mensagem', ...(await this.message(a.alvo, a.instrucao)) });
         else if (a.acao === 'etapa') { const r = this.setEtapa(a.alvo, a.etapa); out.push({ tipo: 'etapa', nome: r.nome, etapa: r.etapa }); }
+        else if (a.acao === 'compromisso' && a.texto) { const e = await this.compromissoIA(a.texto); out.push({ tipo: 'compromisso', titulo: e.titulo, quando: e.quando }); }
         else if (a.acao === 'cruzar') out.push({ tipo: 'cruzar', ...this.matches() });
       } catch (e) { out.push({ tipo: 'erro', erro: e.message }); }
     }
