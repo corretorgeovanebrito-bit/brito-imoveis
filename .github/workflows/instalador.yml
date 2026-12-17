@@ -1,9 +1,12 @@
-# Gera o instalador do Windows na nuvem e publica na aba "Releases" quando uma versão nova (tag v*) é enviada.
+# Gera o instalador do Windows na nuvem e publica na aba "Releases".
+# Roda sozinho quando o número da versão no package.json muda, ou manualmente (Actions > Run workflow).
 name: Instalador Windows
 
 on:
+  workflow_dispatch:
   push:
-    tags: ['v*']
+    branches: [main]
+    paths: ['package.json']
 
 permissions:
   contents: write
