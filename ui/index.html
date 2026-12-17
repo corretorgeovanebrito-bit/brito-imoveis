@@ -170,6 +170,27 @@ code{background:var(--ac2);padding:1px 5px;border-radius:4px}
  <div id="match"></div>
 </section>
 
+<section id="t-red" hidden>
+ <div class="card"><b>Redes sociais</b>
+  <div class="mu">Conecte seus perfis. O programa lê os comentários, separa quem tem interesse e escreve a resposta com o link do seu WhatsApp. <b>Nada é publicado sem você aprovar, um comentário por vez.</b></div></div>
+ <div id="rd-cards"></div>
+ <div class="card"><b>Publicar um imóvel</b>
+  <div class="mu">A IA escreve a legenda de cada rede a partir do imóvel captado (sem dados do dono e sem comissão). Você lê, ajusta e aprova.</div>
+  <div class="grid" style="margin-top:8px"><div><label for="pb-im">Imóvel</label><select id="pb-im"></select></div><div><label for="pb-rd">Rede</label><select id="pb-rd"><option value="facebook">Facebook (página)</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="kwai">Kwai</option><option value="youtube">YouTube</option></select></div></div>
+  <label for="pb-ins" style="margin-top:6px">Pedido para a IA (opcional)</label><input id="pb-ins" placeholder="Ex.: destaque a represa e o preço">
+  <div class="row" style="margin-top:6px"><button class="b" id="pb-ia">Escrever legenda</button></div>
+  <div id="pb-box" hidden><textarea id="pb-txt" rows="6" style="margin-top:8px"></textarea>
+   <label style="display:block;margin-top:6px"><input type="checkbox" id="pb-fotos" checked> Publicar com as fotos do imóvel (até 4)</label>
+   <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><button class="b p" id="pb-go">Aprovar e publicar no Facebook</button><button class="b" id="pb-copy">Copiar legenda</button></div>
+   <div class="mu" id="pb-nota" style="margin-top:6px"></div></div></div>
+ <div class="card"><b>Respostas para aprovar</b><div class="mu" id="rd-info">Comentários com interesse, nos seus perfis, que ainda não foram respondidos.</div><div id="rd-lista" style="margin-top:8px"></div></div>
+ <div class="card"><b>Como conectar o Facebook e o Instagram</b>
+  <ol class="mu" style="margin:6px 0 0 18px;padding:0">
+   <li>Entre em developers.facebook.com com o seu Facebook e crie um app (tipo "Empresa").</li>
+   <li>Abra o "Graph API Explorer", escolha o app e a sua página e marque as permissões: pages_show_list, pages_read_engagement, pages_manage_engagement, instagram_basic e instagram_manage_comments.</li>
+   <li>Gere o token da página (duração longa), copie o ID da página e o ID do Instagram.</li>
+   <li>Cole em Configurações → "Seus perfis (Meta)". Se travar em alguma tela, me mande um print que eu te guio.</li></ol></div>
+</section>
 <section id="t-imv" hidden>
  <div class="card">
   <div class="row" style="justify-content:space-between;align-items:center"><b>Imóveis captados</b><button class="b p" id="iv-novo">+ Novo imóvel</button></div>
@@ -325,7 +346,7 @@ async function load(){
  recs=(await api("GET","/api/registros?descartados=1")).registros;
  buscas=(await api("GET","/api/buscas")).buscas;avisos=(await api("GET","/api/avisos")).avisos;
  $("cidades").replaceChildren(...s.cidades.map(c=>h("option",{value:c})));
- const cf=s.config;$("c-prov").value=cf.ai.provider;$("c-cmodel").value=cf.ai.claudeModel;$("c-cquick").value=cf.ai.claudeQuickModel;$("c-omodel").value=cf.ai.openaiModel;$("c-oquick").value=cf.ai.openaiQuickModel;$("c-mmodel").value=cf.ai.metaModel;$("c-mquick").value=cf.ai.metaQuickModel;$("c-limite").value=cf.limiteMensalUSD;$("c-base").value=cf.baseCidade;$("c-raiop").value=cf.raioPadrao;$("c-nome").value=cf.nomeImobiliaria;$("c-wa").value=cf.whatsappImobiliaria;$("c-yvid").value=cf.youtube.videosPorCanal;$("c-ycan").value=(cf.youtube.canais||[]).join("\n");$("c-mpage").value=cf.metaPerfil.pageId;$("c-mig").value=cf.metaPerfil.igId;
+ const cf=s.config;window.CFG=cf;$("c-prov").value=cf.ai.provider;$("c-cmodel").value=cf.ai.claudeModel;$("c-cquick").value=cf.ai.claudeQuickModel;$("c-omodel").value=cf.ai.openaiModel;$("c-oquick").value=cf.ai.openaiQuickModel;$("c-mmodel").value=cf.ai.metaModel;$("c-mquick").value=cf.ai.metaQuickModel;$("c-limite").value=cf.limiteMensalUSD;$("c-base").value=cf.baseCidade;$("c-raiop").value=cf.raioPadrao;$("c-nome").value=cf.nomeImobiliaria;$("c-wa").value=cf.whatsappImobiliaria;$("c-yvid").value=cf.youtube.videosPorCanal;$("c-ycan").value=(cf.youtube.canais||[]).join("\n");$("c-mpage").value=cf.metaPerfil.pageId;$("c-mig").value=cf.metaPerfil.igId;
  $("c-ckey").placeholder=cf.ai.claudeKey||"cole a chave";$("c-okey").placeholder=cf.ai.openaiKey||"cole a chave";$("c-mkey").placeholder=cf.ai.metaKey||"cole a chave";$("c-ykey").placeholder=cf.youtube.apiKey||"cole a chave";$("c-mtok").placeholder=cf.metaPerfil.token||"cole o token";
  $("c-uso").textContent="Gasto estimado no mês: US$ "+s.uso.usd.toFixed(2)+" · "+s.uso.calls+" chamadas · "+s.uso.searches+" buscas na web";
  if(!$("m-base").dataset.set){$("m-base").value=cf.baseCidade;$("m-raio").value=cf.raioPadrao;$("s-regiao").value=cf.baseCidade;$("f-cidade").value=cf.baseCidade;$("m-base").dataset.set=1}
@@ -372,8 +393,8 @@ function savedList(){const box=$("s-saved");if(!buscas.length){box.replaceChildr
   h("button",{class:"b sm",onclick:async()=>{await api("DELETE","/api/buscas/"+encodeURIComponent(b.id));load()}},"Excluir")))) }
 
 function render(){
- $("tabs").replaceChildren(...[["ia","Assistente"],["leads","Interessados"],["parc","Parceiros"],["scan","Busca"],["cart","Carteira"],["imv","Imóveis"],["match","Combinações"],["ctr","Contratos"],["cfg","Configurações"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(tab===k),onclick:()=>{tab=k;render()}},t,k==="match"&&nMatch?h("span",{class:"n"},nMatch):null)));
- for(const k of["ia","leads","parc","scan","cart","match","imv","ctr","cfg"])$("t-"+k).hidden=tab!==k;
+ $("tabs").replaceChildren(...[["ia","Assistente"],["leads","Interessados"],["parc","Parceiros"],["scan","Busca"],["cart","Carteira"],["imv","Imóveis"],["red","Redes"],["match","Combinações"],["ctr","Contratos"],["cfg","Configurações"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(tab===k),onclick:()=>{tab=k;render()}},t,k==="match"&&nMatch?h("span",{class:"n"},nMatch):null)));
+ for(const k of["ia","leads","parc","scan","cart","match","imv","red","ctr","cfg"])$("t-"+k).hidden=tab!==k;
  const novos=avisos.filter(a=>!a.lido);
  const upAviso=["disponivel","pronta"].includes(UP.estado)?[h("div",{class:"av"},h("div",null,"⬆️ "+(UP.estado==="pronta"?"Atualização pronta para instalar.":"Nova versão "+UP.versao+" disponível.")),h("div",{class:"row",style:"margin-top:6px"},h("button",{class:"b p sm",onclick:()=>{tab="cfg";render();upAgir()}},UP.estado==="pronta"?"Reiniciar e atualizar":"Atualizar agora")))]:[];
  $("banner").replaceChildren(...upAviso,...(novos.length?[h("div",{class:"av"},...novos.slice(0,5).map(a=>h("div",null,"🔔 "+a.texto)),h("div",{class:"row",style:"margin-top:6px"},h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/avisos/lidos");load()}},"Marcar como lidos")))]:[]));
@@ -384,7 +405,7 @@ function render(){
  if(tab==="parc"){const f=$("pa-f").value;const L=recs.filter(r=>isParc(r)&&!r.descartado&&(!f||(r.parceria||"possivel")===f));$("parc").replaceChildren(...(L.length?L.map(r=>card(r)):[h("div",{class:"card mu"},"Nenhum parceiro ainda. A busca traz corretores que procuram imóvel para cliente, e você também pode adicionar acima.")]))}
  if(tab==="cart"){const L=segmentos("cart",recs.filter(r=>r.origem!=="varredura"&&!isParc(r)));$("cart").replaceChildren(...(L.length?L.map(r=>card(r,true)):[h("div",{class:"card mu"},"Carteira vazia. Cadastre clientes e imóveis acima.")]))}
  if(tab==="scan")savedList();
- if(tab==="match")renderMatch();if(tab==="ctr")ctrInit();if(tab==="imv")ivRender()}
+ if(tab==="match")renderMatch();if(tab==="ctr")ctrInit();if(tab==="imv")ivRender();if(tab==="red")rdRender()}
 
 async function renderMatch(){const box=$("match");let m;try{m=await api("GET","/api/cruzamentos"+mq())}catch(e){box.replaceChildren(h("div",{class:"card mu"},e.message));return}
  if(m.erro){box.replaceChildren(h("div",{class:"card mu"},m.erro));return}
@@ -438,6 +459,50 @@ function upRender(){$("up-txt").textContent=upTexto();$("up-go").hidden=!["dispo
 async function upRefresh(){try{UP=await api("GET","/api/atualizacao")}catch(e){}upRender();render()}
 async function upVerificar(){$("up-check").disabled=true;try{UP=await api("POST","/api/atualizacao/verificar")}catch(e){toast(e.message)}$("up-check").disabled=false;upRender();render()}
 async function upAgir(){try{if(UP.estado==="pronta"){await api("POST","/api/atualizacao/instalar");toast("Atualizando...");return}UP=await api("POST","/api/atualizacao/baixar");upRender();const t=setInterval(async()=>{await upRefresh();if(!["baixando"].includes(UP.estado))clearInterval(t)},1500)}catch(e){toast(e.message)}}
+const REDES_UI=[
+ {k:"facebook",n:"Facebook",ic:"📘",modo:"meta"},{k:"instagram",n:"Instagram",ic:"📷",modo:"meta"},
+ {k:"youtube",n:"YouTube",ic:"▶️",modo:"yt"},{k:"tiktok",n:"TikTok",ic:"🎵",modo:"print"},{k:"kwai",n:"Kwai",ic:"🎬",modo:"print"}];
+let RDrascunho={};
+function rdStatus(r,cf){const meta=cf.metaPerfil||{},yt=cf.youtube||{};
+ if(r.modo==="meta"){const ok=meta.token&&(r.k==="facebook"?meta.pageId:meta.igId);return ok?["ok","Conectado: lê comentários e responde com a sua aprovação."]:["no","Falta conectar. Veja “Como conectar” abaixo e cole em Configurações."]}
+ if(r.modo==="yt")return yt.apiKey?["ok","Conectado: lê os comentários dos seus canais. Para responder, o programa abre o comentário no YouTube (a resposta direta ainda não está ligada)."]:["no","Falta a chave do YouTube em Configurações."];
+ return["mid","Sem leitura automática: essa rede não libera os comentários de perfis comuns. Tire um print dos comentários e envie em Assistente → Enviar um print; o programa acha os interessados."]}
+function rdCards(){const cf=(window.CFG||{});$("rd-cards").replaceChildren(...REDES_UI.map(r=>{const[st,tx]=rdStatus(r,cf),url=(cf.redes||{})[r.k]||"";
+ const inp=h("input",{value:url,placeholder:"Link do seu perfil (opcional)",style:"flex:1"});
+ inp.onchange=async()=>{try{await api("POST","/api/config",{redes:{[r.k]:inp.value}});window.CFG.redes[r.k]=inp.value.trim();toast("Salvo")}catch(e){toast(e.message)}};
+ const bt=[];
+ if(r.modo==="meta")bt.push(h("button",{class:"b p sm",onclick:rdLerMeta},"Ler comentários sem resposta"));
+ if(r.modo==="yt")bt.push(h("button",{class:"b p sm",onclick:rdLerYt},"Ler comentários"));
+ if(r.modo==="print")bt.push(h("button",{class:"b p sm",onclick:()=>{tab="ia";render();$("t-ia").scrollIntoView()}},"Enviar print"));
+ if(url)bt.push(h("a",{class:"b sm",href:url,target:"_blank",rel:"noopener"},"Abrir meu perfil"));
+ return h("div",{class:"card"},h("div",{class:"row",style:"justify-content:space-between;align-items:center"},h("b",null,r.ic+" "+r.n),h("span",{class:"tag "+(st==="ok"?"Carteira":st==="mid"?"Morno":"Incerto")},st==="ok"?"Conectado":st==="mid"?"Por print":"Falta conectar")),
+  h("div",{class:"mu",style:"margin:4px 0"},tx),h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},inp),h("div",{class:"row",style:"margin-top:6px;gap:6px;flex-wrap:wrap"},...bt))}))}
+async function rdLerMeta(){toast("Lendo comentários...");try{const j=await api("POST","/api/meta-comentarios");toast(j.semResposta+" sem resposta; "+j.novo+" interessados novos"+(j.erros&&j.erros.length?" · "+j.erros[0]:""));await load();rdRender()}catch(e){toast(e.message)}}
+async function rdLerYt(){toast("Lendo comentários...");try{const j=await api("POST","/api/youtube",{});toast(j.lidos+" lidos; "+j.novo+" interessados novos"+(j.erros&&j.erros.length?" · "+j.erros[0]:""));await load();rdRender()}catch(e){toast(e.message)}}
+function rdItem(r){const d=RDrascunho[r.id],box=h("div",null);
+ const publ=/seu perfil/i.test(r.rede||"")&&/comment_id=/.test(r.link||"");
+ const wrap=h("div",{class:"card",style:"margin:0 0 8px"},h("b",null,r.nome||"Pessoa"),h("span",{class:"mu"}," · "+(r.rede||"")),h("div",{class:"mu"},"“"+(r.resumo||"").slice(0,220)+"”"),
+  h("div",{class:"row",style:"margin-top:6px;gap:6px;flex-wrap:wrap"},
+   h("button",{class:"b sm",onclick:async e=>{e.target.disabled=true;try{const j=await api("POST","/api/resposta/rascunho",{id:r.id});RDrascunho[r.id]=j;rdRender()}catch(x){toast(x.message);e.target.disabled=false}}},d?"Escrever de novo":"Escrever resposta"),
+   r.link?h("a",{class:"b sm",href:r.link,target:"_blank",rel:"noopener"},"Abrir comentário"):null,
+   h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/resposta/feito",{id:r.id});await load();rdRender()}},"Já respondi"),
+   h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/descartar",{id:r.id,descartado:true});await load();rdRender()}},"Descartar")));
+ if(d){const ta=h("textarea",{rows:"3",style:"margin-top:6px"});ta.value=d.texto;wrap.append(ta,
+  d.semWhatsapp?h("div",{class:"mu"},"Dica: coloque o WhatsApp da imobiliária em Configurações para a resposta levar o link."):null,
+  h("div",{class:"row",style:"margin-top:6px;gap:6px;flex-wrap:wrap"},
+   publ?h("button",{class:"b p sm",onclick:async e=>{if(!confirm("Publicar esta resposta no comentário de "+(r.nome||"a pessoa")+"?"))return;e.target.disabled=true;try{await api("POST","/api/resposta/publicar",{id:r.id,texto:ta.value});toast("Resposta publicada");delete RDrascunho[r.id];await load();rdRender()}catch(x){toast(x.message);e.target.disabled=false}}},"Aprovar e publicar"):null,
+   h("button",{class:"b sm",onclick:async()=>{try{await navigator.clipboard.writeText(ta.value);toast("Copiado. Cole no comentário.")}catch(x){toast("Não consegui copiar")}}},"Copiar resposta")))}
+ return wrap}
+function pbBind(){if($("pb-ia").onclick)return;
+ $("pb-ia").onclick=async()=>{const id=$("pb-im").value;if(!id){toast("Cadastre um imóvel na aba Imóveis primeiro");return}$("pb-ia").disabled=true;try{const j=await api("POST","/api/publicar/legenda",{imovelId:id,rede:$("pb-rd").value,instrucao:$("pb-ins").value.trim()});$("pb-txt").value=j.texto;$("pb-box").hidden=false;pbNota()}catch(e){toast(e.message)}$("pb-ia").disabled=false};
+ $("pb-rd").onchange=pbNota;
+ $("pb-copy").onclick=async()=>{try{await navigator.clipboard.writeText($("pb-txt").value);toast("Legenda copiada")}catch(e){toast("Não consegui copiar")}};
+ $("pb-go").onclick=async()=>{if(!confirm("Publicar agora na sua página do Facebook?"))return;$("pb-go").disabled=true;try{await api("POST","/api/publicar/facebook",{imovelId:$("pb-im").value,texto:$("pb-txt").value,comFotos:$("pb-fotos").checked});toast("Publicado no Facebook")}catch(e){toast(e.message)}$("pb-go").disabled=false}}
+function pbNota(){const r=$("pb-rd").value,fb=r==="facebook";$("pb-go").hidden=!fb;$("pb-fotos").parentElement.hidden=!fb;
+ $("pb-nota").textContent=fb?"Publica direto na sua página, com a sua aprovação. Limite de 10 publicações por dia.":({instagram:"Instagram só aceita publicar por programa com a foto num endereço público de internet. Por enquanto: copie a legenda e poste pelo celular (isso entra junto com o site da Brito Imóveis).",tiktok:"O TikTok só libera publicação por programa depois de uma auditoria do app. Por enquanto: copie a legenda e poste o vídeo pelo celular.",kwai:"O Kwai não oferece publicação por programa. Copie a legenda e poste pelo celular.",youtube:"O YouTube exige o seu login (OAuth) para enviar vídeo e deixa privado até o app ser verificado. Por enquanto: copie título e descrição e envie pelo YouTube Studio."})[r]}
+async function rdRender(){pbBind();$("pb-im").replaceChildren(...(await (async()=>{try{return(await api("GET","/api/imoveis")).imoveis}catch(e){return[]}})()).map(i=>h("option",{value:i.id},i.titulo)));pbNota();if(!window.CFG){const s=await api("GET","/api/estado");window.CFG=s.config}rdCards();
+ const L=recs.filter(r=>r.link&&!r.descartado&&!r.respondidoEm&&r.categoria!=="parceiro"&&/seu perfil|YouTube/i.test(r.rede||""));
+ $("rd-lista").replaceChildren(...(L.length?L.map(rdItem):[h("div",{class:"mu"},"Nada para responder agora. Use os botões acima para ler os comentários.")]))}
 let IV=[],IVseg="",IVedit=null;
 const IVTIPOS={casa:"Casas",apartamento:"Apartamentos",terreno:"Terrenos",sitio:"Sítios",chacara:"Chácaras",fazenda:"Fazendas",comercial:"Comerciais"};
 const IVST={captado:"Captado",anunciado:"Anunciado",em_negociacao:"Em negociação",vendido:"Vendido",suspenso:"Suspenso"};

@@ -21,7 +21,7 @@ function publicConfig(store) {
       openaiKey: mask(a.openaiKey), openaiModel: a.openaiModel, openaiQuickModel: a.openaiQuickModel,
       metaKey: mask(a.metaKey), metaModel: a.metaModel, metaQuickModel: a.metaQuickModel },
     limiteMensalUSD: c.limiteMensalUSD, baseCidade: c.baseCidade, precos: c.precos, raioPadrao: c.raioPadrao,
-    nomeImobiliaria: c.nomeImobiliaria, whatsappImobiliaria: c.whatsappImobiliaria, empresa: c.empresa,
+    nomeImobiliaria: c.nomeImobiliaria, whatsappImobiliaria: c.whatsappImobiliaria, empresa: c.empresa, redes: c.redes,
     youtube: { apiKey: mask(c.youtube.apiKey), canais: c.youtube.canais, videosPorCanal: c.youtube.videosPorCanal },
     metaPerfil: { token: mask(c.metaPerfil.token), pageId: c.metaPerfil.pageId, igId: c.metaPerfil.igId },
   };
@@ -123,6 +123,11 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'POST' && p === '/api/print') return json(res, 200, await act.fromImage(await body(req, 14e6)));
       if (m === 'POST' && p === '/api/youtube') { const b = await body(req); return json(res, 200, await act.youtube(Array.isArray(b.extra) ? b.extra : [])); }
       if (m === 'POST' && p === '/api/meta-comentarios') return json(res, 200, await act.comentariosSemResposta());
+      if (m === 'POST' && p === '/api/publicar/legenda') { const b = await body(req); return json(res, 200, await act.legendaImovel(b.imovelId, b.rede, b.instrucao)); }
+      if (m === 'POST' && p === '/api/publicar/facebook') return json(res, 200, await act.publicarFacebook(await body(req)));
+      if (m === 'POST' && p === '/api/resposta/rascunho') return json(res, 200, await act.rascunhoResposta((await body(req)).id));
+      if (m === 'POST' && p === '/api/resposta/publicar') { const b = await body(req); return json(res, 200, await act.publicarResposta(b.id, b.texto)); }
+      if (m === 'POST' && p === '/api/resposta/feito') return json(res, 200, { registro: act.marcarRespondido((await body(req)).id) });
       if (m === 'GET' && p === '/api/imoveis') return json(res, 200, { imoveis: imv.list(), tipos: TIPOS_IMOVEL, status: STATUS_IMOVEL });
       if (m === 'POST' && p === '/api/imoveis') return json(res, 200, { imovel: imv.save(await body(req)) });
       if (m === 'DELETE' && p.startsWith('/api/imoveis/')) return json(res, 200, { ok: imv.remove(decodeURIComponent(p.split('/').pop())) });

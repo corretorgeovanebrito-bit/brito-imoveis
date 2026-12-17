@@ -20,6 +20,7 @@ const DEFAULT_CONFIG = {
   nomeImobiliaria: 'Brito Imóveis',
   whatsappImobiliaria: '',
   empresa: { razao: 'J. V. DE BRITO INTERMEDIACOES IMOBILIARIAS LTDA', fantasia: 'Brito Imóveis', cnpj: '58.786.306/0001-03', creci: 'MGJ0010781', resp: 'GEOVANE LUIS DE BRITO', creciResp: 'MGF0031541', representante: 'GEOVANE LUIS DE BRITO, corretor de imóveis', endereco: '', cidade: 'Guaranésia/MG', foro: 'Guaranésia/MG', telefone: '', email: '', pix: '' },
+  redes: { facebook: '', instagram: '', youtube: '', tiktok: '', kwai: '' },
   youtube: { apiKey: '', canais: [], videosPorCanal: 5 },
   metaPerfil: { token: '', pageId: '', igId: '' }, // comentários dos SEUS perfis (Meta Graph API)
 };
@@ -35,6 +36,7 @@ class Store {
         const d = JSON.parse(fs.readFileSync(this.file, 'utf8'));
         this.data.records = Array.isArray(d.records) ? d.records : [];
         this.data.imoveis = Array.isArray(d.imoveis) ? d.imoveis : [];
+        this.data.publicacoes = Array.isArray(d.publicacoes) ? d.publicacoes : [];
         this.data.usage = d.usage || {};
         this.data.avisos = Array.isArray(d.avisos) ? d.avisos : [];
         this.data.paresVistos = Array.isArray(d.paresVistos) ? d.paresVistos : [];
@@ -42,6 +44,7 @@ class Store {
         this.data.config = { ...DEFAULT_CONFIG, ...(d.config || {}),
           ai: { ...DEFAULT_CONFIG.ai, ...((d.config || {}).ai || {}) },
           precos: { ...DEFAULT_CONFIG.precos, ...((d.config || {}).precos || {}) },
+          redes: { ...DEFAULT_CONFIG.redes, ...((d.config || {}).redes || {}) },
           empresa: { ...DEFAULT_CONFIG.empresa, ...((d.config || {}).empresa || {}) },
           youtube: { ...DEFAULT_CONFIG.youtube, ...((d.config || {}).youtube || {}) },
           metaPerfil: { ...DEFAULT_CONFIG.metaPerfil, ...((d.config || {}).metaPerfil || {}) } };
@@ -101,6 +104,7 @@ class Store {
     if (typeof patch.nomeImobiliaria === 'string') c.nomeImobiliaria = patch.nomeImobiliaria;
     if (typeof patch.whatsappImobiliaria === 'string') c.whatsappImobiliaria = patch.whatsappImobiliaria;
     if (patch.empresa) { const e = { ...c.empresa }; for (const k of Object.keys(DEFAULT_CONFIG.empresa)) if (typeof patch.empresa[k] === 'string') e[k] = patch.empresa[k].trim(); c.empresa = e; }
+    if (patch.redes) { const r = { ...c.redes }; for (const k of Object.keys(DEFAULT_CONFIG.redes)) if (typeof patch.redes[k] === 'string') r[k] = patch.redes[k].trim().slice(0, 300); c.redes = r; }
     if (patch.youtube) c.youtube = { ...c.youtube, ...patch.youtube };
     if (patch.metaPerfil) c.metaPerfil = { ...c.metaPerfil, ...patch.metaPerfil };
     this.save();

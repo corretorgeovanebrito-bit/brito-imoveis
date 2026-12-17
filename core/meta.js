@@ -37,4 +37,15 @@ async function semResposta({ token, pageId, igId, fetchImpl = globalThis.fetch }
   return { comentarios: out, erros };
 }
 
-module.exports = { semResposta };
+// Publica UMA resposta a UM comentário (sempre depois que o corretor aprovou o texto).
+async function responder({ token, rede, commentId, texto, fetchImpl = globalThis.fetch }) {
+  if (!token) throw new Error('Conecte o token do Facebook/Instagram em Configurações.');
+  if (!/^[\w-]+$/.test(String(commentId || ''))) throw new Error('Não achei o código do comentário.');
+  const caminho = /instagram/i.test(rede) ? `/${commentId}/replies` : `/${commentId}/comments`;
+  const res = await fetchImpl(G + caminho, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ message: texto, access_token: token }).toString() });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error('Meta: ' + ((j.error && j.error.message) || res.status));
+  return { id: j.id || '' };
+}
+
+module.exports = { semResposta, responder };

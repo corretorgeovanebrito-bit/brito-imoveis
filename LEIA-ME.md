@@ -49,3 +49,10 @@ Aba **Contratos**: 6 modelos (autorização de venda, venda com exclusividade, p
 
 ## Imóveis captados
 Aba **Imóveis**: cadastre o imóvel, fotos, proprietário, comissão, corretor parceiro (divide a comissão) e situação. Cada imóvel tem: compradores que combinam, ficha pronta para o cliente (sem dados do dono e sem comissão) e atalho para o contrato.
+
+## Redes sociais
+Aba **Redes**: Facebook, Instagram, YouTube, TikTok e Kwai.
+- Facebook e Instagram (seus perfis): lê os comentários, separa os interessados, escreve a resposta com o link do seu WhatsApp e publica **só quando você aprova**, um comentário por vez (máx. 30 por hora).
+- YouTube: lê os comentários dos seus canais; a resposta você cola no YouTube.
+- TikTok e Kwai: essas redes não liberam os comentários por programa. Use o print (aba Assistente).
+- Publicar imóvel: a IA escreve a legenda de cada rede. No **Facebook (página)** publica direto, com fotos, depois que você aprova (máx. 10 por dia). Nas outras, copie a legenda e poste pelo celular.

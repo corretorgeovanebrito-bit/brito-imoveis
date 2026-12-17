@@ -12,7 +12,9 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'brito-'));
 const hoje = new Date().toISOString().slice(0, 10);
 
 const ytVideo = 'abcdefghijk';
+const graphPosts = [];
 function fakeFetch(url, opts) {
+  if (String(url).includes('graph.facebook.com') && opts && opts.method === 'POST') { graphPosts.push({ url: String(url), body: typeof opts.body === 'string' ? opts.body : String(opts.body) }); return Promise.resolve({ ok: true, status: 200, json: async () => ({ id: 'novo' + graphPosts.length }) }); }
   if (String(url).includes('googleapis.com/youtube')) {
     const u = new URL(url);
     let j = {};
@@ -178,7 +180,34 @@ function fakeFetch(url, opts) {
   store.setConfig({ metaPerfil: { token: 'tok', pageId: 'PAGE1', igId: 'IG1' } });
   const mr = (await call('POST', '/api/meta-comentarios', {})).j;
   assert.strictEqual(mr.semResposta, 2); // Rita (FB) e beto (IG); Sônia e cida já foram respondidas
+  // responder comentários (aprovação sempre do corretor, um por vez)
+  store.setConfig({ whatsappImobiliaria: '35 99999-1234' });
+  const rita = (await call('GET', '/api/registros?origem=varredura')).j.registros.find((r) => r.nome === 'Rita');
+  assert.ok(rita && /comment_id=k1/.test(rita.link));
+  const rasc = (await call('POST', '/api/resposta/rascunho', { id: rita.id })).j;
+  assert.ok(rasc.publicavel && rasc.commentId === 'k1');
+  assert.strictEqual((await call('POST', '/api/resposta/publicar', { id: rita.id, texto: '' })).status, 400);
+  const pub = await call('POST', '/api/resposta/publicar', { id: rita.id, texto: 'Oi Rita! Me chama no WhatsApp: https://wa.me/5535999991234' });
+  assert.strictEqual(pub.status, 200);
+  const gp = graphPosts[graphPosts.length - 1];
+  assert.ok(gp.url.endsWith('/k1/comments') && gp.body.includes('message=') && gp.body.includes('access_token=tok'));
+  assert.strictEqual((await call('POST', '/api/resposta/publicar', { id: rita.id, texto: 'de novo' })).status, 400, 'não responde duas vezes');
+  // publicar na página (Facebook), sempre com texto aprovado
+  const imP = (await call('POST', '/api/imoveis', { tipo: 'sitio', titulo: 'Sítio 5 alq', cidade: 'Guaxupé MG', preco: 800000, proprietario: { nome: 'Seu Zé', telefone: '35 98888-7777' } })).j.imovel;
+  const png2 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  await call('POST', '/api/imoveis/' + imP.id + '/fotos', { data: png2 });
+  const leg = (await call('POST', '/api/publicar/legenda', { imovelId: imP.id, rede: 'instagram' })).j;
+  assert.ok(typeof leg.texto === 'string' && leg.fotos === 1);
+  assert.strictEqual((await call('POST', '/api/publicar/facebook', { imovelId: imP.id, texto: '' })).status, 400);
+  const antes = graphPosts.length;
+  assert.strictEqual((await call('POST', '/api/publicar/facebook', { imovelId: imP.id, texto: 'Sítio lindo!', comFotos: true })).status, 200);
+  assert.strictEqual(graphPosts.length, antes + 2, 'uma foto + o post');
+  assert.ok(graphPosts[antes].url.endsWith('/PAGE1/photos') && graphPosts[antes + 1].url.endsWith('/PAGE1/feed'));
+  await call('DELETE', '/api/imoveis/' + imP.id);
+  assert.strictEqual((await call('POST', '/api/config', { redes: { tiktok: 'https://tiktok.com/@brito' } })).status, 200);
+  assert.strictEqual((await call('GET', '/api/estado')).j.config.redes.tiktok, 'https://tiktok.com/@brito');
   // página de captação
+  store.data.config.whatsappImobiliaria = '';
   const cap0 = (await call('GET', '/api/captacao')).j;
   assert.strictEqual(cap0.semWhatsapp, true);
   store.setConfig({ whatsappImobiliaria: '35 99999-1234', nomeImobiliaria: 'Brito Imóveis' });

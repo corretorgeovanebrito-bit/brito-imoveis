@@ -115,6 +115,84 @@ class Actions {
     return this.store.upsert({ ...r, descartado: !!descartado });
   }
 
+  // ---------- publicar (sempre com aprovação do corretor) ----------
+  // Legenda do imóvel para a rede escolhida. Nunca usa dados do proprietário nem comissão.
+  async legendaImovel(imovelId, rede, instrucao) {
+    const { Imoveis } = require('./imoveis');
+    const imv = new Imoveis(this.store, this.store.dir);
+    const i = imv.get(imovelId);
+    if (!i) throw new Error('Imóvel não encontrado.');
+    const un = { m2: 'm²', alqueire: 'alqueires', hectare: 'hectares' }[i.areaUnidade];
+    const wa = L.soDigitos(this.store.config.whatsappImobiliaria);
+    const link = wa.length >= 10 ? 'https://wa.me/' + (wa.length <= 11 ? '55' + wa : wa) : '';
+    const estilo = { facebook: 'post de Facebook, 3 a 6 linhas, com emojis moderados', instagram: 'legenda de Instagram, curta, com 6 a 10 hashtags no fim', tiktok: 'legenda curta de TikTok (até 150 caracteres) com 4 hashtags e uma ideia de gancho para os 3 primeiros segundos do vídeo', kwai: 'legenda curta de Kwai (até 150 caracteres) com 4 hashtags', youtube: 'título (até 70 caracteres) numa linha, depois linha em branco e descrição de 3 a 5 linhas com hashtags' }[rede] || 'post de rede social';
+    const texto = (await this.ai.ask(
+      `Escreva um ${estilo} para anunciar um imóvel à venda (Brasil, português). Use SÓ os dados abaixo, sem inventar nada (nem preço, nem benefícios). NÃO cite o nome nem o telefone do proprietário e NÃO fale de comissão. ${link ? 'Termine chamando para o WhatsApp com este link: ' + link : 'Termine chamando para conversar no WhatsApp.'} Imobiliária: ${this.store.config.nomeImobiliaria}. Tom caloroso e honesto, sem exagero.${instrucao ? ' Pedido do corretor: ' + instrucao : ''}
+Dados: tipo ${i.tipo}; título ${i.titulo}; local ${[i.bairro, i.cidade].filter(Boolean).join(', ')}; área ${i.area != null ? i.area + ' ' + un : 'não informada'}; quartos ${i.quartos || '-'}; banheiros ${i.banheiros || '-'}; vagas ${i.vagas || '-'}; valor ${i.preco != null ? 'R$ ' + i.preco : 'a consultar'}; descrição: ${i.descricao || '-'}.
+Responda só com o texto.`, { quick: true, maxTokens: 500 })).trim();
+    return { texto, fotos: i.fotos.length };
+  }
+
+  async publicarFacebook({ imovelId, texto, comFotos }) {
+    const fs = require('fs');
+    const { publicarPagina } = require('./publicar');
+    const { Imoveis } = require('./imoveis');
+    const m = this.store.config.metaPerfil;
+    // trava: no máximo 10 publicações por dia
+    const hoje = new Date().toISOString().slice(0, 10);
+    const feitas = (this.store.data.publicacoes || []).filter((p) => p.quando.slice(0, 10) === hoje).length;
+    if (feitas >= 10) throw new Error('Limite de 10 publicações por dia atingido (proteção da sua página).');
+    const fotos = [];
+    if (comFotos && imovelId) {
+      const imv = new Imoveis(this.store, this.store.dir);
+      const i = imv.get(imovelId);
+      for (const f of (i ? i.fotos : []).slice(0, 4)) { const p = imv.fotoPath(i.id, f); if (p) fotos.push({ buffer: fs.readFileSync(p), tipo: p.endsWith('.png') ? 'image/png' : p.endsWith('.webp') ? 'image/webp' : 'image/jpeg' }); }
+    }
+    const r = await publicarPagina({ token: m.token, pageId: m.pageId, texto: String(texto || '').slice(0, 5000), fotos, fetchImpl: this.fetch });
+    (this.store.data.publicacoes = this.store.data.publicacoes || []).unshift({ quando: new Date().toISOString(), rede: 'facebook', imovelId: imovelId || '', id: r.id });
+    this.store.data.publicacoes = this.store.data.publicacoes.slice(0, 200);
+    this.store.save();
+    return r;
+  }
+
+  // ---------- responder comentários (sempre com aprovação do corretor, um por vez) ----------
+  _comentario(id) {
+    const r = this.store.records.find((x) => x.id === id);
+    if (!r) throw new Error('Interessado não encontrado.');
+    const m = /[?&]comment_id=([\w-]+)/.exec(r.link || '');
+    return { r, commentId: m ? m[1] : '', publicavel: !!m && /seu perfil/i.test(r.rede || '') && !r.respondidoEm };
+  }
+  async rascunhoResposta(id) {
+    const { r, commentId, publicavel } = this._comentario(id);
+    const wa = L.soDigitos(this.store.config.whatsappImobiliaria);
+    const link = wa.length >= 10 ? 'https://wa.me/' + (wa.length <= 11 ? '55' + wa : wa) : '';
+    const texto = (await this.ai.ask(
+      `Escreva a RESPOSTA PÚBLICA de um corretor de imóveis a um comentário em rede social (Brasil). Curta (até 2 frases), cordial, natural, sem pressão, sem inventar imóvel, preço ou dado. Convide a pessoa a chamar no WhatsApp${link ? ' usando exatamente este link: ' + link : ' (sem número, pois ainda não foi configurado)'}. Não peça telefone ou dados pessoais no comentário. Imobiliária: ${this.store.config.nomeImobiliaria}.
+Comentário de ${r.nome || 'uma pessoa'}: "${String(r.resumo || '').slice(0, 300)}"
+Responda só com o texto da resposta.`, { quick: true, maxTokens: 250 })).trim().slice(0, 600);
+    return { texto, publicavel, commentId, semWhatsapp: !link };
+  }
+  async publicarResposta(id, texto) {
+    const { r, commentId, publicavel } = this._comentario(id);
+    const t = String(texto || '').trim().slice(0, 600);
+    if (!t) throw new Error('Escreva a resposta.');
+    if (!publicavel) throw new Error('Este comentário não pode ser respondido por aqui (já respondido, ou não é do seu perfil).');
+    // trava simples: no máximo 30 respostas por hora (evita bloqueio da conta por excesso)
+    const h = Date.now() - 3600e3;
+    const rec = this.store.records.filter((x) => x.respondidoEm && Date.parse(x.respondidoEm) > h).length;
+    if (rec >= 30) throw new Error('Limite de 30 respostas por hora. Espere um pouco para não ser bloqueado pela rede.');
+    await meta.responder({ token: this.store.config.metaPerfil.token, rede: r.rede, commentId, texto: t, fetchImpl: this.fetch });
+    r.respondidoEm = new Date().toISOString();
+    if (!r.etapa || r.etapa === 'novo') r.etapa = 'contatado';
+    this.store.upsert(r);
+    return { ok: true, registro: r };
+  }
+  marcarRespondido(id) {
+    const { r } = this._comentario(id);
+    r.respondidoEm = new Date().toISOString();
+    return this.store.upsert(r);
+  }
+
   setParceria(id, parceria) {
     const r = this.store.records.find((x) => x.id === id);
     if (!r || r.categoria !== 'parceiro') throw new Error('Parceiro não encontrado.');
