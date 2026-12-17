@@ -28,6 +28,8 @@ label{display:block;font-size:12px;color:var(--mu);margin:0 0 3px}
 input,select,textarea{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:9px}
 input:focus,select:focus,textarea:focus{outline:2px solid var(--gold);outline-offset:0}
 textarea{min-height:70px}
+input[type=color]{height:42px;padding:3px;cursor:pointer}
+[hidden]{display:none!important}
 button.b,a.b{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:9px 14px;cursor:pointer;text-decoration:none;display:inline-block}
 .p{background:var(--ac)!important;color:#fff!important;border-color:var(--ac)!important}
 button:disabled{opacity:.5;cursor:default}
@@ -57,7 +59,7 @@ code{background:var(--ac2);padding:1px 5px;border-radius:4px}
 </style>
 </head>
 <body>
-<header><img src="/logo.png" alt="Brito Imóveis"><div><h1>Brito Imóveis</h1><p class="sub">Interessados, negociações e combinação entre comprador e vendedor</p></div></header>
+<header><img id="hd-img" src="/logo.png" alt=""><div><h1 id="hd-nome">Brito Imóveis</h1><p class="sub">Interessados, negociações e combinação entre comprador e vendedor</p></div></header>
 <div class="hl"></div>
 <nav id="tabs"></nav>
 <main>
@@ -326,6 +328,29 @@ code{background:var(--ac2);padding:1px 5px;border-radius:4px}
   <div class="warn">As chaves ficam guardadas só neste computador, em um arquivo da sua pasta de usuário, e vão apenas para a empresa que você escolher. O gasto é uma estimativa feita pelo programa; o valor oficial está na conta da sua API.</div>
  </div>
  <div class="card">
+  <b>Aparência</b>
+  <div class="mu">Escolha as cores, o nome e a foto que aparecem no topo do programa.</div>
+  <div class="row" id="ap-pre" style="margin-top:8px;gap:6px;flex-wrap:wrap"></div>
+  <div class="grid" style="margin-top:8px">
+   <div><label for="ap-cor">Cor principal</label><input id="ap-cor" type="color" value="#1f5a2e"></div>
+   <div><label for="ap-cor2">Cor de destaque</label><input id="ap-cor2" type="color" value="#b8862e"></div>
+   <div><label for="ap-nome">Nome no topo</label><input id="ap-nome" placeholder="Ex.: Brito Imóveis"></div>
+  </div>
+  <div class="row" style="margin-top:8px;align-items:center;gap:10px"><img id="ap-prev" src="/logo.png" alt="" style="width:56px;height:56px;border-radius:50%;object-fit:cover"><button class="b sm" id="ap-foto">Trocar foto</button><button class="b sm" id="ap-fdel">Usar a logo padrão</button><input id="ap-file" type="file" accept="image/*" hidden></div>
+  <div class="row" style="margin-top:8px"><button class="b p" id="ap-save">Salvar aparência</button><button class="b" id="ap-reset">Voltar ao padrão</button></div>
+ </div>
+ <div class="card">
+  <b>Backup na nuvem</b>
+  <div class="mu">Todo dia (e a cada alteração) o programa copia seus dados e fotos para uma pasta do <b>Google Drive</b>, OneDrive ou Dropbox. O aplicativo da nuvem, instalado no seu computador, envia a pasta. <b>As chaves de API não vão para a nuvem</b>, por segurança.</div>
+  <div class="row" id="bk-sug" style="margin-top:8px;gap:6px;flex-wrap:wrap"></div>
+  <label for="bk-pasta" style="margin-top:8px">Pasta da nuvem</label>
+  <div class="row"><input id="bk-pasta" style="flex:1" placeholder="Ex.: G:\Meu Drive"><button class="b sm" id="bk-esc">Escolher...</button></div>
+  <div class="chk" style="margin-top:6px"><label><input type="checkbox" id="bk-on"> Fazer backup automático</label></div>
+  <div class="mu" id="bk-st" style="margin-top:6px"></div>
+  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="b p" id="bk-save">Salvar e fazer backup agora</button><button class="b" id="bk-rest">Restaurar do backup</button></div>
+  <div class="mu">Para ver o backup no celular, abra o Google Drive e procure a pasta “Brito Imoveis Backup”. Num computador novo: instale o programa, escolha a mesma pasta e toque em “Restaurar” (depois cole de novo as chaves de API).</div>
+ </div>
+ <div class="card">
   <b>Atualização do programa</b>
   <div class="mu" id="up-txt" style="margin-top:6px">Verificando...</div>
   <div class="row" style="margin-top:8px"><button class="b" id="up-check">Verificar atualização</button><button class="b p" id="up-go" hidden>Atualizar agora</button></div>
@@ -375,7 +400,7 @@ async function load(){
  recs=(await api("GET","/api/registros?descartados=1")).registros;
  buscas=(await api("GET","/api/buscas")).buscas;avisos=(await api("GET","/api/avisos")).avisos;
  $("cidades").replaceChildren(...s.cidades.map(c=>h("option",{value:c})));
- const cf=s.config;window.CFG=cf;$("c-prov").value=cf.ai.provider;$("c-cmodel").value=cf.ai.claudeModel;$("c-cquick").value=cf.ai.claudeQuickModel;$("c-omodel").value=cf.ai.openaiModel;$("c-oquick").value=cf.ai.openaiQuickModel;$("c-mmodel").value=cf.ai.metaModel;$("c-mquick").value=cf.ai.metaQuickModel;$("c-limite").value=cf.limiteMensalUSD;$("c-base").value=cf.baseCidade;$("c-raiop").value=cf.raioPadrao;$("c-nome").value=cf.nomeImobiliaria;$("c-wa").value=cf.whatsappImobiliaria;$("c-yvid").value=cf.youtube.videosPorCanal;$("c-ycan").value=(cf.youtube.canais||[]).join("\n");$("c-mpage").value=cf.metaPerfil.pageId;$("c-mig").value=cf.metaPerfil.igId;
+ const cf=s.config;window.CFG=cf;aplicarAparencia(cf.aparencia,cf.nomeImobiliaria);$("c-prov").value=cf.ai.provider;$("c-cmodel").value=cf.ai.claudeModel;$("c-cquick").value=cf.ai.claudeQuickModel;$("c-omodel").value=cf.ai.openaiModel;$("c-oquick").value=cf.ai.openaiQuickModel;$("c-mmodel").value=cf.ai.metaModel;$("c-mquick").value=cf.ai.metaQuickModel;$("c-limite").value=cf.limiteMensalUSD;$("c-base").value=cf.baseCidade;$("c-raiop").value=cf.raioPadrao;$("c-nome").value=cf.nomeImobiliaria;$("c-wa").value=cf.whatsappImobiliaria;$("c-yvid").value=cf.youtube.videosPorCanal;$("c-ycan").value=(cf.youtube.canais||[]).join("\n");$("c-mpage").value=cf.metaPerfil.pageId;$("c-mig").value=cf.metaPerfil.igId;
  $("c-ckey").placeholder=cf.ai.claudeKey||"cole a chave";$("c-okey").placeholder=cf.ai.openaiKey||"cole a chave";$("c-mkey").placeholder=cf.ai.metaKey||"cole a chave";$("c-ykey").placeholder=cf.youtube.apiKey||"cole a chave";$("c-mtok").placeholder=cf.metaPerfil.token||"cole o token";
  $("c-uso").textContent="Gasto estimado no mês: US$ "+s.uso.usd.toFixed(2)+" · "+s.uso.calls+" chamadas · "+s.uso.searches+" buscas na web";
  if(!$("m-base").dataset.set){$("m-base").value=cf.baseCidade;$("m-raio").value=cf.raioPadrao;$("s-regiao").value=cf.baseCidade;$("f-cidade").value=cf.baseCidade;$("m-base").dataset.set=1}
@@ -434,7 +459,7 @@ function render(){
  if(tab==="parc"){const f=$("pa-f").value;const L=recs.filter(r=>isParc(r)&&!r.descartado&&(!f||(r.parceria||"possivel")===f));$("parc").replaceChildren(...(L.length?L.map(r=>card(r)):[h("div",{class:"card mu"},"Nenhum parceiro ainda. A busca traz corretores que procuram imóvel para cliente, e você também pode adicionar acima.")]))}
  if(tab==="cart"){const L=segmentos("cart",recs.filter(r=>r.origem!=="varredura"&&!isParc(r)));$("cart").replaceChildren(...(L.length?L.map(r=>card(r,true)):[h("div",{class:"card mu"},"Carteira vazia. Cadastre clientes e imóveis acima.")]))}
  if(tab==="scan")savedList();
- if(tab==="match")renderMatch();if(tab==="ctr")ctrInit();if(tab==="imv")ivRender();if(tab==="red")rdRender();if(tab==="ag")agRender()}
+ if(tab==="match")renderMatch();if(tab==="ctr")ctrInit();if(tab==="imv")ivRender();if(tab==="red")rdRender();if(tab==="ag")agRender();if(tab==="cfg")cfgExtras()}
 
 async function renderMatch(){const box=$("match");let m;try{m=await api("GET","/api/cruzamentos"+mq())}catch(e){box.replaceChildren(h("div",{class:"card mu"},e.message));return}
  if(m.erro){box.replaceChildren(h("div",{class:"card mu"},m.erro));return}
@@ -488,6 +513,27 @@ function upRender(){$("up-txt").textContent=upTexto();$("up-go").hidden=!["dispo
 async function upRefresh(){try{UP=await api("GET","/api/atualizacao")}catch(e){}upRender();render()}
 async function upVerificar(){$("up-check").disabled=true;try{UP=await api("POST","/api/atualizacao/verificar")}catch(e){toast(e.message)}$("up-check").disabled=false;upRender();render()}
 async function upAgir(){try{if(UP.estado==="pronta"){await api("POST","/api/atualizacao/instalar");toast("Atualizando...");return}UP=await api("POST","/api/atualizacao/baixar");upRender();const t=setInterval(async()=>{await upRefresh();if(!["baixando"].includes(UP.estado))clearInterval(t)},1500)}catch(e){toast(e.message)}}
+const TEMAS=[["Verde e dourado","#1f5a2e","#b8862e"],["Azul","#1d4e89","#d4a017"],["Vinho","#7a1f3d","#c9a227"],["Preto e dourado","#1b1b1b","#c9a227"],["Laranja","#c2410c","#0f766e"],["Roxo","#5b21b6","#d97706"]];
+function aplicarAparencia(a,nomePadrao){a=a||{};const r=document.documentElement.style;
+ if(a.cor){r.setProperty("--ac",a.cor);r.setProperty("--ac2","color-mix(in srgb,"+a.cor+" 12%,var(--card))")}else{r.removeProperty("--ac");r.removeProperty("--ac2")}
+ if(a.cor2)r.setProperty("--gold",a.cor2);else r.removeProperty("--gold");
+ const nome=a.nome||nomePadrao||"Brito Imóveis";$("hd-nome").textContent=nome;document.title=nome;
+ $("hd-img").src=a.foto?"/perfil.jpg?v="+a.foto:"/logo.png";$("ap-prev").src=$("hd-img").src}
+function apBind(){if($("ap-save").onclick)return;
+ $("ap-pre").replaceChildren(...TEMAS.map(([n,c,d])=>h("button",{class:"b sm",onclick:()=>{$("ap-cor").value=c;$("ap-cor2").value=d;aplicarAparencia({...CFG.aparencia,cor:c,cor2:d,nome:$("ap-nome").value.trim()},CFG.nomeImobiliaria)}},h("span",{style:"display:inline-block;width:12px;height:12px;border-radius:50%;background:"+c+";margin-right:6px;vertical-align:-1px"}),n)));
+ for(const i of["ap-cor","ap-cor2","ap-nome"])$(i).addEventListener("input",()=>aplicarAparencia({...CFG.aparencia,cor:$("ap-cor").value,cor2:$("ap-cor2").value,nome:$("ap-nome").value.trim()},CFG.nomeImobiliaria));
+ $("ap-foto").onclick=()=>$("ap-file").click();
+ $("ap-file").onchange=async()=>{const f=$("ap-file").files[0];if(!f)return;try{const img=new Image(),u=URL.createObjectURL(f);await new Promise((ok,er)=>{img.onload=ok;img.onerror=()=>er(new Error("Foto inválida"));img.src=u});const s=Math.min(img.width,img.height),c=document.createElement("canvas");c.width=c.height=320;c.getContext("2d").drawImage(img,(img.width-s)/2,(img.height-s)/2,s,s,0,0,320,320);URL.revokeObjectURL(u);const j=await api("POST","/api/aparencia/foto",{data:c.toDataURL("image/jpeg",0.85)});CFG.aparencia.foto=j.foto;aplicarAparencia({...CFG.aparencia,cor:$("ap-cor").value,cor2:$("ap-cor2").value,nome:$("ap-nome").value.trim()},CFG.nomeImobiliaria);toast("Foto trocada")}catch(e){toast(e.message)}};
+ $("ap-fdel").onclick=async()=>{await api("DELETE","/api/aparencia/foto");CFG.aparencia.foto=0;aplicarAparencia({...CFG.aparencia,cor:$("ap-cor").value,cor2:$("ap-cor2").value,nome:$("ap-nome").value.trim()},CFG.nomeImobiliaria)};
+ $("ap-save").onclick=async()=>{try{await api("POST","/api/config",{aparencia:{cor:$("ap-cor").value,cor2:$("ap-cor2").value,nome:$("ap-nome").value.trim()}});CFG.aparencia={...CFG.aparencia,cor:$("ap-cor").value,cor2:$("ap-cor2").value,nome:$("ap-nome").value.trim()};toast("Aparência salva")}catch(e){toast(e.message)}};
+ $("ap-reset").onclick=async()=>{try{await api("POST","/api/config",{aparencia:{cor:"",cor2:"",nome:""}});CFG.aparencia={...CFG.aparencia,cor:"",cor2:"",nome:""};$("ap-cor").value="#1f5a2e";$("ap-cor2").value="#b8862e";$("ap-nome").value="";aplicarAparencia(CFG.aparencia,CFG.nomeImobiliaria);toast("Voltou ao padrão")}catch(e){toast(e.message)}};
+ $("bk-esc").onclick=async()=>{try{const j=await api("POST","/api/backup/pasta");bkMostrar(j)}catch(e){toast(e.message)}};
+ $("bk-save").onclick=async()=>{try{await api("POST","/api/config",{backup:{pasta:$("bk-pasta").value,ativo:$("bk-on").checked}});toast("Fazendo backup...");bkMostrar(await api("POST","/api/backup/agora"));const j=await api("GET","/api/backup");toast(j.erro?j.erro:"Backup feito")}catch(e){toast(e.message)}};
+ $("bk-rest").onclick=async()=>{if(!confirm("Restaurar vai trocar os dados deste computador pelos do backup da nuvem (uma cópia do que existe agora é guardada). As chaves de API não mudam. Continuar?"))return;try{await api("POST","/api/config",{backup:{pasta:$("bk-pasta").value}});const j=await api("POST","/api/backup/restaurar",{confirmar:true});toast("Restaurado: "+j.registros+" registros, "+j.imoveis+" imóveis, "+j.fotos+" fotos");await load()}catch(e){toast(e.message)}}}
+function bkMostrar(j){$("bk-pasta").value=j.pasta||"";$("bk-on").checked=!!j.ativo;
+ $("bk-sug").replaceChildren(...(j.sugestoes||[]).map(s=>h("button",{class:"b sm",onclick:()=>{$("bk-pasta").value=s.pasta}},"Usar "+s.nome+" ("+s.pasta+")")));
+ $("bk-st").textContent=j.erro?"⚠️ "+j.erro:(j.ultimo?"Último backup: "+new Date(j.ultimo).toLocaleString("pt-BR")+(j.destino?" em "+j.destino:""):(j.pasta?"Ainda não foi feito nenhum backup.":"Escolha a pasta da nuvem."))}
+async function cfgExtras(){apBind();const a=CFG.aparencia||{};$("ap-cor").value=a.cor||"#1f5a2e";$("ap-cor2").value=a.cor2||"#b8862e";$("ap-nome").value=a.nome||"";$("ap-prev").src=a.foto?"/perfil.jpg?v="+a.foto:"/logo.png";try{bkMostrar(await api("GET","/api/backup"))}catch(e){}}
 let AG={eventos:[],config:{lembretes:[1440,60],avisarContato:true,telefones:[]}},AGedit=null;
 const AGT={visita:"Visita",assinatura:"Assinatura",reuniao:"Reunião",avaliacao:"Avaliação",outro:"Outro"};
 const AGOP=["1440","60","30","10080"];

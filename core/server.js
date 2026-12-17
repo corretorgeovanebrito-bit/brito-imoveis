@@ -10,6 +10,7 @@ const { Actions } = require('./actions');
 const L = require('./logic');
 const { paginaCaptacao } = require('./captacao');
 const Contratos = require('./contratos');
+const { Backup } = require('./backup');
 const { Agenda, TIPOS: TIPOS_AGENDA } = require('./agenda');
 const { Imoveis, TIPOS: TIPOS_IMOVEL, STATUS: STATUS_IMOVEL } = require('./imoveis');
 
@@ -22,13 +23,13 @@ function publicConfig(store) {
       openaiKey: mask(a.openaiKey), openaiModel: a.openaiModel, openaiQuickModel: a.openaiQuickModel,
       metaKey: mask(a.metaKey), metaModel: a.metaModel, metaQuickModel: a.metaQuickModel },
     limiteMensalUSD: c.limiteMensalUSD, baseCidade: c.baseCidade, precos: c.precos, raioPadrao: c.raioPadrao,
-    nomeImobiliaria: c.nomeImobiliaria, whatsappImobiliaria: c.whatsappImobiliaria, empresa: c.empresa, redes: c.redes,
+    nomeImobiliaria: c.nomeImobiliaria, whatsappImobiliaria: c.whatsappImobiliaria, empresa: c.empresa, redes: c.redes, aparencia: c.aparencia, backup: c.backup,
     youtube: { apiKey: mask(c.youtube.apiKey), canais: c.youtube.canais, videosPorCanal: c.youtube.videosPorCanal },
     metaPerfil: { token: mask(c.metaPerfil.token), pageId: c.metaPerfil.pageId, igId: c.metaPerfil.igId },
   };
 }
 
-function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui'), fetchImpl, agendador = false, onAviso, updater, mcp } = {}) {
+function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui'), fetchImpl, agendador = false, onAviso, updater, mcp, escolherPasta } = {}) {
   const store = new Store(dataDir);
   const ai = new AI(store, fetchImpl);
   const act = new Actions(store, ai, fetchImpl);
@@ -48,6 +49,8 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
 
   const imv = new Imoveis(store, dataDir);
   const agenda = new Agenda(store);
+  const bk = new Backup(store, dataDir);
+  if (agendador) store.onSave = () => bk.agendar();
   const server = http.createServer(async (req, res) => {
     try {
       const host = (req.headers.host || '').toLowerCase();
@@ -69,6 +72,12 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         const fp = imv.fotoPath(mf[1], mf[2]);
         if (!fp) { res.writeHead(404); return res.end(); }
         res.writeHead(200, { 'content-type': fp.endsWith('.png') ? 'image/png' : fp.endsWith('.webp') ? 'image/webp' : 'image/jpeg', 'cache-control': 'private, max-age=3600' });
+        return res.end(fs.readFileSync(fp));
+      }
+      if (req.method === 'GET' && url.pathname === '/perfil.jpg') {
+        const fp = path.join(dataDir, 'perfil.jpg');
+        if (!fs.existsSync(fp)) { res.writeHead(404); return res.end(); }
+        res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-store' });
         return res.end(fs.readFileSync(fp));
       }
       if (!url.pathname.startsWith('/api/')) { res.writeHead(404); return res.end(); }
@@ -125,6 +134,25 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'POST' && p === '/api/print') return json(res, 200, await act.fromImage(await body(req, 14e6)));
       if (m === 'POST' && p === '/api/youtube') { const b = await body(req); return json(res, 200, await act.youtube(Array.isArray(b.extra) ? b.extra : [])); }
       if (m === 'POST' && p === '/api/meta-comentarios') return json(res, 200, await act.comentariosSemResposta());
+      if (m === 'POST' && p === '/api/aparencia/foto') {
+        const mm = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec((await body(req, 4e6)).data || '');
+        if (!mm) return json(res, 400, { erro: 'Foto inválida.' });
+        const buf = Buffer.from(mm[2], 'base64');
+        if (buf.length > 2e6) return json(res, 400, { erro: 'Foto grande demais.' });
+        fs.writeFileSync(path.join(dataDir, 'perfil.jpg'), buf);
+        store.config.aparencia.foto = Date.now(); store.save();
+        return json(res, 200, { foto: store.config.aparencia.foto });
+      }
+      if (m === 'DELETE' && p === '/api/aparencia/foto') { try { fs.unlinkSync(path.join(dataDir, 'perfil.jpg')); } catch (e) {} store.config.aparencia.foto = 0; store.save(); return json(res, 200, { ok: true }); }
+      if (m === 'GET' && p === '/api/backup') return json(res, 200, bk.status());
+      if (m === 'POST' && p === '/api/backup/pasta') {
+        if (!escolherPasta) return json(res, 400, { erro: 'Escolher pasta só funciona no programa instalado. Cole o caminho da pasta.' });
+        const pasta = await escolherPasta();
+        if (pasta) { store.setConfig({ backup: { pasta } }); }
+        return json(res, 200, bk.status());
+      }
+      if (m === 'POST' && p === '/api/backup/agora') return json(res, 200, await bk.executar());
+      if (m === 'POST' && p === '/api/backup/restaurar') { if ((await body(req)).confirmar !== true) return json(res, 400, { erro: 'Confirme a restauração.' }); return json(res, 200, bk.restaurar()); }
       if (m === 'GET' && p === '/api/agenda') return json(res, 200, { eventos: agenda.list(), tipos: TIPOS_AGENDA, config: store.config.agenda });
       if (m === 'POST' && p === '/api/agenda') { const e = agenda.save(await body(req)); return json(res, 200, { evento: e, mensagemContato: agenda.mensagemContato(e) }); }
       if (m === 'POST' && p === '/api/agenda/verificar') return json(res, 200, { avisos: agenda.verificar(Number((await body(req)).agora) || Date.now()) });
@@ -191,6 +219,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
           const tick = () => act.rodarBuscasVencidas().catch(() => {});
           const tAg = setInterval(() => { try { agenda.verificar(); } catch (e) {} }, 60 * 1000);
           setTimeout(() => { try { agenda.verificar(); } catch (e) {} }, 5000);
+          setTimeout(() => bk.agendar(), 20000);
           server.on('close', () => clearInterval(tAg));
           timer = setInterval(tick, 10 * 60 * 1000);
           setTimeout(tick, 15000);

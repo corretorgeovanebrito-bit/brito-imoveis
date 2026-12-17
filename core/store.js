@@ -20,6 +20,8 @@ const DEFAULT_CONFIG = {
   nomeImobiliaria: 'Brito Imóveis',
   whatsappImobiliaria: '',
   empresa: { razao: 'J. V. DE BRITO INTERMEDIACOES IMOBILIARIAS LTDA', fantasia: 'Brito Imóveis', cnpj: '58.786.306/0001-03', creci: 'MGJ0010781', resp: 'GEOVANE LUIS DE BRITO', creciResp: 'MGF0031541', representante: 'GEOVANE LUIS DE BRITO, corretor de imóveis', endereco: '', cidade: 'Guaranésia/MG', foro: 'Guaranésia/MG', telefone: '', email: '', pix: '' },
+  aparencia: { cor: '', cor2: '', nome: '', foto: 0 },
+  backup: { pasta: '', ativo: true, ultimo: '', erro: '', fotosCopiadas: 0 },
   agenda: { lembretes: [1440, 60], avisarContato: true, telefones: [] },
   redes: { facebook: '', instagram: '', youtube: '', tiktok: '', kwai: '' },
   youtube: { apiKey: '', canais: [], videosPorCanal: 5 },
@@ -46,6 +48,8 @@ class Store {
         this.data.config = { ...DEFAULT_CONFIG, ...(d.config || {}),
           ai: { ...DEFAULT_CONFIG.ai, ...((d.config || {}).ai || {}) },
           precos: { ...DEFAULT_CONFIG.precos, ...((d.config || {}).precos || {}) },
+          aparencia: { ...DEFAULT_CONFIG.aparencia, ...((d.config || {}).aparencia || {}) },
+          backup: { ...DEFAULT_CONFIG.backup, ...((d.config || {}).backup || {}) },
           agenda: { ...DEFAULT_CONFIG.agenda, ...((d.config || {}).agenda || {}) },
           redes: { ...DEFAULT_CONFIG.redes, ...((d.config || {}).redes || {}) },
           empresa: { ...DEFAULT_CONFIG.empresa, ...((d.config || {}).empresa || {}) },
@@ -59,13 +63,14 @@ class Store {
     this.token = fs.existsSync(tf) ? fs.readFileSync(tf, 'utf8').trim() : '';
     if (!this.token) { this.token = crypto.randomBytes(24).toString('hex'); fs.writeFileSync(tf, this.token, { mode: 0o600 }); }
   }
-  save() {
+  save(opts) {
     const tmp = this.file + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(this.data, null, 1), { mode: 0o600 });
     fs.renameSync(tmp, this.file);
     // cópia de segurança simples, no máximo uma por dia
     const b = path.join(this.dir, 'backup-' + new Date().toISOString().slice(0, 10) + '.json');
     if (!fs.existsSync(b)) fs.copyFileSync(this.file, b);
+    if (this.onSave && !(opts && opts.semBackup)) { try { this.onSave(); } catch (e) {} }
   }
   get records() { return this.data.records; }
   get config() { return this.data.config; }
@@ -107,6 +112,19 @@ class Store {
     if (typeof patch.nomeImobiliaria === 'string') c.nomeImobiliaria = patch.nomeImobiliaria;
     if (typeof patch.whatsappImobiliaria === 'string') c.whatsappImobiliaria = patch.whatsappImobiliaria;
     if (patch.empresa) { const e = { ...c.empresa }; for (const k of Object.keys(DEFAULT_CONFIG.empresa)) if (typeof patch.empresa[k] === 'string') e[k] = patch.empresa[k].trim(); c.empresa = e; }
+    if (patch.aparencia) {
+      const a = { ...c.aparencia }, hex = (v) => (/^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : '');
+      if (typeof patch.aparencia.cor === 'string') a.cor = hex(patch.aparencia.cor);
+      if (typeof patch.aparencia.cor2 === 'string') a.cor2 = hex(patch.aparencia.cor2);
+      if (typeof patch.aparencia.nome === 'string') a.nome = patch.aparencia.nome.trim().slice(0, 60);
+      c.aparencia = a;
+    }
+    if (patch.backup) {
+      const b = { ...c.backup };
+      if (typeof patch.backup.pasta === 'string') b.pasta = patch.backup.pasta.trim().slice(0, 400);
+      if (typeof patch.backup.ativo === 'boolean') b.ativo = patch.backup.ativo;
+      c.backup = b;
+    }
     if (patch.agenda) {
       const a = { ...c.agenda };
       if (Array.isArray(patch.agenda.lembretes)) a.lembretes = [...new Set(patch.agenda.lembretes.map((n) => Math.round(Number(n))).filter((n) => n > 0 && n <= 43200))].sort((x, y) => y - x);

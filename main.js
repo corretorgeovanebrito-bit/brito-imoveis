@@ -1,6 +1,6 @@
 'use strict';
 // Janela do programa (Electron). Toda a lógica fica em core/ e roda só neste computador.
-const { app, BrowserWindow, shell, Notification } = require('electron');
+const { app, BrowserWindow, shell, Notification, dialog } = require('electron');
 const path = require('path');
 const { start } = require('./core/server');
 const { autoUpdater } = require('electron-updater');
@@ -34,6 +34,7 @@ let win;
 async function createWindow() {
   const { port } = await start({
     dataDir: app.getPath('userData'), agendador: true, updater,
+    escolherPasta: async () => { const r = await dialog.showOpenDialog(win, { title: 'Escolha a pasta do Google Drive, OneDrive ou Dropbox', properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? '' : r.filePaths[0]; },
     // Como o Claude Desktop deve iniciar o conector: o próprio programa roda o script (não precisa instalar o Node.js).
     mcp: app.isPackaged
       ? { command: process.execPath, args: [path.join(process.resourcesPath, 'app.asar.unpacked', 'mcp', 'brito-mcp.js')], env: { ELECTRON_RUN_AS_NODE: '1' } }

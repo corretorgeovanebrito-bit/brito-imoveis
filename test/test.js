@@ -235,6 +235,39 @@ function fakeFetch(url, opts) {
   assert.ok(dv.descricaoCriada && Object.keys(dv.legendas).length === 5 && dv.facebook && dv.facebook.id);
   assert.strictEqual((await call('GET', '/api/imoveis')).j.imoveis.find((i) => i.id === imD.id).status, 'anunciado');
   await call('DELETE', '/api/imoveis/' + imD.id);
+  // aparência
+  assert.strictEqual((await call('POST', '/api/config', { aparencia: { cor: '#7a1f3d', cor2: 'nao-e-cor', nome: 'Minha Imobiliária' } })).status, 200);
+  const ap = (await call('GET', '/api/estado')).j.config.aparencia;
+  assert.ok(ap.cor === '#7a1f3d' && ap.cor2 === '' && ap.nome === 'Minha Imobiliária');
+  assert.strictEqual((await fetch(`http://127.0.0.1:${port}/perfil.jpg`)).status, 404);
+  assert.strictEqual((await call('POST', '/api/aparencia/foto', { data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==' })).status, 200);
+  assert.strictEqual((await fetch(`http://127.0.0.1:${port}/perfil.jpg`)).status, 200);
+  assert.strictEqual((await call('POST', '/api/aparencia/foto', { data: 'data:text/html;base64,AAAA' })).status, 400);
+  // backup na nuvem (pasta sincronizada)
+  const nuvem = fs.mkdtempSync(path.join(os.tmpdir(), 'brito-nuvem-'));
+  assert.strictEqual((await call('POST', '/api/backup/agora')).j.erro, 'Escolha a pasta da nuvem primeiro.');
+  store.setConfig({ backup: { pasta: nuvem }, ai: { claudeKey: 'sk-segredo-123' }, youtube: { apiKey: 'yt-segredo' }, metaPerfil: { token: 'tok-segredo' } });
+  const imB = (await call('POST', '/api/imoveis', { tipo: 'casa', titulo: 'Casa do backup', cidade: 'Guaranésia MG' })).j.imovel;
+  await call('POST', '/api/imoveis/' + imB.id + '/fotos', { data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==' });
+  const bst = (await call('POST', '/api/backup/agora')).j;
+  assert.strictEqual(bst.erro, '', bst.erro);
+  const bdir = path.join(nuvem, 'Brito Imoveis Backup');
+  const bj = fs.readFileSync(path.join(bdir, 'atual', 'dados.json'), 'utf8');
+  assert.ok(bj.includes('Casa do backup') && !bj.includes('sk-segredo-123') && !bj.includes('yt-segredo') && !bj.includes('tok-segredo'), 'chaves não vão para a nuvem');
+  assert.ok(fs.existsSync(path.join(bdir, 'atual', 'perfil.jpg')));
+  assert.strictEqual(fs.readdirSync(path.join(bdir, 'atual', 'fotos', imB.id)).length, 1);
+  assert.strictEqual(fs.readdirSync(path.join(bdir, 'diario')).length, 1);
+  await call('DELETE', '/api/imoveis/' + imB.id);
+  assert.strictEqual((await call('GET', '/api/imoveis')).j.imoveis.length, 0);
+  assert.strictEqual((await call('POST', '/api/backup/restaurar', {})).status, 400, 'pede confirmação');
+  const rs = (await call('POST', '/api/backup/restaurar', { confirmar: true })).j;
+  assert.ok(rs.imoveis >= 1 && rs.fotos === 1);
+  assert.ok((await call('GET', '/api/imoveis')).j.imoveis.some((i) => i.titulo === 'Casa do backup'), 'imóvel voltou');
+  assert.strictEqual(store.config.ai.claudeKey, 'sk-segredo-123', 'chaves atuais preservadas');
+  assert.strictEqual((await call('POST', '/api/backup/pasta')).status, 400, 'sem janela de escolher fora do app');
+  store.setConfig({ backup: { pasta: path.join(nuvem, 'nao-existe') } });
+  assert.ok(/Não achei a pasta/.test((await call('POST', '/api/backup/agora')).j.erro));
+  store.setConfig({ backup: { pasta: '' } });
   // página de captação
   store.data.config.whatsappImobiliaria = '';
   const cap0 = (await call('GET', '/api/captacao')).j;
@@ -306,7 +339,7 @@ function fakeFetch(url, opts) {
   assert.ok(cps.some((c) => c.nome === 'Comprador Teste'));
   assert.strictEqual((await call('POST', '/api/imoveis/' + im.id + '/status', { status: 'vendido' })).j.imovel.status, 'vendido');
   assert.strictEqual((await call('DELETE', '/api/imoveis/' + im.id)).j.ok, true);
-  assert.strictEqual((await call('GET', '/api/imoveis')).j.imoveis.length, 0);
+  assert.ok(!(await call('GET', '/api/imoveis')).j.imoveis.some((i) => i.id === im.id));
   const ia = await act2.contratoIA({ modelo: 'locacao_res', texto: 'casa para Maria' }).catch((e) => e);
   assert.ok(ia instanceof Error || ia.dados, 'contratoIA responde');
 

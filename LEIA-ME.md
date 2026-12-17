@@ -62,3 +62,7 @@ Aba **Agenda**: visitas, assinaturas, reuniões e avaliações. O programa avisa
 
 ## Pelo celular (Claude)
 Com o conector, você pode pedir: cadastrar imóvel, criar compromisso ("visita ao sítio X amanhã às 9h com o João") e divulgar um imóvel (descrição, legendas das redes e publicação no Facebook).
+
+## Aparência e backup na nuvem
+**Configurações → Aparência:** escolha um tema pronto ou as suas cores, o nome e a foto do topo.
+**Configurações → Backup na nuvem:** instale o "Google Drive para computador" (ou OneDrive/Dropbox), abra o programa, escolha a pasta do Drive e toque em "Salvar e fazer backup agora". Depois disso a cópia é automática (a cada alteração e uma por dia, guardando 30 dias). As chaves de API não vão para a nuvem. Para restaurar num computador novo: instale o programa, escolha a mesma pasta e toque em "Restaurar do backup".
