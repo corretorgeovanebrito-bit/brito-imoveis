@@ -22,7 +22,7 @@ const DEFAULT_CONFIG = {
   empresa: { razao: 'J. V. DE BRITO INTERMEDIACOES IMOBILIARIAS LTDA', fantasia: 'Brito Imóveis', cnpj: '58.786.306/0001-03', creci: 'MGJ0010781', resp: 'GEOVANE LUIS DE BRITO', creciResp: 'MGF0031541', representante: 'GEOVANE LUIS DE BRITO, corretor de imóveis', endereco: '', cidade: 'Guaranésia/MG', foro: 'Guaranésia/MG', telefone: '', email: '', pix: '' },
   assistente: { modo: 'perguntar' },
   licencas: { githubToken: '' },
-  aparencia: { cor: '', cor2: '', nome: '', foto: 0 },
+  aparencia: { cor: '', cor2: '', nome: '', funcao: '', foto: 0 },
   backup: { pasta: '', ativo: true, ultimo: '', erro: '', fotosCopiadas: 0 },
   agenda: { lembretes: [1440, 60], avisarContato: true, telefones: [] },
   redes: { facebook: '', instagram: '', youtube: '', tiktok: '', kwai: '' },
@@ -124,6 +124,7 @@ class Store {
       if (typeof patch.aparencia.cor === 'string') a.cor = hex(patch.aparencia.cor);
       if (typeof patch.aparencia.cor2 === 'string') a.cor2 = hex(patch.aparencia.cor2);
       if (typeof patch.aparencia.nome === 'string') a.nome = patch.aparencia.nome.trim().slice(0, 60);
+      if (typeof patch.aparencia.funcao === 'string') a.funcao = patch.aparencia.funcao.trim().slice(0, 40);
       c.aparencia = a;
     }
     if (patch.backup) {

@@ -1,7 +1,7 @@
 {
   "name": "brito-imoveis",
-  "productName": "Brito Imóveis",
-  "version": "0.9.0",
+  "productName": "AUVIMORA",
+  "version": "0.9.1",
   "description": "Carteira, varredura por IA, funil e cruzamento comprador x vendedor para corretores.",
   "main": "main.js",
   "scripts": {
@@ -16,7 +16,7 @@
   },
   "build": {
     "appId": "br.brito.imoveis",
-    "productName": "Brito Imóveis",
+    "productName": "AUVIMORA",
     "files": [
       "main.js",
       "core/**",
@@ -31,7 +31,10 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "artifactName": "Brito-Imoveis-Setup-${version}.${ext}"
+      "artifactName": "AUVIMORA-Setup-${version}.${ext}",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/uninstallerSidebar.bmp",
+      "shortcutName": "AUVIMORA"
     },
     "publish": [
       {
