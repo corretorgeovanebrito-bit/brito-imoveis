@@ -333,6 +333,24 @@ Responda SOMENTE com JSON: {"interessados":[{"i":0,"tipoNegocio":"quer_comprar|q
     return { nome: r.nome, contato: r.contato || '', texto, whatsapp: L.waLink(r.contato, texto), semTelefone: L.soDigitos(r.contato).length < 10 };
   }
 
+  // Lê um texto livre ("locação do sítio X para Maria, 1500 por mês...") e preenche os campos do contrato. Não inventa dados.
+  async contratoIA({ modelo, texto }) {
+    const C = require('./contratos');
+    const m = C.MODELOS[modelo];
+    if (!m) throw new Error('Modelo de contrato não existe.');
+    if (!texto || !String(texto).trim()) throw new Error('Escreva os dados do contrato.');
+    const campos = [...new Set(m.campos)].filter((k) => !/^t[12]_/.test(k)).map((k) => `${k}: ${C.CAMPOS[k].rotulo}`).join('\n');
+    const j = await this.ai.askJson(
+      `Preencha os campos de um contrato imobiliário brasileiro (${m.titulo}) a partir do texto do corretor. Use SOMENTE o que está no texto. Não invente CPF, RG, matrícula, endereço nem valores; o que não foi dito, omita. Valores em reais só com números (ex.: 1500.00).
+Campos disponíveis (chave: significado):
+${campos}
+Texto do corretor: <<<${String(texto).slice(0, 4000)}>>>
+Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1500 });
+    const dados = {};
+    for (const [k, v] of Object.entries((j && j.dados) || {})) if (C.CAMPOS[k] && v != null && String(v).trim()) dados[k] = String(v).trim();
+    return { dados };
+  }
+
   async command(txt) {
     const ctx = this.store.records.slice(0, 60).map((r) => `${r.nome} (${L.TIPOS[r.tipo]}, ${r.cidade || ''})`).join('; ');
     const j = await this.ai.askJson(

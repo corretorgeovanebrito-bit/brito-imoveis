@@ -42,3 +42,10 @@ O conector só funciona com o programa aberto.
 - A varredura usa só a busca na web da IA em publicações públicas. A data da publicação nem sempre é encontrada (o lead fica "Incerto").
 - A Muse está em prévia pública e o acesso pode depender do país e da conta. O programa tenta a busca na web e, se ela recusar, responde sem busca (a varredura fica mais fraca).
 - O nome do modelo e da ferramenta de busca do Claude estão em Configurações/`core/store.js` e podem precisar de ajuste se a Anthropic mudar. Se aparecer erro de modelo ou de ferramenta, me avise.
+
+## Contratos
+Aba **Contratos**: 6 modelos (autorização de venda, venda com exclusividade, promessa de compra e venda, locação residencial, locação comercial, avaliação). Os dados da empresa já vêm preenchidos (confira e complete o endereço, e-mail e PIX no bloco "Dados da empresa"). O que faltar aparece em amarelo. Imprima ou salve em PDF e envie pelo WhatsApp.
+**Importante:** são modelos. Peça a um advogado de direito imobiliário (ou ao jurídico do CRECI/sindicato) para revisar uma vez antes de usar com clientes.
+
+## Imóveis captados
+Aba **Imóveis**: cadastre o imóvel, fotos, proprietário, comissão, corretor parceiro (divide a comissão) e situação. Cada imóvel tem: compradores que combinam, ficha pronta para o cliente (sem dados do dono e sem comissão) e atalho para o contrato.

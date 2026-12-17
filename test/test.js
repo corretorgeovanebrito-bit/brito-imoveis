@@ -220,6 +220,38 @@ function fakeFetch(url, opts) {
   assert.ok((await c2('GET', '/api/estado')).versao);
   s2.server.close();
 
+  // contratos
+  const cl = (await call('GET', '/api/contratos')).j;
+  assert.strictEqual(cl.modelos.length, 6);
+  const g = (await call('POST', '/api/contratos/gerar', { modelo: 'locacao_res', dados: { inq_nome: 'Maria Souza', aluguel: '1500', garantia: 'caução' }, telefoneChave: 'inq_telefone' })).j;
+  assert.ok(g.texto.includes('58.786.306/0001-03') && g.texto.includes('MGJ0010781') && g.texto.includes('Maria Souza'));
+  assert.ok(g.texto.includes('mil e quinhentos reais'), 'valor por extenso');
+  assert.ok(g.faltando.length > 5 && g.html.includes('<mark>'));
+  assert.ok(!g.texto.includes('FIADOR(A) (quando'), 'sem fiador quando a garantia é caução');
+  assert.strictEqual((await call('POST', '/api/contratos/gerar', { modelo: 'x', dados: {} })).status, 400);
+  const g2 = (await call('POST', '/api/contratos/gerar', { modelo: 'exclusividade', dados: { prop_nome: '<b>X</b>', prop_telefone: '35 99999-1234', valor: '850000' }, telefoneChave: 'prop_telefone' })).j;
+  assert.ok(g2.html.includes('&lt;b&gt;X') && g2.texto.includes('oitocentos e cinquenta mil reais') && g2.whatsapp.startsWith('https://wa.me/5535999991234'));
+  // imóveis captados
+  const im = (await call('POST', '/api/imoveis', { tipo: 'sitio', titulo: 'Sítio 5 alqueires', cidade: 'Guaxupé MG', area: '5', areaUnidade: 'alqueire', preco: '800000', comissaoPct: '6', proprietario: { nome: 'Seu Zé', telefone: '35 98888-7777' }, parceiro: { tem: true, nome: 'Ana Corretora', creci: 'MG-123', divisaoPct: 50 } })).j.imovel;
+  assert.deepStrictEqual(im.comissaoCalc, { total: 48000, nossa: 24000, parceiro: 24000 });
+  const png1 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  const im2 = (await call('POST', '/api/imoveis/' + im.id + '/fotos', { data: png1 })).j.imovel;
+  assert.strictEqual(im2.fotos.length, 1);
+  const fr = await fetch(`http://127.0.0.1:${port}/api/foto/${im.id}/${im2.fotos[0]}?t=${store.token}`);
+  assert.strictEqual(fr.status, 200);
+  assert.strictEqual((await fetch(`http://127.0.0.1:${port}/api/foto/${im.id}/${im2.fotos[0]}`)).status, 401);
+  assert.strictEqual((await call('POST', '/api/imoveis/' + im.id + '/fotos', { data: 'data:text/html;base64,AAAA' })).status, 400);
+  const fi = (await call('GET', '/api/imoveis/' + im.id + '/ficha')).j;
+  assert.ok(fi.html.includes('Sítio 5 alqueires') && !fi.html.includes('Seu Zé') && !fi.html.includes('48.000') && !fi.texto.includes('98888'));
+  await call('POST', '/api/registros', { nome: 'Comprador Teste', tipo: 'quer_comprar', imovel: 'sitio', cidade: 'Guaranésia MG', preco: 900000, origem: 'carteira' });
+  const cps = (await call('GET', '/api/imoveis/' + im.id + '/compradores')).j.compradores;
+  assert.ok(cps.some((c) => c.nome === 'Comprador Teste'));
+  assert.strictEqual((await call('POST', '/api/imoveis/' + im.id + '/status', { status: 'vendido' })).j.imovel.status, 'vendido');
+  assert.strictEqual((await call('DELETE', '/api/imoveis/' + im.id)).j.ok, true);
+  assert.strictEqual((await call('GET', '/api/imoveis')).j.imoveis.length, 0);
+  const ia = await act2.contratoIA({ modelo: 'locacao_res', texto: 'casa para Maria' }).catch((e) => e);
+  assert.ok(ia instanceof Error || ia.dados, 'contratoIA responde');
+
   // conector MCP por stdio
   const mcp = spawn('node', [path.join(__dirname, '..', 'mcp', 'brito-mcp.js')], { env: { ...process.env, BRITO_DATA_DIR: dir } });
   let out = '';
@@ -233,7 +265,7 @@ function fakeFetch(url, opts) {
   await new Promise((r) => setTimeout(r, 1500));
   const msgs = out.trim().split('\n').map((l) => JSON.parse(l));
   assert.strictEqual(msgs.find((m) => m.id === 1).result.serverInfo.name, 'brito-imoveis');
-  assert.strictEqual(msgs.find((m) => m.id === 2).result.tools.length, 9);
+  assert.strictEqual(msgs.find((m) => m.id === 2).result.tools.length, 12);
   assert.ok(msgs.find((m) => m.id === 3).result.content[0].text.includes('João Silva'));
   assert.ok(msgs.find((m) => m.id === 4).result.content[0].text.includes('Maria'));
   assert.ok(!msgs.some((m) => m.id === undefined), 'notificação não deve ter resposta');

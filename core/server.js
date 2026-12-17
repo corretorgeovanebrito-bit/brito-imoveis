@@ -9,6 +9,8 @@ const { AI } = require('./ai');
 const { Actions } = require('./actions');
 const L = require('./logic');
 const { paginaCaptacao } = require('./captacao');
+const Contratos = require('./contratos');
+const { Imoveis, TIPOS: TIPOS_IMOVEL, STATUS: STATUS_IMOVEL } = require('./imoveis');
 
 function mask(k) { return k ? '••••' + k.slice(-4) : ''; }
 
@@ -19,7 +21,7 @@ function publicConfig(store) {
       openaiKey: mask(a.openaiKey), openaiModel: a.openaiModel, openaiQuickModel: a.openaiQuickModel,
       metaKey: mask(a.metaKey), metaModel: a.metaModel, metaQuickModel: a.metaQuickModel },
     limiteMensalUSD: c.limiteMensalUSD, baseCidade: c.baseCidade, precos: c.precos, raioPadrao: c.raioPadrao,
-    nomeImobiliaria: c.nomeImobiliaria, whatsappImobiliaria: c.whatsappImobiliaria,
+    nomeImobiliaria: c.nomeImobiliaria, whatsappImobiliaria: c.whatsappImobiliaria, empresa: c.empresa,
     youtube: { apiKey: mask(c.youtube.apiKey), canais: c.youtube.canais, videosPorCanal: c.youtube.videosPorCanal },
     metaPerfil: { token: mask(c.metaPerfil.token), pageId: c.metaPerfil.pageId, igId: c.metaPerfil.igId },
   };
@@ -43,6 +45,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
     req.on('end', () => { try { resolve(d ? JSON.parse(d) : {}); } catch (e) { reject(new Error('JSON inválido')); } });
   });
 
+  const imv = new Imoveis(store, dataDir);
   const server = http.createServer(async (req, res) => {
     try {
       const host = (req.headers.host || '').toLowerCase();
@@ -57,6 +60,14 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (req.method === 'GET' && url.pathname === '/logo.png') {
         res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=86400' });
         return res.end(fs.readFileSync(path.join(uiDir, 'logo.png')));
+      }
+      const mf = /^\/api\/foto\/([\w-]+)\/([\w.]+)$/.exec(url.pathname);
+      if (req.method === 'GET' && mf) { // <img> não envia cabeçalho: o token vai na URL
+        if (url.searchParams.get('t') !== store.token) { res.writeHead(401); return res.end(); }
+        const fp = imv.fotoPath(mf[1], mf[2]);
+        if (!fp) { res.writeHead(404); return res.end(); }
+        res.writeHead(200, { 'content-type': fp.endsWith('.png') ? 'image/png' : fp.endsWith('.webp') ? 'image/webp' : 'image/jpeg', 'cache-control': 'private, max-age=3600' });
+        return res.end(fs.readFileSync(fp));
       }
       if (!url.pathname.startsWith('/api/')) { res.writeHead(404); return res.end(); }
       if (req.headers['x-bm-token'] !== store.token) return json(res, 401, { erro: 'não autorizado' });
@@ -112,6 +123,34 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'POST' && p === '/api/print') return json(res, 200, await act.fromImage(await body(req, 14e6)));
       if (m === 'POST' && p === '/api/youtube') { const b = await body(req); return json(res, 200, await act.youtube(Array.isArray(b.extra) ? b.extra : [])); }
       if (m === 'POST' && p === '/api/meta-comentarios') return json(res, 200, await act.comentariosSemResposta());
+      if (m === 'GET' && p === '/api/imoveis') return json(res, 200, { imoveis: imv.list(), tipos: TIPOS_IMOVEL, status: STATUS_IMOVEL });
+      if (m === 'POST' && p === '/api/imoveis') return json(res, 200, { imovel: imv.save(await body(req)) });
+      if (m === 'DELETE' && p.startsWith('/api/imoveis/')) return json(res, 200, { ok: imv.remove(decodeURIComponent(p.split('/').pop())) });
+      let mi;
+      if (m === 'POST' && (mi = /^\/api\/imoveis\/([\w-]+)\/fotos$/.exec(p))) return json(res, 200, { imovel: imv.addFoto(mi[1], (await body(req, 9e6)).data) });
+      if (m === 'DELETE' && (mi = /^\/api\/imoveis\/([\w-]+)\/fotos\/([\w.]+)$/.exec(p))) return json(res, 200, { imovel: imv.delFoto(mi[1], mi[2]) });
+      if (m === 'POST' && (mi = /^\/api\/imoveis\/([\w-]+)\/status$/.exec(p))) return json(res, 200, { imovel: imv.setStatus(mi[1], (await body(req)).status) });
+      if (m === 'GET' && (mi = /^\/api\/imoveis\/([\w-]+)\/compradores$/.exec(p))) return json(res, 200, { compradores: imv.compradores(mi[1], Number(url.searchParams.get('raio')) || 0) });
+      if (m === 'GET' && (mi = /^\/api\/imoveis\/([\w-]+)\/ficha$/.exec(p))) {
+        const i = imv.get(mi[1]); if (!i) return json(res, 404, { erro: 'Imóvel não encontrado.' });
+        let logo = ''; try { logo = 'data:image/png;base64,' + fs.readFileSync(path.join(uiDir, 'logo-pequena.png')).toString('base64'); } catch (e) {}
+        const fotos = i.fotos.slice(0, 6).map((f) => { const fp = imv.fotoPath(i.id, f); if (!fp) return ''; return 'data:' + (fp.endsWith('.png') ? 'image/png' : fp.endsWith('.webp') ? 'image/webp' : 'image/jpeg') + ';base64,' + fs.readFileSync(fp).toString('base64'); }).filter(Boolean);
+        return json(res, 200, imv.ficha(i.id, { logoDataUrl: logo, nome: store.config.nomeImobiliaria, whatsapp: store.config.whatsappImobiliaria, fotosDataUrls: fotos }));
+      }
+      if (m === 'GET' && p === '/api/contratos') return json(res, 200, { modelos: Contratos.listar(), empresa: store.config.empresa });
+      if (m === 'POST' && p === '/api/contratos/gerar') {
+        const b = await body(req);
+        const c = Contratos.montar(String(b.modelo || ''), b.dados || {}, store.config);
+        let logo = '';
+        try { logo = 'data:image/png;base64,' + fs.readFileSync(path.join(uiDir, 'logo-pequena.png')).toString('base64'); } catch (e) {}
+        const e = Contratos.empresaDe(store.config);
+        const html = Contratos.paginaHtml(c, { logoDataUrl: logo, fantasia: e.emp_fantasia, razao: e.emp_razao, cnpj: e.emp_cnpj, creci: e.emp_creci });
+        const tel = String((b.dados || {})[b.telefoneChave] || '').replace(/\D/g, '');
+        const fone = tel.length >= 10 && tel.length <= 11 ? '55' + tel : tel;
+        const msg = `Olá! Aqui é da ${e.emp_fantasia}. Segue o ${c.titulo.toLowerCase()} para você conferir com calma. Qualquer dúvida ou ajuste, é só me avisar por aqui. Se estiver tudo certo, me confirme e combinamos a assinatura.`;
+        return json(res, 200, { titulo: c.titulo, html, texto: c.texto, faltando: c.faltando, mensagem: msg, whatsapp: fone.length >= 12 ? 'https://wa.me/' + fone + '?text=' + encodeURIComponent(msg) : '' });
+      }
+      if (m === 'POST' && p === '/api/contratos/ia') return json(res, 200, await act.contratoIA(await body(req)));
       if (m === 'GET' && p === '/api/captacao') {
         const c = store.config;
         let logo = '';

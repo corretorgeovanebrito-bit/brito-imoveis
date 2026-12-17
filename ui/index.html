@@ -170,6 +170,69 @@ code{background:var(--ac2);padding:1px 5px;border-radius:4px}
  <div id="match"></div>
 </section>
 
+<section id="t-imv" hidden>
+ <div class="card">
+  <div class="row" style="justify-content:space-between;align-items:center"><b>Imóveis captados</b><button class="b p" id="iv-novo">+ Novo imóvel</button></div>
+  <div class="mu">Os imóveis que os proprietários (ou corretores parceiros) passaram para você vender.</div>
+  <div class="row" id="iv-seg" style="margin-top:8px;flex-wrap:wrap"></div>
+  <div class="row" style="margin-top:6px"><select id="iv-st"><option value="">Todos os status</option></select><input id="iv-q" placeholder="Buscar por nome, cidade, proprietário..." style="flex:1"></div>
+ </div>
+ <div class="card" id="iv-form" hidden>
+  <b id="iv-ftit">Novo imóvel</b>
+  <div class="grid" style="margin-top:8px">
+   <div><label for="iv-tipo">Tipo</label><select id="iv-tipo"><option value="casa">Casa</option><option value="apartamento">Apartamento</option><option value="terreno">Terreno</option><option value="sitio">Sítio</option><option value="chacara">Chácara</option><option value="fazenda">Fazenda</option><option value="comercial">Comercial</option></select></div>
+   <div><label for="iv-titulo">Título do anúncio</label><input id="iv-titulo" placeholder="Ex.: Sítio de 5 alqueires com represa"></div>
+   <div><label for="iv-cidade">Cidade</label><input id="iv-cidade" placeholder="Guaranésia MG"></div>
+   <div><label for="iv-bairro">Bairro / região</label><input id="iv-bairro"></div>
+   <div style="grid-column:1/-1"><label for="iv-end">Endereço / como chegar</label><input id="iv-end"></div>
+   <div><label for="iv-area">Área</label><input id="iv-area" inputmode="decimal"></div>
+   <div><label for="iv-un">Unidade</label><select id="iv-un"><option value="m2">m²</option><option value="alqueire">alqueires</option><option value="hectare">hectares</option></select></div>
+   <div><label for="iv-q1">Quartos</label><input id="iv-q1" inputmode="numeric"></div>
+   <div><label for="iv-q2">Banheiros</label><input id="iv-q2" inputmode="numeric"></div>
+   <div><label for="iv-q3">Vagas</label><input id="iv-q3" inputmode="numeric"></div>
+   <div><label for="iv-preco">Valor pedido (R$)</label><input id="iv-preco" inputmode="decimal"></div>
+   <div><label for="iv-pmin">Valor mínimo aceito (R$) — só você vê</label><input id="iv-pmin" inputmode="decimal"></div>
+   <div><label for="iv-com">Comissão combinada (%)</label><input id="iv-com" inputmode="decimal" value="6"></div>
+   <div><label for="iv-mat">Matrícula nº</label><input id="iv-mat"></div>
+   <div><label for="iv-stt">Situação</label><select id="iv-stt"><option value="captado">Captado</option><option value="anunciado">Anunciado</option><option value="em_negociacao">Em negociação</option><option value="vendido">Vendido</option><option value="suspenso">Suspenso</option></select></div>
+   <div class="chk"><label><input type="checkbox" id="iv-exc"> Com exclusividade</label></div>
+   <div><label for="iv-exd">Exclusividade até</label><input id="iv-exd" type="date"></div>
+   <div style="grid-column:1/-1"><label for="iv-desc">Descrição para anúncio</label><textarea id="iv-desc" rows="3"></textarea></div>
+   <div style="grid-column:1/-1;font-weight:700;margin-top:6px">Proprietário</div>
+   <div><label for="iv-pn">Nome</label><input id="iv-pn"></div><div><label for="iv-pt">WhatsApp / telefone</label><input id="iv-pt" inputmode="tel"></div>
+   <div class="chk" style="grid-column:1/-1"><label><input type="checkbox" id="iv-parc"> Tem corretor parceiro neste imóvel (divide a comissão)</label></div>
+   <div class="iv-p" hidden><label for="iv-cn">Corretor parceiro — nome</label><input id="iv-cn"></div>
+   <div class="iv-p" hidden><label for="iv-ct">Corretor parceiro — WhatsApp</label><input id="iv-ct" inputmode="tel"></div>
+   <div class="iv-p" hidden><label for="iv-cc">CRECI do parceiro</label><input id="iv-cc"></div>
+   <div class="iv-p" hidden><label for="iv-cd">Parte do parceiro na comissão (%)</label><input id="iv-cd" value="50" inputmode="decimal"></div>
+   <div style="grid-column:1/-1"><label for="iv-obs">Observações internas (não vão para a ficha)</label><textarea id="iv-obs" rows="2"></textarea></div>
+  </div>
+  <div class="mu" id="iv-calc" style="margin-top:6px"></div>
+  <div class="row" style="margin-top:8px"><button class="b p" id="iv-save">Salvar</button><button class="b" id="iv-cancel">Cancelar</button></div>
+ </div>
+ <div id="iv-lista"></div>
+</section>
+<section id="t-ctr" hidden>
+ <div class="card">
+  <b>Contratos</b>
+  <div class="mu">Escolha o modelo, preencha os dados (ou escreva em palavras e a IA preenche) e confira. Os dados da empresa já vêm prontos. O que faltar aparece em amarelo.</div>
+  <div class="grid" style="margin-top:8px"><div><label for="ct-mod">Modelo</label><select id="ct-mod"></select></div><div><label for="ct-cli">Preencher com cliente cadastrado</label><select id="ct-cli"><option value="">—</option></select></div></div>
+  <div class="mu" id="ct-res" style="margin-top:6px"></div>
+  <label for="ct-txt" style="margin-top:8px">Escreva os dados em palavras (opcional)</label>
+  <textarea id="ct-txt" placeholder="Ex.: locação da casa da Rua X, 120, para Maria Souza, aluguel 1.500, 30 meses, começa em 01/02"></textarea>
+  <div class="row" style="margin-top:6px"><button class="b" id="ct-ia">Preencher com IA</button></div>
+ </div>
+ <div class="card"><b>Campos</b><div id="ct-campos" class="grid" style="margin-top:8px"></div>
+  <div class="row" style="margin-top:10px"><button class="b p" id="ct-ver">Conferir contrato</button></div></div>
+ <div class="card" id="ct-saida" hidden>
+  <b id="ct-tit"></b><div id="ct-falta" class="mu" style="margin:6px 0"></div>
+  <iframe id="ct-frame" style="width:100%;height:520px;border:1px solid #e6e0d4;border-radius:10px;background:#fff" title="Contrato"></iframe>
+  <div class="row" style="margin-top:8px"><button class="b p" id="ct-print">Imprimir / salvar PDF</button><button class="b" id="ct-copy">Copiar texto</button><a class="b" id="ct-wa" target="_blank" rel="noopener" hidden>Abrir WhatsApp do cliente</a></div>
+  <div class="mu" style="margin-top:6px">No WhatsApp abre uma mensagem pronta; anexe o PDF (salvo em "Imprimir / salvar PDF") e envie. Enviar o contrato é sempre você que aperta.</div>
+ </div>
+ <div class="card"><b>Dados da empresa nos contratos</b><div id="ct-emp" class="grid" style="margin-top:8px"></div>
+  <div class="row" style="margin-top:8px"><button class="b" id="ct-emp-save">Salvar dados da empresa</button></div></div>
+</section>
 <section id="t-cfg" hidden>
  <div class="card">
   <b>Inteligência artificial</b>
@@ -309,8 +372,8 @@ function savedList(){const box=$("s-saved");if(!buscas.length){box.replaceChildr
   h("button",{class:"b sm",onclick:async()=>{await api("DELETE","/api/buscas/"+encodeURIComponent(b.id));load()}},"Excluir")))) }
 
 function render(){
- $("tabs").replaceChildren(...[["ia","Assistente"],["leads","Interessados"],["parc","Parceiros"],["scan","Busca"],["cart","Carteira"],["match","Combinações"],["cfg","Configurações"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(tab===k),onclick:()=>{tab=k;render()}},t,k==="match"&&nMatch?h("span",{class:"n"},nMatch):null)));
- for(const k of["ia","leads","parc","scan","cart","match","cfg"])$("t-"+k).hidden=tab!==k;
+ $("tabs").replaceChildren(...[["ia","Assistente"],["leads","Interessados"],["parc","Parceiros"],["scan","Busca"],["cart","Carteira"],["imv","Imóveis"],["match","Combinações"],["ctr","Contratos"],["cfg","Configurações"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(tab===k),onclick:()=>{tab=k;render()}},t,k==="match"&&nMatch?h("span",{class:"n"},nMatch):null)));
+ for(const k of["ia","leads","parc","scan","cart","match","imv","ctr","cfg"])$("t-"+k).hidden=tab!==k;
  const novos=avisos.filter(a=>!a.lido);
  const upAviso=["disponivel","pronta"].includes(UP.estado)?[h("div",{class:"av"},h("div",null,"⬆️ "+(UP.estado==="pronta"?"Atualização pronta para instalar.":"Nova versão "+UP.versao+" disponível.")),h("div",{class:"row",style:"margin-top:6px"},h("button",{class:"b p sm",onclick:()=>{tab="cfg";render();upAgir()}},UP.estado==="pronta"?"Reiniciar e atualizar":"Atualizar agora")))]:[];
  $("banner").replaceChildren(...upAviso,...(novos.length?[h("div",{class:"av"},...novos.slice(0,5).map(a=>h("div",null,"🔔 "+a.texto)),h("div",{class:"row",style:"margin-top:6px"},h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/avisos/lidos");load()}},"Marcar como lidos")))]:[]));
@@ -321,7 +384,7 @@ function render(){
  if(tab==="parc"){const f=$("pa-f").value;const L=recs.filter(r=>isParc(r)&&!r.descartado&&(!f||(r.parceria||"possivel")===f));$("parc").replaceChildren(...(L.length?L.map(r=>card(r)):[h("div",{class:"card mu"},"Nenhum parceiro ainda. A busca traz corretores que procuram imóvel para cliente, e você também pode adicionar acima.")]))}
  if(tab==="cart"){const L=segmentos("cart",recs.filter(r=>r.origem!=="varredura"&&!isParc(r)));$("cart").replaceChildren(...(L.length?L.map(r=>card(r,true)):[h("div",{class:"card mu"},"Carteira vazia. Cadastre clientes e imóveis acima.")]))}
  if(tab==="scan")savedList();
- if(tab==="match")renderMatch()}
+ if(tab==="match")renderMatch();if(tab==="ctr")ctrInit();if(tab==="imv")ivRender()}
 
 async function renderMatch(){const box=$("match");let m;try{m=await api("GET","/api/cruzamentos"+mq())}catch(e){box.replaceChildren(h("div",{class:"card mu"},e.message));return}
  if(m.erro){box.replaceChildren(h("div",{class:"card mu"},m.erro));return}
@@ -375,6 +438,76 @@ function upRender(){$("up-txt").textContent=upTexto();$("up-go").hidden=!["dispo
 async function upRefresh(){try{UP=await api("GET","/api/atualizacao")}catch(e){}upRender();render()}
 async function upVerificar(){$("up-check").disabled=true;try{UP=await api("POST","/api/atualizacao/verificar")}catch(e){toast(e.message)}$("up-check").disabled=false;upRender();render()}
 async function upAgir(){try{if(UP.estado==="pronta"){await api("POST","/api/atualizacao/instalar");toast("Atualizando...");return}UP=await api("POST","/api/atualizacao/baixar");upRender();const t=setInterval(async()=>{await upRefresh();if(!["baixando"].includes(UP.estado))clearInterval(t)},1500)}catch(e){toast(e.message)}}
+let IV=[],IVseg="",IVedit=null;
+const IVTIPOS={casa:"Casas",apartamento:"Apartamentos",terreno:"Terrenos",sitio:"Sítios",chacara:"Chácaras",fazenda:"Fazendas",comercial:"Comerciais"};
+const IVST={captado:"Captado",anunciado:"Anunciado",em_negociacao:"Em negociação",vendido:"Vendido",suspenso:"Suspenso"};
+const brl=n=>n==null?"—":Number(n).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const ivv=id=>$(id).value.trim();
+async function ivLoad(){try{IV=(await api("GET","/api/imoveis")).imoveis}catch(e){toast(e.message)}}
+function ivBind(){if($("iv-novo").onclick)return;$("iv-novo").onclick=()=>ivForm(null);$("iv-cancel").onclick=()=>{$("iv-form").hidden=true};$("iv-save").onclick=ivSalvar;
+ $("iv-st").replaceChildren(h("option",{value:""},"Todos os status"),...Object.entries(IVST).map(([k,t])=>h("option",{value:k},t)));$("iv-st").onchange=ivRender;$("iv-q").oninput=ivRender;
+ $("iv-parc").onchange=()=>{document.querySelectorAll(".iv-p").forEach(e=>e.hidden=!$("iv-parc").checked);ivCalc()};for(const i of["iv-preco","iv-com","iv-cd","iv-parc"])$(i).addEventListener("input",ivCalc)}
+function ivCalc(){const v=parseFloat(String($("iv-preco").value).replace(/\./g,"").replace(",","."))||0,p=parseFloat(String($("iv-com").value).replace(",","."))||0,d=$("iv-parc").checked?(parseFloat(String($("iv-cd").value).replace(",","."))||0):0;
+ $("iv-calc").textContent=v&&p?"Comissão total: "+brl(v*p/100)+($("iv-parc").checked?" — sua parte: "+brl(v*p/100*(100-d)/100)+" · parceiro: "+brl(v*p/100*d/100):""):""}
+function ivForm(i){IVedit=i;$("iv-form").hidden=false;$("iv-ftit").textContent=i?"Editando imóvel":"Novo imóvel";
+ const s=(id,v)=>{$(id).value=v==null?"":v};const p=i&&i.parceiro||{},o=i&&i.proprietario||{};
+ s("iv-tipo",i?i.tipo:"casa");s("iv-titulo",i&&i.titulo);s("iv-cidade",i&&i.cidade);s("iv-bairro",i&&i.bairro);s("iv-end",i&&i.endereco);s("iv-area",i&&i.area);s("iv-un",i?i.areaUnidade:"m2");s("iv-q1",i&&i.quartos);s("iv-q2",i&&i.banheiros);s("iv-q3",i&&i.vagas);s("iv-preco",i&&i.preco);s("iv-pmin",i&&i.precoMinimo);s("iv-com",i?i.comissaoPct:6);s("iv-mat",i&&i.matricula);s("iv-stt",i?i.status:"captado");$("iv-exc").checked=!!(i&&i.exclusividade);s("iv-exd",i&&i.ateExclusividade);s("iv-desc",i&&i.descricao);s("iv-pn",o.nome);s("iv-pt",o.telefone);$("iv-parc").checked=!!p.tem;s("iv-cn",p.nome);s("iv-ct",p.telefone);s("iv-cc",p.creci);s("iv-cd",p.divisaoPct==null?50:p.divisaoPct);s("iv-obs",i&&i.obs);
+ document.querySelectorAll(".iv-p").forEach(e=>e.hidden=!$("iv-parc").checked);ivCalc();$("iv-form").scrollIntoView({behavior:"smooth"})}
+async function ivSalvar(){const d={id:IVedit&&IVedit.id,tipo:$("iv-tipo").value,titulo:ivv("iv-titulo"),cidade:ivv("iv-cidade"),bairro:ivv("iv-bairro"),endereco:ivv("iv-end"),area:ivv("iv-area"),areaUnidade:$("iv-un").value,quartos:ivv("iv-q1"),banheiros:ivv("iv-q2"),vagas:ivv("iv-q3"),preco:ivv("iv-preco"),precoMinimo:ivv("iv-pmin"),comissaoPct:ivv("iv-com"),matricula:ivv("iv-mat"),status:$("iv-stt").value,exclusividade:$("iv-exc").checked,ateExclusividade:ivv("iv-exd"),descricao:ivv("iv-desc"),obs:ivv("iv-obs"),proprietario:{nome:ivv("iv-pn"),telefone:ivv("iv-pt")},parceiro:{tem:$("iv-parc").checked,nome:ivv("iv-cn"),telefone:ivv("iv-ct"),creci:ivv("iv-cc"),divisaoPct:ivv("iv-cd")}};
+ try{await api("POST","/api/imoveis",d);$("iv-form").hidden=true;toast("Imóvel salvo");await ivLoad();ivRender()}catch(e){toast(e.message)}}
+function ivRedim(file){return new Promise((ok,err)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,1280/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL("image/jpeg",0.82))};img.onerror=()=>err(new Error("Foto inválida"));img.src=u})}
+function ivFotos(i){const inp=h("input",{type:"file",accept:"image/*",multiple:"",hidden:""});inp.onchange=async()=>{try{for(const f of inp.files){await api("POST","/api/imoveis/"+i.id+"/fotos",{data:await ivRedim(f)})}toast("Fotos enviadas");await ivLoad();ivRender()}catch(e){toast(e.message)}};inp.click()}
+function ivWa(t,n){const d=String(n||"").replace(/\D/g,"");return d.length>=10?h("a",{class:"b sm",href:"https://wa.me/"+(d.length<=11?"55"+d:d),target:"_blank",rel:"noopener"},t):null}
+function ivSel(i){const e=h("select",{onchange:async ev=>{try{await api("POST","/api/imoveis/"+i.id+"/status",{status:ev.target.value});await ivLoad();ivRender()}catch(x){toast(x.message)}}},...Object.entries(IVST).map(([k,t])=>h("option",{value:k},t)));e.value=i.status;return e}
+function ivCard(i){const p=i.parceiro||{},o=i.proprietario||{},c=i.comissaoCalc,foto=i.fotos[0];
+ const un={m2:"m²",alqueire:"alqueires",hectare:"hectares"}[i.areaUnidade];
+ return h("div",{class:"card"},h("div",{class:"row",style:"gap:12px;align-items:flex-start"},
+  foto?h("img",{src:"/api/foto/"+i.id+"/"+foto+"?t="+TOKEN,alt:"",style:"width:96px;height:96px;object-fit:cover;border-radius:10px;flex:none"}):h("div",{style:"width:96px;height:96px;border-radius:10px;background:var(--ac2);flex:none;display:grid;place-items:center;font-size:30px"},"🏠"),
+  h("div",{style:"flex:1;min-width:0"},h("b",null,i.titulo),h("div",{class:"mu"},[IVTIPOS[i.tipo]?.slice(0,-1)||i.tipo,[i.bairro,i.cidade].filter(Boolean).join(", "),i.area!=null?i.area.toLocaleString("pt-BR")+" "+un:""].filter(Boolean).join(" · ")),
+   h("div",null,h("b",null,brl(i.preco)),"  ",h("span",{class:"tag Carteira"},IVST[i.status])," ",i.exclusividade?h("span",{class:"tag Bom"},"Exclusivo"):null," ",p.tem?h("span",{class:"tag Morno"},"Parceria"):null),
+   c?h("div",{class:"mu"},"Comissão "+i.comissaoPct+"%: "+brl(c.total)+(p.tem?" · sua parte "+brl(c.nossa)+" · parceiro "+brl(c.parceiro):"")):null,
+   h("div",{class:"mu"},o.nome?"Proprietário: "+o.nome+(o.telefone?" · "+o.telefone:""):(p.tem?"Dados do proprietário com o corretor parceiro":"Sem dados do proprietário"),p.tem&&p.nome?" · Corretor: "+p.nome+(p.creci?" (CRECI "+p.creci+")":"")+(p.telefone?" · "+p.telefone:""):""))),
+  i.fotos.length>1?h("div",{class:"row",style:"margin-top:6px;overflow-x:auto;gap:6px"},...i.fotos.slice(1).map(f=>h("img",{src:"/api/foto/"+i.id+"/"+f+"?t="+TOKEN,alt:"",title:"Clique para excluir esta foto",style:"width:64px;height:64px;object-fit:cover;border-radius:8px;cursor:pointer",onclick:async()=>{if(confirm("Excluir esta foto?")){await api("DELETE","/api/imoveis/"+i.id+"/fotos/"+f);await ivLoad();ivRender()}}}))):null,
+  h("div",{class:"row",style:"margin-top:8px;flex-wrap:wrap;gap:6px"},
+   h("button",{class:"b sm",onclick:()=>ivForm(i)},"Editar"),h("button",{class:"b sm",onclick:()=>ivFotos(i)},"+ Fotos"),
+   h("button",{class:"b sm",onclick:()=>ivCompradores(i)},"Compradores"),h("button",{class:"b sm",onclick:()=>ivFicha(i)},"Ficha p/ cliente"),
+   h("button",{class:"b sm",onclick:()=>ivContrato(i,"autorizacao")},"Contrato de venda"),h("button",{class:"b sm",onclick:()=>ivContrato(i,"exclusividade")},"Contrato exclusivo"),
+   ivWa("WhatsApp proprietário",o.telefone),p.tem?ivWa("WhatsApp parceiro",p.telefone):null,
+   ivSel(i),
+   h("button",{class:"b sm",onclick:async()=>{if(confirm("Excluir este imóvel e as fotos?")){await api("DELETE","/api/imoveis/"+i.id);await ivLoad();ivRender()}}},"Excluir")),
+  h("div",{id:"iv-x-"+i.id}))}
+async function ivCompradores(i){const box=$("iv-x-"+i.id);try{const j=await api("GET","/api/imoveis/"+i.id+"/compradores");box.replaceChildren(h("div",{class:"mu",style:"margin-top:8px"},j.compradores.length?"Compradores que combinam ("+j.compradores.length+"):":"Nenhum comprador cadastrado combina com este imóvel ainda."),...j.compradores.map(c=>h("div",{class:"row",style:"margin-top:4px;gap:8px"},h("span",null,c.nome+(c.cidade?" — "+c.cidade:"")+(c.km!=null?" ("+c.km+" km)":"")+(c.preco?" · até "+brl(c.preco):"")),ivWa("WhatsApp",c.contato))))}catch(e){toast(e.message)}}
+async function ivFicha(i){try{const j=await api("GET","/api/imoveis/"+i.id+"/ficha");const box=$("iv-x-"+i.id);const fr=h("iframe",{style:"width:100%;height:480px;border:1px solid #e6e0d4;border-radius:10px;background:#fff;margin-top:8px",title:"Ficha"});fr.srcdoc=j.html;
+ box.replaceChildren(h("div",{class:"mu",style:"margin-top:8px"},"Ficha sem dados do proprietário e sem comissão, pronta para o cliente."),fr,h("div",{class:"row",style:"margin-top:6px"},h("button",{class:"b p sm",onclick:()=>{fr.contentWindow.focus();fr.contentWindow.print()}},"Imprimir / salvar PDF"),h("button",{class:"b sm",onclick:async()=>{try{await navigator.clipboard.writeText(j.texto);toast("Texto copiado para colar no WhatsApp")}catch(e){toast("Não consegui copiar")}}},"Copiar texto p/ WhatsApp")))}catch(e){toast(e.message)}}
+async function ivContrato(i,modelo){tab="ctr";render();await ctrInit();$("ct-mod").value=modelo;ctrCampos();const o=i.proprietario||{},un={m2:"m²",alqueire:"alqueires",hectare:"hectares"}[i.areaUnidade];
+ ctrPreencher({prop_nome:o.nome,prop_telefone:o.telefone,imovel_desc:(IVTIPOS[i.tipo]||"").slice(0,-1)+(i.area!=null?" com "+i.area+" "+un:"")+(i.descricao?", "+i.descricao.slice(0,200):""),imovel_end:[i.endereco,i.bairro,i.cidade].filter(Boolean).join(", "),imovel_matricula:i.matricula,valor:i.preco,comissao:i.comissaoPct});toast("Dados do imóvel passados para o contrato. Complete o que faltar.")}
+async function ivRender(){ivBind();if(!IV.length&&!ivRender.ok){await ivLoad();ivRender.ok=1}
+ const q=norm($("iv-q").value),st=$("iv-st").value;const base=IV.filter(i=>(!st||i.status===st)&&(!q||norm([i.titulo,i.cidade,i.bairro,i.endereco,(i.proprietario||{}).nome,(i.parceiro||{}).nome].join(" ")).includes(q)));
+ const cnt=k=>base.filter(i=>!k||i.tipo===k).length;$("iv-seg").replaceChildren(...[["","Todos"],...Object.entries(IVTIPOS)].map(([k,t])=>h("button",{class:"b sm"+(IVseg===k?" p":""),onclick:()=>{IVseg=k;ivRender()}},t+" ("+cnt(k)+")")));
+ const L=base.filter(i=>!IVseg||i.tipo===IVseg);$("iv-lista").replaceChildren(...(L.length?L.map(ivCard):[h("div",{class:"card mu"},IV.length?"Nenhum imóvel neste filtro.":"Nenhum imóvel captado ainda. Toque em “+ Novo imóvel”.")]))}
+let CT={modelos:[],empresa:{}},CTultimo=null;
+const EMPCAMPOS=[["razao","Razão social"],["fantasia","Nome fantasia"],["cnpj","CNPJ"],["creci","CRECI da empresa"],["resp","Responsável técnico"],["creciResp","CRECI do responsável"],["representante","Quem assina pela empresa"],["endereco","Endereço da sede (rua, nº, bairro, CEP)"],["cidade","Cidade/UF"],["foro","Foro (comarca)"],["telefone","Telefone/WhatsApp"],["email","E-mail"],["pix","Chave PIX para aluguéis"]];
+async function ctrInit(){if(!CT.modelos.length){try{CT=await api("GET","/api/contratos")}catch(e){toast(e.message);return}
+ $("ct-mod").replaceChildren(...CT.modelos.map(m=>h("option",{value:m.id},m.titulo)));$("ct-mod").onchange=ctrCampos;
+ $("ct-cli").onchange=ctrCliente;$("ct-ia").onclick=ctrIA;$("ct-ver").onclick=ctrVer;$("ct-print").onclick=()=>{const f=$("ct-frame").contentWindow;f.focus();f.print()};
+ $("ct-copy").onclick=async()=>{try{await navigator.clipboard.writeText(CTultimo.texto);toast("Texto copiado")}catch(e){toast("Não consegui copiar")}};
+ $("ct-emp-save").onclick=ctrSalvarEmp;ctrCampos()}
+ const e=CT.empresa||{};$("ct-emp").replaceChildren(...EMPCAMPOS.map(([k,t])=>h("div",null,h("label",{for:"emp-"+k},t),h("input",{id:"emp-"+k,value:e[k]||""}))));
+ $("ct-cli").replaceChildren(h("option",{value:""},"—"),...recs.filter(r=>!r.descartado).map(r=>h("option",{value:r.id},r.nome+(r.cidade?" — "+r.cidade:""))))}
+function ctrModelo(){return CT.modelos.find(m=>m.id===$("ct-mod").value)}
+function ctrCampos(){const m=ctrModelo();if(!m)return;$("ct-res").textContent=m.resumo;$("ct-saida").hidden=true;
+ const grupo=k=>({prop:"Proprietário",vend:"Vendedor",comp:"Comprador",loc:"Locador",inq:"Locatário",fia:"Fiador",cont:"Contratante",t1:"Testemunha 1",t2:"Testemunha 2"}[k.split("_")[0]]||"Imóvel e condições");
+ const ag={};for(const c of m.campos)(ag[grupo(c.k)]=ag[grupo(c.k)]||[]).push(c);
+ $("ct-campos").replaceChildren(...Object.entries(ag).flatMap(([g,L])=>[h("div",{style:"grid-column:1/-1;font-weight:700;margin-top:8px"},g),...L.map(c=>h("div",null,h("label",{for:"cf-"+c.k},c.rotulo),h("input",{id:"cf-"+c.k,value:c.padrao||"","data-k":c.k})))]))}
+function ctrDados(){const d={};document.querySelectorAll("#ct-campos input").forEach(i=>{if(i.value.trim())d[i.dataset.k]=i.value.trim()});return d}
+function ctrPreencher(d){for(const[k,v]of Object.entries(d)){const i=$("cf-"+k);if(i)i.value=v}}
+function ctrCliente(){const r=recs.find(x=>x.id===$("ct-cli").value);if(!r)return;const m=ctrModelo();const pre=(m.campos.find(c=>/_nome$/.test(c.k)&&!/^(t1|t2|fia)/.test(c.k))||{k:""}).k.replace("_nome","");if(!pre)return;ctrPreencher({[pre+"_nome"]:r.nome,[pre+"_telefone"]:r.contato||""})}
+async function ctrIA(){const t=$("ct-txt").value.trim();if(!t){toast("Escreva os dados primeiro");return}$("ct-ia").disabled=true;try{const j=await api("POST","/api/contratos/ia",{modelo:$("ct-mod").value,texto:t});ctrPreencher(j.dados);toast(Object.keys(j.dados).length+" campos preenchidos. Confira.")}catch(e){toast(e.message)}$("ct-ia").disabled=false}
+async function ctrVer(){const m=ctrModelo();const tel=(m.campos.find(c=>/_telefone$/.test(c.k)&&!/^(fia|t)/.test(c.k)&&!/^(prop|loc|vend)_/.test(c.k))||m.campos.find(c=>/_telefone$/.test(c.k))||{k:""}).k;
+ try{const r=await api("POST","/api/contratos/gerar",{modelo:m.id,dados:ctrDados(),telefoneChave:tel});CTultimo=r;$("ct-saida").hidden=false;$("ct-tit").textContent=r.titulo;
+  $("ct-falta").textContent=r.faltando.length?"Faltam "+r.faltando.length+" dados (em amarelo no contrato): "+r.faltando.slice(0,8).map(f=>f.rotulo).join("; ")+(r.faltando.length>8?"…":""):"Todos os dados preenchidos. Releia antes de enviar.";
+  $("ct-frame").srcdoc=r.html;const a=$("ct-wa");a.hidden=!r.whatsapp;if(r.whatsapp)a.href=r.whatsapp;$("ct-saida").scrollIntoView({behavior:"smooth"})}catch(e){toast(e.message)}}
+async function ctrSalvarEmp(){const empresa={};for(const[k]of EMPCAMPOS)empresa[k]=$("emp-"+k).value;try{await api("POST","/api/config",{empresa});CT.empresa=empresa;toast("Dados da empresa salvos")}catch(e){toast(e.message)}}
 async function baixarCaptacao(){try{const j=await api("GET","/api/captacao");if(j.semWhatsapp){toast("Preencha e salve o WhatsApp da imobiliária primeiro");return}const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([j.html],{type:"text/html"}));a.download="captacao.html";document.body.append(a);a.click();a.remove();toast("Página baixada: captacao.html")}catch(e){toast(e.message)}}
 
 function init(){

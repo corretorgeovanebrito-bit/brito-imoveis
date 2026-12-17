@@ -19,6 +19,7 @@ const DEFAULT_CONFIG = {
   raioPadrao: 200,
   nomeImobiliaria: 'Brito Imóveis',
   whatsappImobiliaria: '',
+  empresa: { razao: 'J. V. DE BRITO INTERMEDIACOES IMOBILIARIAS LTDA', fantasia: 'Brito Imóveis', cnpj: '58.786.306/0001-03', creci: 'MGJ0010781', resp: 'GEOVANE LUIS DE BRITO', creciResp: 'MGF0031541', representante: 'GEOVANE LUIS DE BRITO, corretor de imóveis', endereco: '', cidade: 'Guaranésia/MG', foro: 'Guaranésia/MG', telefone: '', email: '', pix: '' },
   youtube: { apiKey: '', canais: [], videosPorCanal: 5 },
   metaPerfil: { token: '', pageId: '', igId: '' }, // comentários dos SEUS perfis (Meta Graph API)
 };
@@ -28,11 +29,12 @@ class Store {
     this.dir = dir;
     fs.mkdirSync(dir, { recursive: true });
     this.file = path.join(dir, 'dados.json');
-    this.data = { records: [], config: DEFAULT_CONFIG, usage: {}, avisos: [], paresVistos: [], buscas: [] };
+    this.data = { records: [], imoveis: [], config: DEFAULT_CONFIG, usage: {}, avisos: [], paresVistos: [], buscas: [] };
     if (fs.existsSync(this.file)) {
       try {
         const d = JSON.parse(fs.readFileSync(this.file, 'utf8'));
         this.data.records = Array.isArray(d.records) ? d.records : [];
+        this.data.imoveis = Array.isArray(d.imoveis) ? d.imoveis : [];
         this.data.usage = d.usage || {};
         this.data.avisos = Array.isArray(d.avisos) ? d.avisos : [];
         this.data.paresVistos = Array.isArray(d.paresVistos) ? d.paresVistos : [];
@@ -40,6 +42,7 @@ class Store {
         this.data.config = { ...DEFAULT_CONFIG, ...(d.config || {}),
           ai: { ...DEFAULT_CONFIG.ai, ...((d.config || {}).ai || {}) },
           precos: { ...DEFAULT_CONFIG.precos, ...((d.config || {}).precos || {}) },
+          empresa: { ...DEFAULT_CONFIG.empresa, ...((d.config || {}).empresa || {}) },
           youtube: { ...DEFAULT_CONFIG.youtube, ...((d.config || {}).youtube || {}) },
           metaPerfil: { ...DEFAULT_CONFIG.metaPerfil, ...((d.config || {}).metaPerfil || {}) } };
       } catch (e) {
@@ -97,6 +100,7 @@ class Store {
     if (typeof patch.raioPadrao === 'number' && patch.raioPadrao > 0) c.raioPadrao = patch.raioPadrao;
     if (typeof patch.nomeImobiliaria === 'string') c.nomeImobiliaria = patch.nomeImobiliaria;
     if (typeof patch.whatsappImobiliaria === 'string') c.whatsappImobiliaria = patch.whatsappImobiliaria;
+    if (patch.empresa) { const e = { ...c.empresa }; for (const k of Object.keys(DEFAULT_CONFIG.empresa)) if (typeof patch.empresa[k] === 'string') e[k] = patch.empresa[k].trim(); c.empresa = e; }
     if (patch.youtube) c.youtube = { ...c.youtube, ...patch.youtube };
     if (patch.metaPerfil) c.metaPerfil = { ...c.metaPerfil, ...patch.metaPerfil };
     this.save();
