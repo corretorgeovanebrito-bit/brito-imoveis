@@ -398,6 +398,7 @@ function fakeFetch(url, opts) {
   mcp.kill();
 
   server.close();
+  await require('./licenca')();
   console.log('TODOS OS TESTES PASSARAM');
   process.exit(0);
 })().catch((e) => { console.error('FALHOU:', e); process.exit(1); });

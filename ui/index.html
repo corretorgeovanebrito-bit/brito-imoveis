@@ -109,6 +109,21 @@ input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(
 <main>
 <div id="banner"></div>
 
+<section id="t-lic" hidden>
+ <div class="card"><b>Licenças dos parceiros (administrador)</b>
+  <div class="mu">Gere uma chave para cada parceiro. A chave fica presa ao e-mail e ao computador dele e tem validade. Para suspender, bloqueie aqui.</div>
+  <div class="mu" id="lc-pub" style="margin-top:6px;word-break:break-all"></div></div>
+ <div class="card"><b>Nova chave</b>
+  <div class="grid" style="margin-top:8px"><div><label for="lc-email">E-mail do parceiro</label><input id="lc-email" type="email"></div>
+   <div><label for="lc-maq">Código do computador (o parceiro vê ao abrir o programa)</label><input id="lc-maq" placeholder="XXXX-XXXX-XXXX"></div>
+   <div><label for="lc-dias">Validade (dias)</label><input id="lc-dias" inputmode="numeric" value="30"></div></div>
+  <div class="row" style="margin-top:8px"><button class="b p" id="lc-go">Gerar chave</button></div>
+  <div id="lc-out" hidden style="margin-top:8px"><textarea id="lc-chave" rows="4" readonly></textarea><div class="row" style="margin-top:6px"><button class="b sm" id="lc-copy">Copiar chave</button><a class="b sm" id="lc-wa" target="_blank" rel="noopener">Abrir no WhatsApp</a></div></div></div>
+ <div class="card"><b>Chaves emitidas</b><div id="lc-lista" style="margin-top:8px"></div></div>
+ <div class="card"><b>Publicar bloqueios automaticamente</b>
+  <div class="mu">Cole um token do GitHub (permissão de escrever em "Contents" do repositório brito-imoveis). Sem token, peça no chat do Claude para publicar a lista.</div>
+  <div class="row" style="margin-top:6px"><input id="lc-tk" type="password" autocomplete="off" placeholder="token do GitHub" style="flex:1"><button class="b" id="lc-tk-s">Salvar</button></div></div>
+</section>
 <section id="t-ia" hidden>
  <div class="card" id="as-card">
   <div class="row" style="justify-content:space-between;align-items:center"><b>Assistente</b>
@@ -379,6 +394,12 @@ input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(
   <div class="mu" id="c-uso" style="margin-top:8px"></div>
   <div class="warn">As chaves ficam guardadas só neste computador, em um arquivo da sua pasta de usuário, e vão apenas para a empresa que você escolher. O gasto é uma estimativa feita pelo programa; o valor oficial está na conta da sua API.</div>
  </div>
+ <div class="card" id="lic-cfg">
+  <b>Licença deste computador</b>
+  <div class="mu" id="lic-txt" style="margin-top:4px"></div>
+  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="b sm" id="lic-adm">Sou o administrador: gerar minhas chaves</button></div>
+  <div class="mu" id="lic-adm-out" style="margin-top:6px;word-break:break-all"></div>
+ </div>
  <div class="card">
   <b>Aparência</b>
   <div class="mu">Escolha as cores, o nome e a foto que aparecem no topo do programa.</div>
@@ -427,7 +448,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(
 const TOKEN=document.querySelector('meta[name=bm-token]').content;
 const IMOVEIS=[["qualquer","Qualquer"],["sitio","Sítio"],["fazenda","Fazenda"],["chacara","Chácara"],["casa","Casa"],["apartamento","Apartamento"],["terreno","Terreno"],["comercial","Comercial"]];
 const IM={sitio:"sítio",fazenda:"fazenda",chacara:"chácara",casa:"casa",apartamento:"apartamento",terreno:"terreno",comercial:"comercial",qualquer:"qualquer"};const im=v=>IM[v]||v||"";
-const ICONES={ia:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",leads:"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",parc:"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",scan:"M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35",cart:"M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2zM16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16",imv:"M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10",ag:"M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM16 2v4M8 2v4M3 10h18",red:"M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98",match:"M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5",ctr:"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8",cfg:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"};
+const ICONES={lic:"M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4",ia:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",leads:"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",parc:"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",scan:"M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35",cart:"M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2zM16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16",imv:"M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10",ag:"M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM16 2v4M8 2v4M3 10h18",red:"M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98",match:"M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5",ctr:"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8",cfg:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"};
 function ico(k){const e=document.createElement("span");e.className="ic";e.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(ICONES[k]||"")+'"/></svg>';return e}
 const REDES=[["facebook","Facebook"],["instagram","Instagram"],["tiktok","TikTok"],["linkedin","LinkedIn"],["youtube","YouTube"],["portais","Portais (OLX, ZAP, VivaReal...)"]];
 const LANGS=[["pt","Português"],["en","Inglês"],["es","Espanhol"]];
@@ -442,7 +463,7 @@ function h(tag,attrs,...kids){const e=document.createElement(tag);for(const k in
 const norm=s=>(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
 function toast(t){const e=$("toast");e.textContent=t;e.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display="none",3200)}
 async function copy(t){try{await navigator.clipboard.writeText(t);toast("Copiado")}catch(e){toast("Não consegui copiar")}}
-async function api(m,p,b){const r=await fetch(p,{method:m,headers:{"x-bm-token":TOKEN,"content-type":"application/json"},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.erro||("erro "+r.status));return j}
+async function api(m,p,b){const r=await fetch(p,{method:m,headers:{"x-bm-token":TOKEN,"content-type":"application/json"},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(r.status===402&&j.licenca)travar(j.licenca);if(!r.ok)throw new Error(j.erro||("erro "+r.status));return j}
 const money=v=>v==null||v===""?"":"R$ "+Number(v).toLocaleString("pt-BR");
 const waLink=(c,t)=>{const d=(c||"").replace(/\D/g,"");const n=d.length>=10?(d.length<=11?"55"+d:d):"";return"https://wa.me/"+n+(t?"?text="+encodeURIComponent(t):"")};
 function ageText(r){const a=r.nota&&r.nota.a;if(a==null)return"data não encontrada";if(a===0)return"hoje";if(a<60)return"há "+a+" dia"+(a>1?"s":"");return"há "+Math.round(a/30)+" meses"}
@@ -502,8 +523,8 @@ function savedList(){const box=$("s-saved");if(!buscas.length){box.replaceChildr
   h("button",{class:"b sm",onclick:async()=>{await api("DELETE","/api/buscas/"+encodeURIComponent(b.id));load()}},"Excluir")))) }
 
 function render(){
- $("tabs").replaceChildren(...[["ia","Assistente"],["leads","Interessados"],["parc","Parceiros"],["scan","Busca"],["cart","Carteira"],["imv","Imóveis"],["ag","Agenda"],["red","Redes"],["match","Combinações"],["ctr","Contratos"],["cfg","Configurações"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(tab===k),onclick:()=>{tab=k;render();scrollTo(0,0)}},ico(k),h("span",null,t),k==="match"&&nMatch?h("span",{class:"n"},nMatch):null)));
- for(const k of["ia","leads","parc","scan","cart","match","imv","ag","red","ctr","cfg"])$("t-"+k).hidden=tab!==k;
+ $("tabs").replaceChildren(...[["ia","Assistente"],["leads","Interessados"],["parc","Parceiros"],["scan","Busca"],["cart","Carteira"],["imv","Imóveis"],["ag","Agenda"],["red","Redes"],["match","Combinações"],["ctr","Contratos"],...((typeof LIC!=="undefined"&&LIC.admin)?[["lic","Licenças"]]:[]),["cfg","Configurações"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(tab===k),onclick:()=>{tab=k;render();scrollTo(0,0)}},ico(k),h("span",null,t),k==="match"&&nMatch?h("span",{class:"n"},nMatch):null)));
+ for(const k of["ia","leads","parc","scan","cart","match","imv","ag","red","ctr","lic","cfg"])$("t-"+k).hidden=tab!==k;
  const novos=avisos.filter(a=>!a.lido);
  const upAviso=["disponivel","pronta"].includes(UP.estado)?[h("div",{class:"av"},h("div",null,"⬆️ "+(UP.estado==="pronta"?"Atualização pronta para instalar.":"Nova versão "+UP.versao+" disponível.")),h("div",{class:"row",style:"margin-top:6px"},h("button",{class:"b p sm",onclick:()=>{tab="cfg";render();upAgir()}},UP.estado==="pronta"?"Reiniciar e atualizar":"Atualizar agora")))]:[];
  $("banner").replaceChildren(...upAviso,...(novos.length?[h("div",{class:"av"},...novos.slice(0,5).map(a=>h("div",null,"🔔 "+a.texto,...(a.acoes||[]).map(x=>h("a",{class:"b sm",href:x.url,target:"_blank",rel:"noopener",style:"margin-left:6px"},x.texto)))),h("div",{class:"row",style:"margin-top:6px"},h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/avisos/lidos");load()}},"Marcar como lidos")))]:[]));
@@ -514,7 +535,7 @@ function render(){
  if(tab==="parc"){const f=$("pa-f").value;const L=recs.filter(r=>isParc(r)&&!r.descartado&&(!f||(r.parceria||"possivel")===f));$("parc").replaceChildren(...(L.length?L.map(r=>card(r)):[h("div",{class:"card mu"},"Nenhum parceiro ainda. A busca traz corretores que procuram imóvel para cliente, e você também pode adicionar acima.")]))}
  if(tab==="cart"){const L=segmentos("cart",recs.filter(r=>r.origem!=="varredura"&&!isParc(r)));$("cart").replaceChildren(...(L.length?L.map(r=>card(r,true)):[h("div",{class:"card mu"},"Carteira vazia. Cadastre clientes e imóveis acima.")]))}
  if(tab==="scan")savedList();
- if(tab==="match")renderMatch();if(tab==="ctr")ctrInit();if(tab==="imv")ivRender();if(tab==="red")rdRender();if(tab==="ag")agRender();if(tab==="cfg")cfgExtras();if(tab==="ia"){asInit();if(window.CFG&&CFG.assistente)$("as-modo").value=CFG.assistente.modo}}
+ if(tab==="match")renderMatch();if(tab==="ctr")ctrInit();if(tab==="imv")ivRender();if(tab==="red")rdRender();if(tab==="ag")agRender();if(tab==="cfg")cfgExtras();if(tab==="lic")licAdmin();if(tab==="ia"){asInit();if(window.CFG&&CFG.assistente)$("as-modo").value=CFG.assistente.modo}}
 
 async function renderMatch(){const box=$("match");let m;try{m=await api("GET","/api/cruzamentos"+mq())}catch(e){box.replaceChildren(h("div",{class:"card mu"},e.message));return}
  if(m.erro){box.replaceChildren(h("div",{class:"card mu"},m.erro));return}
@@ -604,7 +625,7 @@ function apBind(){if($("ap-save").onclick)return;
 function bkMostrar(j){$("bk-pasta").value=j.pasta||"";$("bk-on").checked=!!j.ativo;
  $("bk-sug").replaceChildren(...(j.sugestoes||[]).map(s=>h("button",{class:"b sm",onclick:()=>{$("bk-pasta").value=s.pasta}},"Usar "+s.nome+" ("+s.pasta+")")));
  $("bk-st").textContent=j.erro?"⚠️ "+j.erro:(j.ultimo?"Último backup: "+new Date(j.ultimo).toLocaleString("pt-BR")+(j.destino?" em "+j.destino:""):(j.pasta?"Ainda não foi feito nenhum backup.":"Escolha a pasta da nuvem."))}
-async function cfgExtras(){apBind();const a=CFG.aparencia||{};$("ap-cor").value=a.cor||"#1f5a2e";$("ap-cor2").value=a.cor2||"#b8862e";$("ap-nome").value=a.nome||"";$("ap-prev").src=a.foto?"/perfil.jpg?v="+a.foto:"/logo.png";try{bkMostrar(await api("GET","/api/backup"))}catch(e){}}
+async function cfgExtras(){licCfg();apBind();const a=CFG.aparencia||{};$("ap-cor").value=a.cor||"#1f5a2e";$("ap-cor2").value=a.cor2||"#b8862e";$("ap-nome").value=a.nome||"";$("ap-prev").src=a.foto?"/perfil.jpg?v="+a.foto:"/logo.png";try{bkMostrar(await api("GET","/api/backup"))}catch(e){}}
 let AG={eventos:[],config:{lembretes:[1440,60],avisarContato:true,telefones:[]}},AGedit=null;
 const AGT={visita:"Visita",assinatura:"Assinatura",reuniao:"Reunião",avaliacao:"Avaliação",outro:"Outro"};
 const AGOP=["1440","60","30","10080"];
@@ -682,6 +703,22 @@ function pbNota(){const r=$("pb-rd").value,fb=r==="facebook";$("pb-go").hidden=!
 async function rdRender(){pbBind();$("pb-im").replaceChildren(...(await (async()=>{try{return(await api("GET","/api/imoveis")).imoveis}catch(e){return[]}})()).map(i=>h("option",{value:i.id},i.titulo)));pbNota();if(!window.CFG){const s=await api("GET","/api/estado");window.CFG=s.config}rdCards();
  const L=recs.filter(r=>r.link&&!r.descartado&&!r.respondidoEm&&r.categoria!=="parceiro"&&/seu perfil|YouTube/i.test(r.rede||""));
  $("rd-lista").replaceChildren(...(L.length?L.map(rdItem):[h("div",{class:"mu"},"Nada para responder agora. Use os botões acima para ler os comentários.")]))}
+let LIC={};
+function travar(st){let o=document.getElementById("lic-lock");if(!o){o=document.createElement("div");o.id="lic-lock";o.style.cssText="position:fixed;inset:0;z-index:99;background:var(--bg);display:grid;place-items:center;padding:20px";
+ o.innerHTML='<div class="card" style="max-width:460px;width:100%"><b style="font-size:18px">Ativar o programa</b><div class="mu" id="lk-msg" style="margin:6px 0"></div><label>Código deste computador (envie ao administrador)</label><div class="row"><input id="lk-maq" readonly style="flex:1;font-family:monospace"><button class="b sm" id="lk-cp">Copiar</button></div><label style="margin-top:8px" for="lk-em">Seu e-mail</label><input id="lk-em" type="email"><label style="margin-top:8px" for="lk-ch">Chave que o administrador enviou</label><textarea id="lk-ch" rows="4"></textarea><div class="row" style="margin-top:10px"><button class="b p" id="lk-go">Ativar</button></div><div class="mu" id="lk-err" style="margin-top:6px"></div></div>';
+ document.body.append(o);
+ $("lk-cp").onclick=async()=>{try{await navigator.clipboard.writeText($("lk-maq").value);toast("Código copiado")}catch(e){}};
+ $("lk-go").onclick=async()=>{try{const r=await fetch("/api/licenca/ativar",{method:"POST",headers:{"x-bm-token":TOKEN,"content-type":"application/json"},body:JSON.stringify({email:$("lk-em").value,chave:$("lk-ch").value})});const j=await r.json();if(!r.ok)throw new Error(j.erro);location.reload()}catch(e){$("lk-err").textContent="⚠️ "+e.message}}}
+ $("lk-msg").textContent=st.msg||"Licença necessária.";$("lk-maq").value=st.maquina||"";o.hidden=false}
+function licTexto(){const s=LIC;if(!s.exigida)return"Este programa está em modo livre (sem licença).";if(s.admin)return"Modo administrador neste computador.";return"Licença de "+(s.email||"")+" válida até "+(s.vence?new Date(s.vence).toLocaleDateString("pt-BR"):"?")+" ("+s.diasRestantes+" dias). Código do computador: "+s.maquina}
+async function licCarregar(){try{LIC=await api("GET","/api/licenca")}catch(e){}try{render()}catch(e){}if(LIC.exigida&&!LIC.ok)travar(LIC)}
+async function licAdmin(){if(!LIC.admin)return;try{const j=await api("GET","/api/licenca/admin");
+ $("lc-pub").textContent=(j.exigida?"Chave pública do programa: ":"Programa ainda sem trava. Sua chave pública (envie ao Claude para ativar): ")+j.publica;
+ if(!$("lc-go").onclick){$("lc-go").onclick=async()=>{try{const r=await api("POST","/api/licenca/admin/emitir",{email:$("lc-email").value,maquina:$("lc-maq").value,dias:$("lc-dias").value});$("lc-out").hidden=false;$("lc-chave").value=r.chave;$("lc-wa").href="https://wa.me/?text="+encodeURIComponent("Sua chave de acesso ao programa (válida até "+new Date(r.registro.exp).toLocaleDateString("pt-BR")+"):\n\n"+r.chave+"\n\nAbra o programa, digite seu e-mail ("+r.registro.email+") e cole a chave.");licAdmin()}catch(e){toast(e.message)}};
+  $("lc-copy").onclick=async()=>{try{await navigator.clipboard.writeText($("lc-chave").value);toast("Chave copiada")}catch(e){toast("Não consegui copiar")}};
+  $("lc-tk-s").onclick=async()=>{try{await api("POST","/api/config",{licencas:{githubToken:$("lc-tk").value}});$("lc-tk").value="";toast("Token salvo")}catch(e){toast(e.message)}}}
+ $("lc-lista").replaceChildren(...(j.emitidas.length?j.emitidas.map(l=>h("div",{class:"row",style:"justify-content:space-between;gap:8px;margin-bottom:6px"+(l.bloqueada?";opacity:.6":"")},h("span",null,l.email+" · "+l.maquina.match(/.{4}/g).join("-")+" · até "+new Date(l.exp).toLocaleDateString("pt-BR")+(l.bloqueada?" · BLOQUEADA":"")),h("button",{class:"b sm",onclick:async()=>{try{const r=await api("POST","/api/licenca/admin/bloquear",{id:l.id,bloqueada:!l.bloqueada});toast(r.publicado?"Publicado. Vale no próximo uso do parceiro.":(r.aviso||"Salvo"));licAdmin()}catch(e){toast(e.message)}}},l.bloqueada?"Desbloquear":"Bloquear"))):[h("div",{class:"mu"},"Nenhuma chave emitida ainda.")]))}catch(e){toast(e.message)}}
+async function licCfg(){$("lic-txt").textContent=licTexto();if(!$("lic-adm").onclick)$("lic-adm").onclick=async()=>{try{const j=await api("POST","/api/licenca/admin/criar");$("lic-adm-out").textContent="Chaves criadas neste computador. Sua chave pública (copie e envie ao Claude): "+j.publica+" — Guarde uma cópia do arquivo chave-admin.json em lugar seguro: sem ele você perde o controle das licenças.";await licCarregar();render()}catch(e){toast(e.message)}}}
 let IV=[],IVseg="",IVedit=null;
 const IVTIPOS={casa:"Casas",apartamento:"Apartamentos",terreno:"Terrenos",sitio:"Sítios",chacara:"Chácaras",fazenda:"Fazendas",comercial:"Comerciais"};
 const IVST={captado:"Captado",anunciado:"Anunciado",em_negociacao:"Em negociação",vendido:"Vendido",suspenso:"Suspenso"};
@@ -765,7 +802,7 @@ function init(){
  $("c-test").onclick=async()=>{try{const j=await api("POST","/api/testar-ia");toast("IA respondeu: "+j.resposta)}catch(e){toast(e.message)}};
  $("c-mcp").value=JSON.stringify({mcpServers:{"brito-imoveis":{command:"node",args:["CAMINHO\\brito-imoveis\\mcp\\brito-mcp.js"]}}},null,2);
  $("c-mcpcopy").onclick=()=>copy($("c-mcp").value);
- api("GET","/api/estado").then(s=>{TIPOS=s.tipos;const t=Object.entries(TIPOS);sel("s-tipo",t,"quer_comprar");sel("f-tipo",t,"quer_comprar");return load()}).catch(e=>toast(e.message));
+ licCarregar().then(()=>api("GET","/api/estado")).then(s=>{TIPOS=s.tipos;const t=Object.entries(TIPOS);sel("s-tipo",t,"quer_comprar");sel("f-tipo",t,"quer_comprar");return load()}).catch(e=>toast(e.message));
  upRefresh();setInterval(upRefresh,60000);setInterval(()=>{api("GET","/api/avisos").then(j=>{if(j.avisos.filter(a=>!a.lido).length!==avisos.filter(a=>!a.lido).length)load()}).catch(()=>{})},60000)}
 init();
 </script>

@@ -11,6 +11,7 @@ const L = require('./logic');
 const { paginaCaptacao } = require('./captacao');
 const Contratos = require('./contratos');
 const { Backup } = require('./backup');
+const { Licenca } = require('./licenca');
 const { Agenda, TIPOS: TIPOS_AGENDA } = require('./agenda');
 const { Imoveis, TIPOS: TIPOS_IMOVEL, STATUS: STATUS_IMOVEL } = require('./imoveis');
 
@@ -29,7 +30,7 @@ function publicConfig(store) {
   };
 }
 
-function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui'), fetchImpl, agendador = false, onAviso, updater, mcp, escolherPasta } = {}) {
+function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui'), fetchImpl, agendador = false, onAviso, updater, mcp, escolherPasta, licenca: licOpts } = {}) {
   const store = new Store(dataDir);
   const ai = new AI(store, fetchImpl);
   const act = new Actions(store, ai, fetchImpl);
@@ -50,6 +51,8 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
   const imv = new Imoveis(store, dataDir);
   const agenda = new Agenda(store);
   const bk = new Backup(store, dataDir);
+  const lic = new Licenca(dataDir, { fetchImpl, ...(licOpts || {}) });
+  const mascara = (v) => (v ? '••••' + String(v).slice(-4) : '');
   act.ferramentas = require('./ferramentas').criar({ store, act, imv, agenda });
   if (agendador) store.onSave = () => bk.agendar();
   const server = http.createServer(async (req, res) => {
@@ -85,6 +88,31 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (req.headers['x-bm-token'] !== store.token) return json(res, 401, { erro: 'não autorizado' });
 
       const p = url.pathname, m = req.method;
+      if (p === '/api/licenca' && m === 'GET') { const st = lic.status(); return json(res, 200, { ...st, githubToken: st.admin ? mascara(store.config.licencas.githubToken) : '' }); }
+      if (p === '/api/licenca/ativar' && m === 'POST') { const b = await body(req); return json(res, 200, lic.ativar(b.email, b.chave)); }
+      if (p.startsWith('/api/licenca/admin')) {
+        if (p === '/api/licenca/admin/criar' && m === 'POST') return json(res, 200, { publica: lic.criarAdmin() });
+        if (!lic.ehAdmin()) return json(res, 403, { erro: 'Só o administrador acessa esta área.' });
+        if (p === '/api/licenca/admin' && m === 'GET') return json(res, 200, { publica: (lic.admin() || {}).publica || require('./licenca').publicaDe(lic.admin().privada), exigida: lic.exigida(), emitidas: store.data.licencas });
+        if (p === '/api/licenca/admin/emitir' && m === 'POST') {
+          const r = lic.emitir(await body(req));
+          store.data.licencas.unshift({ ...r.registro, bloqueada: false }); store.save();
+          return json(res, 200, r);
+        }
+        if (p === '/api/licenca/admin/bloquear' && m === 'POST') {
+          const b = await body(req);
+          const l = store.data.licencas.find((x) => x.id === b.id);
+          if (!l) return json(res, 404, { erro: 'Licença não encontrada.' });
+          l.bloqueada = b.bloqueada !== false; store.save();
+          const ids = store.data.licencas.filter((x) => x.bloqueada).map((x) => x.id);
+          let publicado = false, aviso = '';
+          const tk = store.config.licencas.githubToken;
+          if (tk) { try { publicado = await lic.publicarBloqueio(ids, tk); } catch (e) { aviso = e.message; } } else aviso = 'Sem token do GitHub: peça no chat para o Claude publicar a lista.';
+          return json(res, 200, { ok: true, publicado, aviso, ids });
+        }
+        return json(res, 404, { erro: 'rota não existe' });
+      }
+      if (!p.startsWith('/api/atualizacao')) { const st = lic.status(); if (!st.ok) return json(res, 402, { erro: st.msg || 'Licença necessária.', licenca: st }); }
       if (m === 'GET' && p === '/api/estado') {
         return json(res, 200, { mcp: mcp || null, versao: require('../package.json').version, registros: act.list(), config: publicConfig(store), uso: store.usage(), etapas: L.ETAPAS, tipos: L.TIPOS, cidades: L.CITIES.map((c) => c[0] + ' ' + c[1]) });
       }
@@ -111,6 +139,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         const isMasked = (v) => typeof v === 'string' && (v === '' || v.startsWith('••••'));
         if (b.youtube && isMasked(b.youtube.apiKey)) delete b.youtube.apiKey;
         if (b.metaPerfil && isMasked(b.metaPerfil.token)) delete b.metaPerfil.token;
+        if (b.licencas && isMasked(b.licencas.githubToken)) delete b.licencas;
         for (const k of ['claudeKey', 'openaiKey', 'metaKey']) if (typeof ai2[k] === 'string' && (ai2[k] === '' || ai2[k].startsWith('••••'))) delete ai2[k];
         store.setConfig({ ...b, ai: ai2 });
         return json(res, 200, { config: publicConfig(store) });
@@ -220,8 +249,10 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         fs.writeFileSync(path.join(dataDir, 'conexao.json'), JSON.stringify({ porta: pt, token: store.token }), { mode: 0o600 });
         let timer = null;
         if (agendador) {
-          const tick = () => act.rodarBuscasVencidas().catch(() => {});
-          const tAg = setInterval(() => { try { agenda.verificar(); } catch (e) {} }, 60 * 1000);
+          const tick = () => { if (lic.status().ok) act.rodarBuscasVencidas().catch(() => {}); };
+          const tLic = setInterval(() => lic.atualizarBloqueio(), 6 * 3600e3); setTimeout(() => lic.atualizarBloqueio(), 3000);
+          server.on('close', () => clearInterval(tLic));
+          const tAg = setInterval(() => { try { if (lic.status().ok) agenda.verificar(); } catch (e) {} }, 60 * 1000);
           setTimeout(() => { try { agenda.verificar(); } catch (e) {} }, 5000);
           setTimeout(() => bk.agendar(), 20000);
           server.on('close', () => clearInterval(tAg));
@@ -229,7 +260,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
           setTimeout(tick, 15000);
           server.on('close', () => clearInterval(timer));
         }
-        resolve({ server, port: pt, store, act, ai });
+        resolve({ server, port: pt, store, act, ai, lic });
       });
     };
     tryListen(port, 10);

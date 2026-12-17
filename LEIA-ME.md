@@ -69,3 +69,10 @@ Com o conector, você pode pedir: cadastrar imóvel, criar compromisso ("visita 
 
 ## Assistente (IA que usa o programa todo)
 Na aba **Assistente** você conversa: pergunta (agenda, compradores, imóveis, resumo) ou manda fazer (cadastrar, agendar, montar contrato, escrever legendas e mensagens, publicar no Facebook, rodar busca). A IA propõe e você toca em **Permitir**. Em "Ações do programa" você pode deixar que ela faça sozinha o que é só interno. Publicar, responder comentário e rodar busca (gasta crédito) sempre pedem permissão.
+
+## Licenças para parceiros
+
+- O administrador (você) gera as chaves em Configurações → "Sou o administrador: gerar minhas chaves". Guarde o arquivo `chave-admin.json` em local seguro (faça cópia). Nunca envie a chave privada a ninguém.
+- O parceiro instala, vê o "código do computador" e envia com o e-mail dele. Você gera a chave na aba **Licenças** (e-mail + código + dias) e envia. Cada chave vale para 1 e-mail e 1 computador.
+- Suspender: botão **Bloquear**. Vale quando o programa do parceiro abre com internet (tolerância de 7 dias sem internet).
+- A trava só passa a valer depois que a chave pública do administrador é embutida em `core/licenca.js` (`CHAVE_PUBLICA`).

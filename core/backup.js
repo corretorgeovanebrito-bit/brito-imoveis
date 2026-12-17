@@ -13,6 +13,7 @@ function copiaSemSegredos(data) {
   const c = d.config || {};
   if (c.ai) for (const k of Object.keys(c.ai)) if (/key$/i.test(k)) c.ai[k] = '';
   if (c.youtube) c.youtube.apiKey = '';
+  if (c.licencas) c.licencas.githubToken = '';
   if (c.metaPerfil) c.metaPerfil.token = '';
   return d;
 }
