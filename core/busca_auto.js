@@ -60,7 +60,7 @@ function combinarItem(act, it, raio = 200, cidadeBase = '') {
   if (!comprador) {
     for (const c of act.store.records) {
       if (c.tipo !== 'quer_comprar' || c.descartado || c.categoria === 'parceiro' || ['perdido', 'fechado'].includes(c.etapa)) continue;
-      const q = pont(imovel, c.imovel, preco, c.preco, c.cidade); if (q && q.pontos >= 40) out.push({ id: c.id, nome: c.nome, contato: c.contato || '', cidade: c.cidade || '', ...q, papel: 'cliente' });
+      const q = pont(imovel, c.imovel, preco, c.preco, c.cidade); if (q && q.pontos >= 40) out.push({ id: c.id, nome: c.nome, contato: c.contato || '', cidade: c.cidade || '', link: /^https?:/.test(c.link || '') ? c.link : '', procura: [c.imovel && c.imovel !== 'qualquer' ? NOME[c.imovel] || c.imovel : '', c.preco ? 'até ' + brl(c.preco) : ''].filter(Boolean).join(' '), ...q, papel: 'cliente' });
     }
   } else {
     const { Imoveis } = require('./imoveis'); const lista = new Imoveis(act.store, act.store.dir).list();
