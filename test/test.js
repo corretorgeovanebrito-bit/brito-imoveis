@@ -618,7 +618,7 @@ function fakeFetch(url, opts) {
       const rs = await require('../core/web').buscar(null, 'sitio guaxupe', 5, nav); assert.strictEqual(rs[0].url, 'https://olx.com.br/s1');
       sr.act.navegador = nav; r = await rb('pesquisa sítio à venda em Guaxupé no Google');
       assert.ok(r.j.resposta.includes('Sítio em Guaxupé') && r.j.acoes.some((a) => a.ler === 'https://olx.com.br/s1'), JSON.stringify(r.j));
-      r = await rb('procura casa barata em Passos na internet'); assert.ok(r.j.resposta.includes('Comecei o pente fino'), r.j.resposta);
+      r = await rb('procura casa barata em Passos na internet'); assert.ok(r.j.resposta.includes('Comecei a pesquisa'), r.j.resposta);
       const pg = await require('../core/web').lerPagina(null, 'https://olx.com.br/s1', nav); assert.ok(pg.texto.includes('represa'));
       // busca automática com relatório
       r = await rb('procura sítio em Guaranésia raio de 50 km'); const jid = r.j.acoes.find((a) => a.buscaAuto).buscaAuto;
@@ -630,6 +630,10 @@ function fakeFetch(url, opts) {
       assert.ok(est.relatorio.itens[0].combina.some((c) => c.nome === 'Comprador Teste Sitio'), JSON.stringify(est.relatorio.itens[0].combina));
       r = await rb('combina esse sítio que você achou com meus clientes'); assert.ok(r.j.resposta.includes('Cruzei') && r.j.resposta.includes('Comprador Teste Sitio'), r.j.resposta);
       assert.ok(['particular', 'imobiliaria', 'portal'].includes(est.relatorio.itens[0].perfil) && est.relatorio.resumo.some((t) => t.includes('pessoas físicas')), JSON.stringify(est.relatorio.resumo));
+      { const it = est.relatorio.itens.find((x) => x.telefone) || est.relatorio.itens[0]; assert.ok(it.msg.includes('Vi o seu anúncio de sítio em') && it.msg.includes('à venda?') && it.msg.includes(it.url) && it.waUrl === '' || it.waUrl.includes('text='), it.msg);
+        const cb = it.combina.find((c) => c.papel === 'cliente'); assert.ok(cb && cb.msg.includes('Encontrei um sítio') && cb.waUrl.startsWith('https://wa.me/55'), JSON.stringify(cb)); }
+      r = await rb('faz uma pesquisa rápida de sítio em Guaxupé'); assert.ok(r.j.resposta.includes('rápida'), r.j.resposta);
+      r = await rb('quero uma pesquisa média de fazenda em Passos'); assert.ok(r.j.resposta.includes('média'), r.j.resposta);
       sr.act.navegador = null;
     }
     // IA só aparece como ativa depois de funcionar

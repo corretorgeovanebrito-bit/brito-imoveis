@@ -52,6 +52,8 @@ const precoDe = (t) => { const m = /(?:por|valor|preco|pre[cç]o|at[eé]|r\$)\s*
 const NOME_IMV = { sitio: 'Sítio', fazenda: 'Fazenda', chacara: 'Chácara', casa: 'Casa', apartamento: 'Apartamento', terreno: 'Terreno', comercial: 'Imóvel comercial' };
 const imovelDe = (s) => { const x = n(s); for (const [k, v] of IMV) if (new RegExp('\\b' + k + 's?\\b').test(x)) return v; return ''; };
 const cidadeDe = (t) => { const m = /\b(?:em|na regi[ãa]o d[eao]|km\s+d[eao]|regi[ãa]o d[eao]|perto d[eao]|na cidade d[eao]|cidade d[eao])\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ÿ]+(?:\s+(?:d[aeo]s?\s+)?[A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ÿ]+){0,2})(?:\s*[-/,]?\s*([A-Z]{2})\b)?/.exec(t); return m ? (m[1] + (m[2] ? ' ' + m[2] : '')).trim() : ''; };
+// "pesquisa rápida / média / avançada" e jeitos parecidos de falar
+const nivelDe = (s) => /\b(rapid\w*|por cima|simples|basic\w*|express\w*|veloz|agil|dar uma olhada|olhadinha|so uma olhada)\b/.test(s) ? 'rapida' : /\b(avancad\w*|complet\w*|profund\w*|a fundo|pente fino|detalhad\w*|minucios\w*|caprichad\w*|bem feit\w*|varredura|total|exaustiv\w*|tudo|esgot\w+|capricha)\b/.test(s) ? 'avancada' : /\b(medi[ao]\w*|normal|padrao|intermediari\w*|razoavel|equilibrad\w*)\b/.test(s) ? 'media' : 'avancada';
 const consultaWeb = (orig, s, tipo, imovel, cidade) => { // texto que uma pessoa digitaria no Google
   const alug = /alugar|aluguel|inquilino/.test(s); const pr = /ate\s+(?:r\$\s*)?([\d.,]+)\s*(mil|milhao|milhoes|mi\b)?/.exec(s);
   let preco = ''; if (pr) { const un = /milh|^mi$/.test(pr[2] || '') ? 'milhões' : (pr[2] ? 'mil' : ''); preco = 'até R$ ' + pr[1] + (un ? ' ' + un : ''); }
@@ -201,10 +203,10 @@ class Robo {
       const rm = /(?:raio|ate|até|uns|cerca de|perto)\D{0,12}(\d{2,3})\s*(?:km|quil[oô]metros?)/i.exec(orig) || /(\d{2,3})\s*(?:km|quil[oô]metros?)/i.exec(orig); const raio = rm ? Number(rm[1]) : 40;
       const extra = (/\b(represa|rio|riacho|nascente|pasto|curral|mata|caf[eé]|gado|alqueires?)\b/i.exec(orig) || [''])[0];
       const pv = precoDe(orig.replace(/\bBRL\b/i, '').replace(/(\d)\s*reais/i, '$1')) || (/(\d{4,})\s*(?:brl|reais)/i.exec(orig) ? Number(/(\d{4,})\s*(?:brl|reais)/i.exec(orig)[1]) : null); const cid2 = cidade || this.act.store.config.baseCidade || '';
-      const job = this.act.buscaAuto.iniciar({ tipo: tp, imovel: im === 'qualquer' ? '' : im, cidade: cid2, preco: /(^|\s)(ate|até|max\w*|no maximo|no máximo|abaixo de|menos de)(\s|$)/i.test(orig) ? pv : null, raio, extra, fino: !has(/\b(rapid\w*|por cima|rapidinho)\b/), evitar: '', parceiros: false, alvo: (tp === 'quer_comprar' || tp === 'quer_alugar') ? 'clientes' : 'imoveis' });
+      const job = this.act.buscaAuto.iniciar({ tipo: tp, imovel: im === 'qualquer' ? '' : im, cidade: cid2, preco: /(^|\s)(ate|até|max\w*|no maximo|no máximo|abaixo de|menos de)(\s|$)/i.test(orig) ? pv : null, raio, extra, nivel: nivelDe(s), fino: nivelDe(s) === 'avancada', evitar: '', parceiros: false, alvo: (tp === 'quer_comprar' || tp === 'quer_alugar') ? 'clientes' : 'imoveis' });
       out.acoes.push({ texto: '📋 Ver a busca andando', buscaAuto: job.id, auto: true });
       out.acoes.push({ texto: 'Abrir a Busca', tab: 'scan', busca: { tipo: tp, imovel: im === 'qualquer' ? '' : im, cidade: cid2, raio, extra } });
-      return R('Comecei o pente fino: pesquiso no Google, Facebook (Marketplace, grupos e comentários públicos), Instagram, portais (ZAP, VivaReal, OLX, Lugar Certo…) e imobiliárias' + (cid2 ? ' (' + cid2 + ' e cidades até ' + raio + ' km' + (pv ? ', até R$ ' + pv.toLocaleString('pt-BR') : '') + ')' : '') + '. Toque em "Ver a busca andando": o relatório aparece em Busca › Busca sem IA, com preço, telefone e cidade de cada anúncio.');
+      return R('Comecei a pesquisa ' + ({ rapida: 'rápida', media: 'média', avancada: 'avançada (pente fino)' }[nivelDe(s)]) + ': pesquiso no Google, Facebook (Marketplace, grupos e comentários públicos), Instagram, portais (ZAP, VivaReal, OLX, Lugar Certo…) e imobiliárias' + (cid2 ? ' (' + cid2 + ' e cidades até ' + raio + ' km' + (pv ? ', até R$ ' + pv.toLocaleString('pt-BR') : '') + ')' : '') + '. Toque em "Ver a busca andando": o relatório aparece em Busca, com preço, telefone e cidade de cada anúncio.');
     }
 
     // agenda: ver
