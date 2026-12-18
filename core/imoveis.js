@@ -93,7 +93,7 @@ class Imoveis {
     if (!/^[a-z0-9]+\.(jpg|png|webp)$/.test(nome || '')) return null;
     const i = this.get(id); if (!i || !i.fotos.includes(nome)) return null;
     const p = path.join(this.dir, path.basename(id), nome);
-    return fs.existsSync(p) ? p : null;
+    return fs.existsSync(p) ? p : (this.nuvem ? this.nuvem(id, nome) : null);
   }
 
   videoDir(id) { return path.join(this.dir, path.basename(id)); }
@@ -116,7 +116,7 @@ class Imoveis {
   videoPath(id, nome) {
     if (!/^[a-z0-9]+\.(mp4|mov|webm|m4v)$/.test(nome || '')) return null;
     const i = this.get(id); if (!i || !(i.videos || []).includes(nome)) return null;
-    const p = path.join(this.videoDir(id), nome); return fs.existsSync(p) ? p : null;
+    const p = path.join(this.videoDir(id), nome); return fs.existsSync(p) ? p : (this.nuvem ? this.nuvem(id, nome) : null);
   }
 
   // Compradores da carteira/busca que combinam com o imóvel (tipo, preço e distância).

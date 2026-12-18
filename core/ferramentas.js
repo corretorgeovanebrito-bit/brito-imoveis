@@ -113,6 +113,14 @@ function criar({ store, act, imv, agenda }) {
   def('central_de_automacoes', 'ler', 'Lista as operações automáticas: pesquisas na internet em andamento ou prontas (com progresso) e o que o assistente executou por último (com resultado).', '{}', () => ({ pesquisas: [...act.buscaAuto.jobs.values()].slice(-6).map((j) => ({ id: j.id, objetivo: (j.params.imovel || j.params.livre || '') + ' ' + (j.params.cidade || ''), nivel: j.params.nivel, andamento: j.fim ? (j.cancelado ? 'cancelada' : j.erro ? 'erro: ' + j.erro : 'concluída') : j.pct + '% — ' + j.etapa, achados: (j.resultados || []).length })), execucoes: (store.data.execucoes || []).slice(0, 12) }));
   def('cancelar_pesquisa', 'interno', 'Interrompe uma pesquisa na internet em andamento.', '{"id":""}', (a) => { const id = a.id || act.buscaAuto.ultimo; if (!id || !act.buscaAuto.cancelar(id)) throw new Error('Não achei essa pesquisa.'); return { resumo: 'Pesquisa interrompida.' }; });
 
+
+  // ----- GBI Memory -----
+  def('buscar_historico', 'ler', 'Procura em conversas antigas (guardadas no computador) por palavras-chave. Devolve os trechos reais com data. Se não achar, diga que não encontrou: nunca invente lembranças.', '{"q":"palavras","de":"AAAA-MM-DD","ate":"AAAA-MM-DD"}', (a) => { const r = act.mem.buscar(String(a.q || ''), { de: a.de, ate: a.ate, limite: 6 }); return r.length ? { encontrados: r } : { encontrados: [], aviso: 'Não achei nada no histórico com isso.' }; });
+  def('links_pesquisados', 'ler', 'Sites e links que apareceram nas conversas e pesquisas (opcionalmente filtrando por palavra).', '{"q":""}', (a) => ({ links: act.mem.links(a.q) }));
+  def('arquivos_do_imovel', 'ler', 'Lista fotos, vídeos e documentos de um imóvel cadastrado, com o código da pasta, e se cada um está no computador e/ou na nuvem.', '{"imovelId":"","texto":"parte do nome"}', async (a) => { const i = achaImovel(a); if (!i) throw new Error('Não identifiquei o imóvel.'); const cat = (await act.mem.catalogo()).filter((x) => x.imovelId === i.id); return { imovel: i.titulo, codigo: act.mem.codigo(i), pasta: act.mem.pasta(i), arquivos: cat.map((x) => ({ tipo: x.categoria, nome: x.nome, mb: Math.round(x.bytes / 1e4) / 100, noComputador: x.local, naNuvem: x.nuvem })) }; });
+  def('recuperar_descricao', 'ler', 'Devolve a descrição atual de um imóvel e as versões anteriores guardadas.', '{"imovelId":"","texto":"parte do nome"}', (a) => { const i = achaImovel(a); if (!i) throw new Error('Não identifiquei o imóvel.'); return act.mem.versoesDescricao(i); });
+  def('espaco_armazenamento', 'ler', 'Espaço do computador (livre/usado), quanto ocupam fotos, vídeos, documentos, conversas e backups, nível de alerta e último backup.', '{}', () => act.mem.espaco());
+
   // ----- consultas -----
   def('resumo_geral', 'ler', 'Números gerais: quantos interessados, clientes, parceiros, imóveis, compromissos e gasto de IA no mês.', '{}', () => {
     const rs = store.records;

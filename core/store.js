@@ -24,7 +24,8 @@ const DEFAULT_CONFIG = {
   licencas: { githubToken: '' },
   financas: { modo: 'separado', regime: 'simples', aliquota: 6, reservaMeses: 6, divisao: { reserva: 20, contas: 35, investir: 15, metas: 15, lazer: 15 }, backup: false },
   aparencia: { cor: '', cor2: '', nome: '', funcao: '', foto: 0 },
-  backup: { pasta: '', ativo: true, ultimo: '', erro: '', fotosCopiadas: 0 },
+  backup: { pasta: '', externo: '', ativo: true, ultimo: '', erro: '', fotosCopiadas: 0 },
+  armazenamento: { aviso: 70, atencao: 85, critico: 95, manterOffline: [] },
   agenda: { lembretes: [1440, 60], avisarContato: true, telefones: [] },
   redes: { facebook: '', instagram: '', youtube: '', tiktok: '', kwai: '', linkedin: '', whatsapp: '', site: '' },
   youtube: { apiKey: '', canais: [], videosPorCanal: 5 },
@@ -145,10 +146,12 @@ class Store {
       if (typeof patch.aparencia.funcao === 'string') a.funcao = patch.aparencia.funcao.trim().slice(0, 40);
       c.aparencia = a;
     }
+    if (patch.armazenamento) { const a = { aviso: 70, atencao: 85, critico: 95, manterOffline: [], ...(c.armazenamento || {}) }; for (const k of ['aviso', 'atencao', 'critico']) { const v = Number(patch.armazenamento[k]); if (Number.isFinite(v) && v >= 10 && v <= 99) a[k] = v; } if (Array.isArray(patch.armazenamento.manterOffline)) a.manterOffline = patch.armazenamento.manterOffline.map(String).slice(0, 500); if (a.aviso >= a.atencao) a.aviso = a.atencao - 1; if (a.atencao >= a.critico) a.atencao = a.critico - 1; c.armazenamento = a; }
     if (patch.backup) {
       const b = { ...c.backup };
       if (typeof patch.backup.pasta === 'string') b.pasta = patch.backup.pasta.trim().slice(0, 400);
       if (typeof patch.backup.ativo === 'boolean') b.ativo = patch.backup.ativo;
+      if (typeof patch.backup.externo === 'string') b.externo = patch.backup.externo.trim().slice(0, 400);
       c.backup = b;
     }
     if (patch.agenda) {

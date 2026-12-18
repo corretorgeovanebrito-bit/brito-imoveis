@@ -310,6 +310,54 @@ function fakeFetch(url, opts) {
   const apr = await FT.analisar_preco.run({ texto: 'fazenda assistente' }); assert.ok(apr.imovel.preco === 5000000 && apr.limitacoes.length && apr.consultadoEm);
   const pdv = await FT.preparar_divulgacao.run({ texto: 'fazenda assistente' }); assert.ok(pdv.mensagemWhatsApp.includes("Guaxupé") && pdv.passos.length === 2);
   const cau = await FT.central_de_automacoes.run({}); assert.ok(Array.isArray(cau.pesquisas) && cau.execucoes.length);
+  // ---------- GBI Memory ----------
+  {
+    const fsx = require('fs'), pth = require('path'), osx = require('os');
+    const M = actT.mem; assert.ok(M);
+    const imM = (await call('POST', '/api/imoveis', { tipo: 'sitio', titulo: 'Sítio Memória', cidade: 'Guaxupé MG', preco: 400000, descricao: 'Descrição original do sítio' })).j.imovel;
+    const cod = M.codigo(store.data.imoveis.find((x) => x.id === imM.id)); assert.ok(/^IMOVEL_\d{4}$/.test(cod));
+    const base = pth.join(dir, 'IMOVEIS', cod); for (const sub of ['FOTOS', 'VIDEOS', 'DOCUMENTOS', 'HISTORICO']) assert.ok(fsx.existsSync(pth.join(base, sub)), 'pasta ' + sub);
+    assert.strictEqual(fsx.readFileSync(pth.join(base, 'DESCRICAO.txt'), 'utf8'), 'Descrição original do sítio');
+    await call('POST', '/api/imoveis', { id: imM.id, tipo: 'sitio', titulo: 'Sítio Memória', cidade: 'Guaxupé MG', preco: 400000, descricao: 'Descrição nova do sítio' });
+    const vs = M.versoesDescricao(store.data.imoveis.find((x) => x.id === imM.id)); assert.ok(vs.atual.includes('nova') && vs.anteriores[0].texto.includes('original'), 'versão anterior preservada');
+    // foto entra na pasta do imóvel sem gastar espaço duplicado
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+    await call('POST', `/api/imoveis/${imM.id}/fotos`, { data: png });
+    assert.strictEqual(fsx.readdirSync(pth.join(base, 'FOTOS')).length, 1, 'foto organizada na pasta do imóvel');
+    // documento
+    const rd = await fetch(`http://127.0.0.1:${port}/api/imoveis/${imM.id}/doc?nome=escritura.pdf`, { method: 'POST', headers: { 'x-bm-token': store.token }, body: Buffer.from('%PDF-1.4 teste') });
+    assert.strictEqual(rd.status, 200); assert.ok(fsx.existsSync(pth.join(base, 'DOCUMENTOS', 'escritura.pdf')));
+    const bad = await fetch(`http://127.0.0.1:${port}/api/imoveis/${imM.id}/doc?nome=virus.exe`, { method: 'POST', headers: { 'x-bm-token': store.token }, body: 'x' }); assert.strictEqual(bad.status, 400, 'só aceita documentos');
+    const dl = await fetch(`http://127.0.0.1:${port}/api/doc/${imM.id}/escritura.pdf?t=${store.token}`); assert.strictEqual(dl.status, 200);
+    // conversas guardadas e recuperadas
+    await call('POST', '/api/assistente', { mensagem: 'quantos registros tenho? fazenda Boa Vista de 100 alqueires' });
+    const bh = (await call('POST', '/api/memoria/buscar', { q: 'fazenda Boa Vista' })).j.achados; assert.ok(bh.length && /Boa Vista/.test(bh[0].voce), 'conversa recuperada');
+    assert.strictEqual((await call('POST', '/api/memoria/buscar', { q: 'zzzinexistente' })).j.achados.length, 0, 'não inventa lembrança');
+    assert.ok(fsx.existsSync(pth.join(dir, 'MEMORIA', 'CONVERSAS', String(new Date().getFullYear()))));
+    const hb = await actT.ferramentas.buscar_historico.run({ q: 'zzzinexistente' }); assert.ok(hb.aviso);
+    // espaço
+    const es = (await call('GET', '/api/memoria/status')).j; assert.ok(es.disco && es.fotos >= 1 && es.documentos >= 1 && es.conversas >= 1 && ['ok', 'aviso', 'atencao', 'critico'].includes(es.nivel));
+    await call('POST', '/api/memoria/config', { armazenamento: { aviso: 50, atencao: 60, critico: 70 } }); assert.strictEqual(store.config.armazenamento.critico, 70);
+    // backup + liberar espaço com segurança
+    const nuv = fsx.mkdtempSync(pth.join(osx.tmpdir(), 'gbi-nuvem-')); const ext = fsx.mkdtempSync(pth.join(osx.tmpdir(), 'gbi-ext-'));
+    assert.deepStrictEqual((await call('GET', '/api/memoria/liberar')).j.candidatos, [], 'sem nuvem, nada pode ser liberado');
+    store.setConfig({ backup: { pasta: nuv, externo: ext } }); const bkr = (await call('POST', '/api/backup/agora')).j; assert.ok(!bkr.erro, bkr.erro);
+    const { NOME } = require('../core/backup');
+    for (const raiz of [nuv, ext]) { assert.ok(fsx.existsSync(pth.join(raiz, NOME, 'atual', 'MEMORIA')), 'memória no backup'); assert.ok(fsx.existsSync(pth.join(raiz, NOME, 'atual', 'IMOVEIS', cod, 'DOCUMENTOS', 'escritura.pdf')), 'documento no backup/HD externo'); }
+    const cand = (await call('GET', '/api/memoria/liberar')).j.candidatos; assert.ok(cand.some((c) => c.nome === 'escritura.pdf'), 'verificado na nuvem');
+    assert.strictEqual((await call('POST', '/api/memoria/liberar', { itens: cand })).status, 400, 'exige confirmação');
+    assert.ok(fsx.existsSync(pth.join(base, 'DOCUMENTOS', 'escritura.pdf')), 'nada apagado sem confirmar');
+    const lb = (await call('POST', '/api/memoria/liberar', { itens: cand.filter((c) => c.nome === 'escritura.pdf'), confirmar: true })).j; assert.strictEqual(lb.liberados, 1);
+    assert.ok(!fsx.existsSync(pth.join(base, 'DOCUMENTOS', 'escritura.pdf')), 'cópia local removida');
+    assert.ok(fsx.existsSync(pth.join(nuv, NOME, 'atual', 'IMOVEIS', cod, 'DOCUMENTOS', 'escritura.pdf')), 'original na nuvem preservado');
+    await call('POST', '/api/backup/agora'); assert.ok(fsx.existsSync(pth.join(nuv, NOME, 'atual', 'IMOVEIS', cod, 'DOCUMENTOS', 'escritura.pdf')), 'novo backup NÃO apaga o que só está na nuvem');
+    // foto liberada continua aparecendo (vem da nuvem)
+    const fnome = store.data.imoveis.find((x) => x.id === imM.id).fotos[0];
+    const candF = (await call('GET', '/api/memoria/liberar')).j.candidatos.filter((c) => c.categoria === 'foto'); assert.ok(candF.length);
+    await call('POST', '/api/memoria/liberar', { itens: candF, confirmar: true });
+    assert.ok(!fsx.existsSync(pth.join(dir, 'fotos', imM.id, fnome))); const fr = await fetch(`http://127.0.0.1:${port}/api/foto/${imM.id}/${fnome}?t=${store.token}`); assert.strictEqual(fr.status, 200, 'foto só na nuvem ainda abre');
+    store.setConfig({ backup: { pasta: '', externo: '' } });
+  }
   const as2 = (await call('POST', '/api/assistente', { mensagem: 'marca visita amanhã' })).j;
   assert.strictEqual(as2.propostas[0].estado, 'pendente');
   assert.strictEqual((await call('GET', '/api/agenda')).j.eventos.some((e) => e.titulo === 'Visita teste IA'), false, 'nada acontece sem permissão');

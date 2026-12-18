@@ -56,6 +56,10 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
   const agenda = new Agenda(store);
   const fin = new Financas(store);
   const bk = new Backup(store, dataDir);
+  const mem = new (require('./memoria_gbi').MemoriaGbi)(store, dataDir, require('./backup').NOME); act.mem = mem;
+  imv.nuvem = (id, nome) => mem.nuvemPath(id, nome);
+  for (const nome of ['save', 'addFoto', 'addVideo', 'delFoto', 'delVideo']) { const f = imv[nome].bind(imv); imv[nome] = (...a) => { const r = f(...a); try { mem.organizarTodos(); } catch (e) { /* organização é extra */ } return r; }; }
+  try { mem.organizarTodos(); mem.avisarSeCheio(); } catch (e) { /* ok */ }
   const lic = new Licenca(dataDir, { fetchImpl, ...(licOpts || {}) });
   const mascara = (v) => (v ? '••••' + String(v).slice(-4) : '');
   act.ferramentas = require('./ferramentas').criar({ store, act, imv, agenda });
@@ -120,6 +124,8 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         if (url.pathname.endsWith('.csv')) { res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="fluxo-de-caixa.csv"' }); return res.end(F.csv(q.get('de'), q.get('ate'), q.get('conta'))); }
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(require('./financas').relatorioHtml(F.fluxo(q.get('de'), q.get('ate'), q.get('conta')), store.config));
       }
+      const md = /^\/api\/doc\/([\w-]+)\/(.+)$/.exec(url.pathname);
+      if (req.method === 'GET' && md) { if (url.searchParams.get('t') !== store.token) { res.writeHead(401); return res.end(); } const i = imv.get(md[1]); const fp = i && mem.docPath(i, decodeURIComponent(md[2])); if (!fp) { res.writeHead(404); return res.end(); } res.writeHead(200, { 'content-type': /\.pdf$/i.test(fp) ? 'application/pdf' : /\.txt$/i.test(fp) ? 'text/plain; charset=utf-8' : 'application/octet-stream', 'content-disposition': 'inline; filename*=UTF-8\'\'' + encodeURIComponent(path.basename(fp)) }); return fs.createReadStream(fp).pipe(res); }
       const mv = /^\/api\/video\/([\w-]+)\/([\w.]+)$/.exec(url.pathname);
       if (req.method === 'GET' && mv) { // vídeo do imóvel, com suporte a avançar/voltar (Range)
         if (url.searchParams.get('t') !== store.token) { res.writeHead(401); return res.end(); }
@@ -236,6 +242,20 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         return json(res, 200, { foto: store.config.aparencia.foto });
       }
       if (m === 'DELETE' && p === '/api/aparencia/foto') { try { fs.unlinkSync(path.join(dataDir, 'perfil.jpg')); } catch (e) {} store.config.aparencia.foto = 0; store.save(); return json(res, 200, { ok: true }); }
+      let mi;
+      if (m === 'GET' && p === '/api/memoria/status') return json(res, 200, { ...mem.avisarSeCheio(), config: mem.cfg, imoveisLista: store.data.imoveis.map((i) => ({ id: i.id, codigo: mem.codigo(i), titulo: i.titulo })) });
+      if (m === 'POST' && p === '/api/memoria/config') { const b = await body(req); store.setConfig({ armazenamento: b.armazenamento || {}, backup: { externo: typeof b.externo === 'string' ? b.externo : undefined } }); return json(res, 200, mem.espaco()); }
+      if (m === 'POST' && p === '/api/memoria/organizar') return json(res, 200, { imoveis: mem.organizarTodos() });
+      if (m === 'POST' && p === '/api/memoria/buscar') { const b = await body(req); return json(res, 200, { achados: mem.buscar(String(b.q || ''), { limite: 12 }) }); }
+      if (m === 'GET' && p === '/api/memoria/unidades') { const u = []; for (const l of 'DEFGHIJKLMNOPQRSTUVWXYZ') { const r = l + ':/'; try { if (fs.existsSync(r)) u.push(r); } catch (e) { /* sem unidade */ } } return json(res, 200, { unidades: u }); }
+      if (m === 'GET' && p === '/api/memoria/liberar') return json(res, 200, { candidatos: await mem.candidatos() });
+      if (m === 'POST' && p === '/api/memoria/liberar') { const b = await body(req); return json(res, 200, await mem.liberar(b.itens, b.confirmar)); }
+      if (m === 'POST' && p === '/api/memoria/manter') { const b = await body(req); const l = new Set(mem.cfg.manterOffline); if (b.manter) l.add(String(b.imovelId)); else l.delete(String(b.imovelId)); store.setConfig({ armazenamento: { manterOffline: [...l] } }); return json(res, 200, { ok: true }); }
+      if (m === 'GET' && (mi = /^\/api\/imoveis\/([\w-]+)\/docs$/.exec(p))) { const i = imv.get(mi[1]); if (!i) return json(res, 404, { erro: 'Imóvel não encontrado.' }); return json(res, 200, { docs: mem.docs(i), versoes: mem.versoesDescricao(i), codigo: mem.codigo(i) }); }
+      if (m === 'POST' && (mi = /^\/api\/imoveis\/([\w-]+)\/doc$/.exec(p))) { const i = imv.get(mi[1]); if (!i) return json(res, 404, { erro: 'Imóvel não encontrado.' }); const alvo = mem.novoDoc(i, url.searchParams.get('nome')); const MAX = 5e7; let n = 0, falhou = false;
+        try { await new Promise((ok, no) => { const ws = fs.createWriteStream(alvo.caminho); req.on('data', (c) => { n += c.length; if (n > MAX && !falhou) { falhou = true; ws.destroy(); req.destroy(); no(new Error('Documento grande demais (máximo 50 MB).')); } }); req.pipe(ws); ws.on('finish', ok); ws.on('error', no); req.on('error', no); }); } catch (e) { try { fs.unlinkSync(alvo.caminho); } catch (x) { /* ok */ } throw e; }
+        return json(res, 200, { docs: mem.docs(i) }); }
+      if (m === 'DELETE' && (mi = /^\/api\/imoveis\/([\w-]+)\/doc\/(.+)$/.exec(p))) { const i = imv.get(mi[1]); if (!i) return json(res, 404, { erro: 'Imóvel não encontrado.' }); mem.delDoc(i, decodeURIComponent(mi[2])); return json(res, 200, { docs: mem.docs(i) }); }
       if (m === 'GET' && p === '/api/backup') return json(res, 200, bk.status());
       if (m === 'POST' && p === '/api/backup/pasta') {
         if (!escolherPasta) return json(res, 400, { erro: 'Escolher pasta só funciona no programa instalado. Cole o caminho da pasta.' });
@@ -329,7 +349,6 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'GET' && p === '/api/imoveis') return json(res, 200, { imoveis: imv.list(), tipos: TIPOS_IMOVEL, status: STATUS_IMOVEL });
       if (m === 'POST' && p === '/api/imoveis') return json(res, 200, { imovel: imv.save(await body(req)) });
       if (m === 'DELETE' && /^\/api\/imoveis\/[\w-]+$/.test(p)) return json(res, 200, { ok: imv.remove(decodeURIComponent(p.split('/').pop())) });
-      let mi;
       if (m === 'POST' && (mi = /^\/api\/imoveis\/([\w-]+)\/fotos$/.exec(p))) return json(res, 200, { imovel: imv.addFoto(mi[1], (await body(req, 9e6)).data) });
       if (m === 'POST' && (mi = /^\/api\/imoveis\/([\w-]+)\/video$/.exec(p))) { // envio do arquivo de vídeo (até 300 MB), gravado direto no disco
         const alvo = imv.novoVideo(mi[1], url.searchParams.get('nome')); const MAX = 3e8; let n = 0, falhou = false;
