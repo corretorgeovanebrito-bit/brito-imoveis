@@ -160,7 +160,7 @@ select option{background:var(--card);color:var(--tx)}
 <aside class="side">
  <div class="brand"><img id="hd-img" src="/logo.png" alt="GBI IMOB"></div>
  <nav id="tabs"></nav>
- <div class="sidefoot"><span id="ver"></span><br>Desenvolvido por GBI Solutions</div>
+ <div class="sidefoot"><span id="ver"></span><br><button class="b sm" id="ver-up" style="margin:6px 0">Verificar atualização</button><br>Desenvolvido por GBI Solutions</div>
 </aside>
 <main>
 <header class="top"><div class="pill" id="top-tit">GBI IMOB</div><button class="user" id="us-btn" title="Meu perfil"><span class="av" id="us-av"></span><span class="ut"><b id="us-nome">Meu perfil</b><small id="us-func">Administrador</small></span><span class="chev">›</span></button></header>
@@ -661,6 +661,7 @@ function savedList(){const box=$("s-saved");if(!buscas.length){box.replaceChildr
   h("button",{class:"b sm",onclick:async()=>{await api("DELETE","/api/buscas/"+encodeURIComponent(b.id));load()}},"Excluir")))) }
 
 function render(){
+ $("ver-up").onclick=()=>{tab="cfg";render();scrollTo(0,0);upVerificar()};
  $("us-btn").onclick=()=>{tab="cfg";render();scrollTo(0,0)};
  $("tabs").replaceChildren(...[["ia","Assistente"],["leads","Interessados"],["parc","Parceiros"],["scan","Busca"],["cart","Carteira"],["imv","Imóveis"],["ag","Agenda"],["fin","Finanças"],["red","Redes"],["match","Combinações"],["ctr","Contratos"],...((typeof LIC!=="undefined"&&LIC.admin)?[["lic","Licenças"]]:[]),["cfg","Configurações"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(tab===k),onclick:()=>{tab=k;render();scrollTo(0,0)}},ico(k),h("span",null,t),k==="match"&&nMatch?h("span",{class:"n"},nMatch):null)));
  {const sel=document.querySelector("#tabs button[aria-selected=true] span:not(.n):not(.ic)");if(sel)$("top-tit").textContent=sel.textContent}
