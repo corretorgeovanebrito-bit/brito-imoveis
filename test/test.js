@@ -400,7 +400,7 @@ function fakeFetch(url, opts) {
   await new Promise((r) => setTimeout(r, 1500));
   const msgs = out.trim().split('\n').map((l) => JSON.parse(l));
   assert.strictEqual(msgs.find((m) => m.id === 1).result.serverInfo.name, 'brito-imoveis');
-  assert.strictEqual(msgs.find((m) => m.id === 2).result.tools.length, 15);
+  assert.strictEqual(msgs.find((m) => m.id === 2).result.tools.length, 17);
   assert.ok(msgs.find((m) => m.id === 3).result.content[0].text.includes('João Silva'));
   assert.ok(msgs.find((m) => m.id === 4).result.content[0].text.includes('Maria'));
   assert.ok(!msgs.some((m) => m.id === undefined), 'notificação não deve ter resposta');
@@ -528,6 +528,20 @@ function fakeFetch(url, opts) {
     assert.strictEqual((await call('DELETE', '/api/financas/anexo/' + lid + '/' + an.j.anexo.id)).j.ok, true);
     assert.strictEqual((await fetch(base + '/financas-arquivo/' + lid + '/' + an.j.anexo.id + '?t=' + store.token)).status, 404);
     const ctx = (await call('POST', '/api/financas/ia', { pergunta: 'resumo do período', de: '2026-03-01', ate: '2026-03-31' })).status; assert.strictEqual(ctx, 200);
+  }
+
+  // ---- recibo, comando de estudo para IAs ----
+  {
+    const { porExtenso } = require('../core/recibo');
+    assert.strictEqual(porExtenso(1500), 'mil e quinhentos reais'); assert.strictEqual(porExtenso(2300.75), 'dois mil e trezentos reais e setenta e cinco centavos');
+    const base = 'http://127.0.0.1:' + port;
+    const rc = await (await fetch(base + '/financas-recibo?t=' + store.token + '&valor=3500&pagador=' + encodeURIComponent('João Silva') + '&referente=comiss%C3%A3o')).text();
+    assert.ok(rc.includes('RECIBO') && rc.includes('três mil e quinhentos reais') && rc.includes('João Silva') && rc.includes('58.786.306/0001-03'));
+    const cp = await (await fetch(base + '/financas-recibo?t=' + store.token + '&valor=100&tipo=comprovante')).text(); assert.ok(cp.includes('sem valor fiscal'));
+    assert.strictEqual((await fetch(base + '/financas-recibo?t=' + store.token + '&valor=0')).status, 400);
+    assert.strictEqual((await fetch(base + '/financas-recibo?t=x&valor=10')).status, 401);
+    const xss = await (await fetch(base + '/financas-recibo?t=' + store.token + '&valor=10&pagador=' + encodeURIComponent('<script>x</script>'))).text(); assert.ok(!xss.includes('<script>x'));
+    const mi = (await call('GET', '/api/manual-ia')).j.texto; assert.ok(mi.includes('bm_caixa_lancar') && mi.includes('Esta plataforma é especializada exclusivamente'));
   }
 
   // ---- extensão do Claude Desktop (.mcpb) ----

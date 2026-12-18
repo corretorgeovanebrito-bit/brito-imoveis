@@ -94,6 +94,12 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-cache' });
         return res.end(fs.readFileSync(path.join(uiDir, 'logo.png')));
       }
+      if (req.method === 'GET' && url.pathname === '/financas-recibo') {
+        if (url.searchParams.get('t') !== store.token) { res.writeHead(401); return res.end(); }
+        const q = Object.fromEntries(url.searchParams);
+        try { const html = require('./recibo').reciboHtml(q, store.config); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(html); }
+        catch (e) { res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' }); return res.end(e.message); }
+      }
       const fa = /^\/financas-arquivo\/([\w-]+)\/([\w.-]+)$/.exec(url.pathname);
       if (req.method === 'GET' && fa) {
         if (url.searchParams.get('t') !== store.token) { res.writeHead(401); return res.end(); }
@@ -233,6 +239,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'POST' && p === '/api/financas/guardar') return json(res, 200, { resumo: fin.guardar(await body(req)) });
       if (m === 'POST' && p === '/api/financas/meta') return json(res, 200, { meta: fin.metaSalvar(await body(req)) });
       if (m === 'POST' && p === '/api/financas/ia') { const b = await body(req); return json(res, 200, await act.financasIA(b.pergunta, fin.contextoIA(b.de, b.ate))); }
+      if (m === 'GET' && p === '/api/manual-ia') return json(res, 200, { texto: require('./manualia').manualIA(store.config) });
       if (m === 'POST' && p === '/api/financas/anotar') return json(res, 200, await act.financasAnotar((await body(req)).texto, fin));
       if (m === 'GET' && p === '/api/financas/fluxo') return json(res, 200, fin.fluxo(url.searchParams.get('de'), url.searchParams.get('ate'), url.searchParams.get('conta')));
       if (m === 'POST' && p === '/api/financas/anexo') { const b = await body(req, 12e6); return json(res, 200, { anexo: fin.anexoAdd(b.lancId, b.nome, b.dados) }); }

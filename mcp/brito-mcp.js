@@ -84,6 +84,12 @@ const TOOLS = [
   { name: 'bm_mensagem', description: 'Escreve uma mensagem de abordagem para um cliente/lead e devolve o link do WhatsApp já com o texto. NÃO envia: o corretor abre o link e aperta enviar.',
     inputSchema: { type: 'object', required: ['nome'], properties: { nome: { type: 'string' }, instrucao: { type: 'string', description: 'o que a mensagem deve dizer' } } },
     run: (a) => api('POST', '/api/mensagem', a) },
+  { name: 'bm_caixa_lancar', description: 'Lança uma entrada ou saída no fluxo de caixa (Finanças). Use quando o corretor disser quanto recebeu ou gastou. A data e a hora vêm do relógio do computador se você não informar.',
+    inputSchema: { type: 'object', required: ['tipo', 'valor'], properties: { tipo: { type: 'string', enum: ['entrada', 'saida'] }, valor: { type: 'number', description: 'em reais' }, data: { type: 'string', description: 'AAAA-MM-DD' }, categoria: { type: 'string', description: 'entrada: comissao, aluguel_recebido, salario, outros. saída: moradia, alimentacao, transporte, saude, educacao, lazer, anuncios, combustivel, taxas_creci, contador, impostos, outros' }, descricao: { type: 'string' }, conta: { type: 'string', enum: ['empresa', 'pessoal'] } } },
+    run: (a) => api('POST', '/api/financas/lancamento', a) },
+  { name: 'bm_caixa_fluxo', description: 'Relatório do fluxo de caixa de um período: saldo inicial, entrou, saiu, saldo final, dia a dia e por categoria.',
+    inputSchema: { type: 'object', properties: { de: { type: 'string', description: 'AAAA-MM-DD' }, ate: { type: 'string', description: 'AAAA-MM-DD' }, conta: { type: 'string', enum: ['todas', 'empresa', 'pessoal'] } } },
+    run: (a) => api('GET', '/api/financas/fluxo' + qs(a)) },
 ];
 
 const send = (o) => process.stdout.write(JSON.stringify(o) + '\n');

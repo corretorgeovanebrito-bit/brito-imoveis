@@ -351,6 +351,18 @@ select option{background:var(--card);color:var(--tx)}
   <div class="mu" style="margin-top:8px">Comissão rápida: valor do negócio × %</div>
   <div class="grid" style="margin-top:4px"><div><label for="cm-v">Valor do negócio (R$)</label><input id="cm-v" inputmode="decimal" placeholder="500000"></div><div><label for="cm-p">Comissão (%)</label><input id="cm-p" inputmode="decimal" placeholder="6"></div></div>
   <div class="mu" id="cm-r" style="margin-top:4px"></div></div>
+ <div class="card"><b>Recibo e comprovante</b>
+  <div class="mu" style="margin-top:4px">Gera o documento pronto para imprimir ou salvar em PDF, com o valor por extenso e os dados da sua imobiliária. Não é nota fiscal (essa só a prefeitura emite).</div>
+  <div class="grid" style="margin-top:8px">
+   <div><label for="rc-tipo">Documento</label><select id="rc-tipo"><option value="recibo">Recibo (recebi de...)</option><option value="comprovante">Comprovante de serviço (sem valor fiscal)</option></select></div>
+   <div><label for="rc-valor">Valor (R$)</label><input id="rc-valor" inputmode="decimal" placeholder="0,00"></div>
+   <div><label for="rc-pag">Nome de quem pagou</label><input id="rc-pag"></div>
+   <div><label for="rc-doc">CPF ou CNPJ (opcional)</label><input id="rc-doc"></div>
+   <div><label for="rc-data">Data</label><input id="rc-data" type="date"></div>
+   <div><label for="rc-emi">Quem assina</label><select id="rc-emi"><option value="empresa">A imobiliária</option><option value="pessoal">Eu, pessoa física</option></select></div>
+  </div>
+  <div style="margin-top:8px"><label for="rc-ref">Referente a</label><input id="rc-ref" placeholder="Ex.: comissão pela venda do sítio da Dona Lúcia"></div>
+  <div class="row" style="margin-top:8px"><button class="b p" id="rc-go">Gerar e imprimir</button></div></div>
  <div class="card"><b>Novo lançamento</b>
   <div class="grid" style="margin-top:8px">
    <div><label for="fn-tipo">Tipo</label><select id="fn-tipo"><option value="entrada">Entrada (dinheiro que entrou)</option><option value="saida">Saída (gasto)</option></select></div>
@@ -582,6 +594,12 @@ select option{background:var(--card);color:var(--tx)}
   <b>Página de captação</b>
   <div class="mu" style="margin-top:6px">Gera uma página "Quer vender, comprar ou alugar?" com a sua logo. A pessoa preenche, autoriza o contato e o WhatsApp abre com tudo escrito, no seu número. Publique onde quiser (site, link na bio, anúncio). Use o botão abaixo depois de salvar o WhatsApp da imobiliária.</div>
   <div class="row" style="margin-top:8px"><button class="b" id="cap-go">Baixar página de captação</button></div>
+ </div>
+ <div class="card">
+  <b>Ensinar outra IA a usar o programa</b>
+  <div class="mu" style="margin-top:6px">Para ChatGPT, Muse ou qualquer IA: copie este comando e cole nas instruções dela (ou no início de uma conversa). Ele explica o que o programa faz, as regras e os limites.</div>
+  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="b p" id="mi-copy">Copiar comando de estudo</button><button class="b" id="mi-down">Baixar como arquivo (.txt)</button></div>
+  <div class="mu" style="margin-top:8px">Para o <b>programa usar</b> ChatGPT ou Muse (busca, legendas, contratos), conecte a chave no cartão "Conectar a IA", na aba Assistente.</div>
  </div>
  <div class="card">
   <b>Conectar ao Claude (sem chave de API)</b>
@@ -945,7 +963,7 @@ async function fnRender(){fxRender();
  const L=FN.lancamentos;
  $("fn-lista").replaceChildren(...(L.length?L.map(l=>h("div",{class:"row",style:"margin:6px 0;justify-content:space-between;gap:8px"},
   h("div",null,h("b",{style:"color:"+(l.tipo==="saida"?"var(--q)":"var(--ac)")},(l.tipo==="saida"?"− ":"+ ")+brl(l.valor)),h("span",{class:"mu"}," · "+fdata(l.data)+" · "+(FCAT[l.categoria]||l.categoria)+(l.hora?" "+l.hora:"")+" · "+(l.conta==="pessoal"?"pessoal":"imobiliária")+(l.imposto?" · imposto "+brl(l.imposto):"")),l.descricao?h("div",{class:"mu"},l.descricao):null,...(l.anexos||[]).map(a=>h("div",{class:"row",style:"gap:6px"},h("a",{href:"/financas-arquivo/"+l.id+"/"+a.id+"?t="+encodeURIComponent(TOKEN),target:"_blank",class:"mu"},"📎 "+a.nome),h("button",{class:"b sm",onclick:async()=>{if(!confirm("Remover este arquivo?"))return;await api("DELETE","/api/financas/anexo/"+l.id+"/"+a.id);fnRender()}},"×")))),
-  h("div",{class:"row"},l.sugestao?h("button",{class:"b sm p",onclick:()=>fnSug(l)},"Dividir"):null,h("button",{class:"b sm",title:"Guardar nota fiscal ou recibo",onclick:()=>fnAnexar(l)},"📎 Nota"),h("button",{class:"b sm",onclick:async()=>{if(!confirm("Apagar este lançamento?"))return;await api("DELETE","/api/financas/lancamento/"+l.id);fnRender()}},"Apagar")))):[h("div",{class:"mu"},"Nenhum lançamento neste período.")]));
+  h("div",{class:"row"},l.sugestao?h("button",{class:"b sm p",onclick:()=>fnSug(l)},"Dividir"):null,h("button",{class:"b sm",title:"Guardar nota fiscal ou recibo",onclick:()=>fnAnexar(l)},"📎 Nota"),l.tipo==="entrada"?h("button",{class:"b sm",title:"Gerar recibo deste lançamento",onclick:()=>{$("rc-valor").value=String(l.valor).replace(".",",");$("rc-ref").value=l.descricao||"";$("rc-data").value=l.data;$("rc-pag").focus();$("rc-pag").scrollIntoView({behavior:"smooth",block:"center"});toast("Preencha quem pagou e clique em Gerar")}},"🧾 Recibo"):null,h("button",{class:"b sm",onclick:async()=>{if(!confirm("Apagar este lançamento?"))return;await api("DELETE","/api/financas/lancamento/"+l.id);fnRender()}},"Apagar")))):[h("div",{class:"mu"},"Nenhum lançamento neste período.")]));
  $("fn-metas").replaceChildren(...(r.metas.length?r.metas.map(m=>h("div",{style:"margin:8px 0"},h("div",{class:"row",style:"justify-content:space-between"},h("b",null,m.nome),h("span",{class:"mu"},brl(m.guardado)+" de "+brl(m.alvo)+" · falta "+brl(m.falta)+(m.prazo?" · até "+fdata(m.prazo):""))),
   h("div",{style:"height:10px;border-radius:9px;background:var(--ac2);overflow:hidden;margin:4px 0"},h("div",{style:"height:100%;width:"+m.pct+"%;background:linear-gradient(90deg,var(--ac),var(--gold))"})),
   h("button",{class:"b sm",onclick:async()=>{if(!confirm("Remover a meta? O valor guardado vai para a reserva."))return;await api("DELETE","/api/financas/meta/"+m.id);fnRender()}},"Remover"))):[h("div",{class:"mu"},"Você ainda não criou metas.")]));
@@ -986,6 +1004,8 @@ function calcInit(){if($("cal-k").children.length)return;let ex="";const tela=()
   if(k==="C"){ex="";tela();return}
   if(k==="="){try{const r=calcAvalia(ex||"0");ex=String(r).replace(".",",");tela()}catch(e){$("cal-e").textContent="Conta inválida"}return}
   ex+=k;tela()}},k)));
+ $("rc-go").onclick=()=>{if(!$("rc-valor").value.trim())return toast("Informe o valor");const q=new URLSearchParams({t:TOKEN,tipo:$("rc-tipo").value,valor:$("rc-valor").value,pagador:$("rc-pag").value,doc:$("rc-doc").value,referente:$("rc-ref").value,data:$("rc-data").value,emissor:$("rc-emi").value});window.open("/financas-recibo?"+q,"_blank")};
+ $("rc-data").value=isoLocal(new Date());
  $("cal-lanc").onclick=()=>{let v;try{v=calcAvalia(ex||"0")}catch(e){return toast("Termine a conta primeiro (=)")}$("fn-valor").value=String(v).replace(".",",");$("fn-valor").scrollIntoView({behavior:"smooth",block:"center"});toast("Valor passado para o lançamento")};
  const cm=()=>{const v=Number(String($("cm-v").value).replace(",",".")),p=Number(String($("cm-p").value).replace(",","."));$("cm-r").textContent=v>0&&p>0?"Comissão: "+brl(v*p/100):""};$("cm-v").oninput=cm;$("cm-p").oninput=cm}
 function fxBind(){calcInit();fxClock();
@@ -1088,6 +1108,8 @@ function init(){
  $("c-test").onclick=async()=>{try{const j=await api("POST","/api/testar-ia");toast("IA respondeu: "+j.resposta)}catch(e){toast(e.message)}};
  $("c-mcp").value=JSON.stringify({mcpServers:{"brito-imoveis":{command:"node",args:["CAMINHO\\brito-imoveis\\mcp\\brito-mcp.js"]}}},null,2);
  $("c-mcpcopy").onclick=()=>copy($("c-mcp").value);
+ $("mi-copy").onclick=async()=>{try{copy((await api("GET","/api/manual-ia")).texto)}catch(e){toast(e.message)}};
+ $("mi-down").onclick=async()=>{try{const t=(await api("GET","/api/manual-ia")).texto,a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/plain;charset=utf-8"}));a.download="GBI-IMOB-comando-de-estudo.txt";document.body.append(a);a.click();a.remove()}catch(e){toast(e.message)}};
  $("c-mcpb").onclick=()=>{const a=document.createElement("a");a.href="/gbi-imob.mcpb?t="+encodeURIComponent(TOKEN);a.download="GBI-IMOB.mcpb";document.body.append(a);a.click();a.remove();toast("Baixando a extensão...")};
  licCarregar().then(()=>api("GET","/api/estado")).then(s=>{TIPOS=s.tipos;const t=Object.entries(TIPOS);sel("s-tipo",t,"quer_comprar");sel("f-tipo",t,"quer_comprar");return load()}).catch(e=>toast(e.message));
  upRefresh();setInterval(upRefresh,60000);setInterval(()=>{api("GET","/api/avisos").then(j=>{if(j.avisos.filter(a=>!a.lido).length!==avisos.filter(a=>!a.lido).length)load()}).catch(()=>{})},60000)}

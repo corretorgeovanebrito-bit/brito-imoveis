@@ -96,3 +96,9 @@ Em Configurações → "Conectar ao Claude" há o botão **Baixar extensão**. O
 - **Data e hora:** vêm do relógio do computador e ficam gravadas em cada lançamento.
 - **Notas fiscais e recibos:** botão "📎 Nota" em cada lançamento (PDF, foto, XML ou TXT, até 8 MB). Ficam só no computador, na pasta `notas` dos dados do programa, e não vão para o backup na nuvem.
 - **Calculadora** e cálculo rápido de comissão (valor × %).
+
+## Recibo, comprovante e comando de estudo
+
+- Em Finanças: **Recibo e comprovante** (valor por extenso, dados da imobiliária, imprimir ou salvar em PDF). Não é nota fiscal, que só a prefeitura/SEFAZ emite. O comprovante sai marcado "sem valor fiscal".
+- Em Configurações: **Ensinar outra IA a usar o programa**. Copie o comando e cole nas instruções do ChatGPT, Muse ou outra IA.
+- O conector do Claude agora também lança e consulta o caixa (`bm_caixa_lancar`, `bm_caixa_fluxo`).
