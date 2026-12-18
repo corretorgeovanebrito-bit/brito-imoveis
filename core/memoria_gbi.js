@@ -15,7 +15,8 @@ const sha = (f) => new Promise((ok, no) => { const h = crypto.createHash('sha256
 
 class MemoriaGbi {
   constructor(store, dir, nomeBackup) { this.store = store; this.dir = dir; this.nomeBackup = nomeBackup; this.raizM = path.join(dir, 'MEMORIA'); this.raizI = path.join(dir, 'IMOVEIS'); this.fotos = path.join(dir, 'fotos'); this.diaAviso = ''; }
-  get cfg() { const c = this.store.config; c.armazenamento = Object.assign({ aviso: 70, atencao: 85, critico: 95, manterOffline: [] }, c.armazenamento || {}); return c.armazenamento; }
+  get cfg() { const c = this.store.config; const a = c.armazenamento = Object.assign({ aviso: 60, atencao: 75, elevado: 85, critico: 90, manterOffline: [] }, c.armazenamento || {}); if (a.aviso === 70 && a.atencao === 85 && a.critico === 95 && a.elevado == null) { a.aviso = 60; a.atencao = 75; a.elevado = 85; a.critico = 90; } if (a.elevado == null) a.elevado = Math.min(a.critico - 1, Math.max(a.atencao + 1, 85)); return a; }
+  _statfs() { return fs.statfsSync(this.dir); }
 
   // ---------- conversas ----------
   registrar(turno) { // {origem:'ia'|'robo'|'voz'|'texto', usuario, msg, resposta, estado, tela, links}
@@ -65,7 +66,9 @@ class MemoriaGbi {
   // ---------- documentos ----------
   novoDoc(i, nomeOriginal) { if (!DOC_EXT.test(nomeOriginal || '')) throw new Error('Use PDF, Word, Excel, TXT ou imagem.'); const limpo = String(nomeOriginal).replace(/[^\w.\- À-ÿ]/g, '_').slice(-80); const d = path.join(this.pasta(i), 'DOCUMENTOS'); fs.mkdirSync(d, { recursive: true }); let nome = limpo, n = 1; while (fs.existsSync(path.join(d, nome))) nome = (n++) + '_' + limpo; return { caminho: path.join(d, nome), nome }; }
   docs(i) { const d = path.join(this.pasta(i), 'DOCUMENTOS'); try { return fs.readdirSync(d).map((f) => ({ nome: f, bytes: fs.statSync(path.join(d, f)).size })); } catch (e) { return []; } }
-  docPath(i, nome) { const p = path.join(this.pasta(i), 'DOCUMENTOS', path.basename(nome || '')); return fs.existsSync(p) ? p : null; }
+  docPath(i, nome) { const n = path.basename(nome || ''); const p = path.join(this.pasta(i), 'DOCUMENTOS', n); if (fs.existsSync(p)) return p; const b = this.store.config.backup || {};
+    for (const base of [b.pasta, b.externo]) { if (!base) continue; const q = path.join(base, this.nomeBackup, 'atual', 'IMOVEIS', this.codigo(i), 'DOCUMENTOS', n); if (fs.existsSync(q)) return q; }
+    const e = (this.store.data.indiceArquivos || []).find((x) => x.imovelId === i.id && x.nome === n && x.categoria === 'documento'); if (e) for (const d of Object.values(e.destinos)) if (fs.existsSync(d.caminho)) return d.caminho; return null; }
   delDoc(i, nome) { const p = this.docPath(i, nome); if (!p) throw new Error('Documento não encontrado.'); fs.unlinkSync(p); this.store.addAviso && 0; return true; }
 
   // ---------- catálogo e espaço ----------
@@ -82,18 +85,49 @@ class MemoriaGbi {
     return out;
   }
   espaco() { // disco, categorias, alertas
-    let total = 0, livre = 0; try { const s = fs.statfsSync(this.dir); total = s.blocks * s.bsize; livre = s.bavail * s.bsize; } catch (e) { /* sistema sem statfs */ }
+    let total = 0, livre = 0; try { const s = this._statfs(); total = s.blocks * s.bsize; livre = s.bavail * s.bsize; } catch (e) { /* sistema sem statfs */ }
     const im = this.store.data.imoveis; const fotoB = 0; void fotoB;
     let fb = 0, vb = 0, nf = 0, nv = 0; for (const i of im) { for (const f of i.fotos || []) { try { fb += fs.statSync(path.join(this.fotos, path.basename(i.id), f)).size; nf++; } catch (e) { /* liberado */ } } for (const v of i.videos || []) { try { vb += fs.statSync(path.join(this.fotos, path.basename(i.id), v)).size; nv++; } catch (e) { /* liberado */ } } }
     const docsB = tamDir(this.raizI) - 0; const nd = im.reduce((s, i) => s + this.docs(i).length, 0);
     const conv = tamDir(path.join(this.raizM)); const nc = this._arquivos('CONVERSAS').reduce((s, f) => s + fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).length, 0);
     const bd = this.store.config.backup && this.store.config.backup.pasta ? path.join(this.store.config.backup.pasta, this.nomeBackup) : ''; const bkB = bd ? tamDir(bd) : 0;
     const pct = total ? Math.round((total - livre) / total * 100) : 0; const c = this.cfg;
-    const nivel = pct >= c.critico ? 'critico' : pct >= c.atencao ? 'atencao' : pct >= c.aviso ? 'aviso' : 'ok';
-    const msg = { critico: 'Alerta crítico: o disco está quase cheio. Faça backup e libere espaço agora.', atencao: 'Atenção: o armazenamento está ficando cheio. Recomendamos sincronizar ou fazer backup.', aviso: 'Aviso: o armazenamento já passou do limite preventivo. Considere fazer um backup.', ok: '' }[nivel];
-    return { disco: { totalBytes: total, livreBytes: livre, usadoPct: pct }, nivel, alerta: msg, limites: { aviso: c.aviso, atencao: c.atencao, critico: c.critico }, imoveis: im.length, fotos: nf, videos: nv, documentos: nd, conversas: nc, bytes: { fotos: fb, videos: vb, documentos: docsB, memoria: conv, backups: bkB }, ultimoBackup: (this.store.config.backup || {}).ultimo || '', backupPasta: (this.store.config.backup || {}).pasta || '', externo: (this.store.config.backup || {}).externo || '' };
+    const nivel = pct >= c.critico ? 'critico' : pct >= c.elevado ? 'elevado' : pct >= c.atencao ? 'atencao' : pct >= c.aviso ? 'aviso' : 'ok';
+    const msg = { critico: 'Alerta prioritário: seu espaço de armazenamento está próximo do limite recomendado. Você pode transferir arquivos para um HD externo ou configurar um armazenamento em nuvem.', elevado: 'Armazenamento elevado: para manter o bom funcionamento do GBI IMOB, transfira parte dos arquivos para um HD externo ou para a nuvem.', atencao: 'Atenção: seu armazenamento está ficando cheio. Recomendamos fazer um backup e transferir arquivos antigos.', aviso: 'Seu armazenamento está começando a ficar elevado. Para manter o bom funcionamento do GBI IMOB e evitar problemas futuros, recomendamos transferir parte dos arquivos para outro local de armazenamento.', ok: '' }[nivel];
+    return { disco: { totalBytes: total, livreBytes: livre, usadoPct: pct }, nivel, alerta: msg, limites: { aviso: c.aviso, atencao: c.atencao, elevado: c.elevado, critico: c.critico }, imoveis: im.length, fotos: nf, videos: nv, documentos: nd, conversas: nc, bytes: { fotos: fb, videos: vb, documentos: docsB, memoria: conv, backups: bkB }, ultimoBackup: (this.store.config.backup || {}).ultimo || '', backupPasta: (this.store.config.backup || {}).pasta || '', externo: (this.store.config.backup || {}).externo || '', externoConectado: this.externoConectado(), bytesExterno: this.externoConectado() ? tamDir(path.join(this.store.config.backup.externo, this.nomeBackup)) : 0, bytesChats: tamDir(path.join(this.dir, 'CHATS')), transferencias: (this.store.data.transferencias || []).slice(0, 5) };
   }
-  avisarSeCheio() { try { const e = this.espaco(); const hoje = new Date().toISOString().slice(0, 10); if (e.nivel !== 'ok' && this.diaAviso !== hoje + e.nivel) { this.diaAviso = hoje + e.nivel; this.store.addAviso(e.alerta, e.nivel === 'critico' ? 'erro' : 'info'); } return e; } catch (err) { return null; } }
+  avisarSeCheio() { try { const e = this.espaco(); const hoje = new Date().toISOString().slice(0, 10); if (e.nivel !== 'ok' && this.diaAviso !== hoje + e.nivel) { this.diaAviso = hoje + e.nivel; this.store.addAviso(e.alerta, e.nivel === 'critico' || e.nivel === 'elevado' ? 'erro' : 'info'); } return e; } catch (err) { return null; } }
+
+
+
+  // ---------- HD externo / nuvem: transferir com verificação ----------
+  externoConectado() { const e = (this.store.config.backup || {}).externo; try { return !!e && fs.existsSync(e); } catch (x) { return false; } }
+  destinos() { const b = this.store.config.backup || {}; return { nuvem: { pasta: b.pasta || '', ok: !!b.pasta && fs.existsSync(b.pasta) }, externo: { pasta: b.externo || '', ok: this.externoConectado() } }; }
+  _raiz(destino) { const d = this.destinos()[destino]; if (!d || !d.pasta) throw new Error(destino === 'externo' ? 'Configure o HD externo primeiro.' : 'Configure a pasta da nuvem primeiro.'); if (!d.ok) throw new Error(destino === 'externo' ? 'O HD externo não está conectado. Conecte e tente de novo.' : 'A pasta da nuvem não está acessível agora.'); return path.join(d.pasta, 'GBI IMOB Arquivos'); }
+  interromper() { this._parar = true; }
+  async _copiaSegura(orig, dest) { // copia para .parte, confere tamanho e SHA-256, só então renomeia. O original nunca é tocado.
+    fs.mkdirSync(path.dirname(dest), { recursive: true }); const tmp = dest + '.parte';
+    await new Promise((ok, no) => { const r = fs.createReadStream(orig), w = fs.createWriteStream(tmp); r.on('data', () => { if (this._parar) { r.destroy(); w.destroy(); no(new Error('interrompida')); } }); r.on('error', no); w.on('error', no); w.on('finish', ok); r.pipe(w); });
+    const [a, b] = await Promise.all([sha(orig), sha(tmp)]);
+    if (a !== b || fs.statSync(orig).size !== fs.statSync(tmp).size) { try { fs.unlinkSync(tmp); } catch (e) { /* ok */ } throw new Error('a cópia não confere'); }
+    fs.renameSync(tmp, dest); return a;
+  }
+  async transferir(destino, { imovelId } = {}) {
+    const raiz = this._raiz(destino); this._parar = false; const idx = this.store.data.indiceArquivos = this.store.data.indiceArquivos || []; const r = { destino, copiados: 0, jaExistiam: 0, falhas: [], interrompida: false, bytes: 0 };
+    const cat = (await this.catalogo()).filter((x) => x.local && (!imovelId || x.imovelId === imovelId));
+    for (const x of cat) {
+      if (this._parar) { r.interrompida = true; break; }
+      const pasta = x.categoria === 'foto' ? 'FOTOS' : x.categoria === 'video' ? 'VIDEOS' : 'DOCUMENTOS'; const dest = path.join(raiz, 'IMOVEIS', x.codigo, pasta, x.nome);
+      try {
+        let hash; if (fs.existsSync(dest) && fs.statSync(dest).size === x.bytes && (await sha(dest)) === (hash = await sha(x.caminhoLocal))) r.jaExistiam++; else { hash = await this._copiaSegura(x.caminhoLocal, dest); r.copiados++; r.bytes += x.bytes; }
+        let e = idx.find((i) => i.imovelId === x.imovelId && i.nome === x.nome && i.categoria === x.categoria); if (!e) { e = { imovelId: x.imovelId, codigo: x.codigo, imovel: x.imovel, nome: x.nome, categoria: x.categoria, bytes: x.bytes, destinos: {} }; idx.push(e); }
+        e.sha = hash; e.destinos[destino] = { caminho: dest, quando: new Date().toISOString(), verificado: true };
+      } catch (err) { if (err.message === 'interrompida') { r.interrompida = true; break; } r.falhas.push({ arquivo: x.nome, erro: err.message }); }
+    }
+    const t = this.store.data.transferencias = this.store.data.transferencias || []; t.unshift({ quando: new Date().toISOString(), destino, copiados: r.copiados, falhas: r.falhas.length, interrompida: r.interrompida }); t.length = Math.min(t.length, 30); this.store.save({ semBackup: true });
+    return r;
+  }
+  indice(q) { const k = norm(q || ''); const d = this.destinos(); return (this.store.data.indiceArquivos || []).filter((e) => !k || norm(e.imovel + ' ' + e.nome + ' ' + e.codigo).includes(k)).map((e) => ({ codigo: e.codigo, imovel: e.imovel, nome: e.nome, categoria: e.categoria, bytes: e.bytes, onde: Object.entries(e.destinos).map(([k2, v]) => ({ lugar: k2 === 'externo' ? 'HD externo' : 'Nuvem', caminho: v.caminho, acessivel: d[k2].ok && fs.existsSync(v.caminho) })) })); }
 
   // ---------- liberar espaço (só a cópia local, só se a nuvem tem igual, só com confirmação) ----------
   async candidatos() { const cat = await this.catalogo(); const out = []; for (const x of cat) { if (!x.local || x.manter || x.categoria === 'foto' && false) continue; if (!x.nuvem) continue; const dn = this.destinoNuvem(); const np = x.categoria === 'documento' ? path.join(dn, 'IMOVEIS', x.codigo, 'DOCUMENTOS', x.nome) : path.join(dn, 'fotos', path.basename(x.imovelId), x.nome); let ok = false; try { ok = (await sha(np)) === (await sha(x.caminhoLocal)); } catch (e) { ok = false; } if (ok) out.push({ imovelId: x.imovelId, codigo: x.codigo, imovel: x.imovel, categoria: x.categoria, nome: x.nome, bytes: x.bytes }); }
@@ -105,6 +139,10 @@ class MemoriaGbi {
     this.store.data.execucoes = this.store.data.execucoes || []; this.store.data.execucoes.unshift({ quando: new Date().toISOString(), ferramenta: 'liberar_espaco', estado: 'concluida', detalhe: n + ' cópia(s) locais removidas; originais na nuvem preservados', args: '' }); this.store.save({ semBackup: true });
     return { liberados: n, bytes, arquivos: feitos };
   }
-  nuvemPath(imovelId, nome, categoria = 'foto') { const dn = this.destinoNuvem(); if (!dn) return null; const p = path.join(dn, 'fotos', path.basename(imovelId), path.basename(nome)); return fs.existsSync(p) ? p : null; }
+  nuvemPath(imovelId, nome, categoria = 'foto') {
+    const b = this.store.config.backup || {}; for (const base of [b.pasta, b.externo]) { if (!base) continue; const p = path.join(base, this.nomeBackup, 'atual', 'fotos', path.basename(imovelId), path.basename(nome)); if (fs.existsSync(p)) return p; }
+    const i = this.store.data.imoveis.find((x) => x.id === imovelId); const e = (this.store.data.indiceArquivos || []).find((x) => x.imovelId === imovelId && x.nome === nome); // transferidos pela ferramenta de transferência
+    if (e) for (const d of Object.values(e.destinos)) if (fs.existsSync(d.caminho)) return d.caminho; void i; return null;
+  }
 }
 module.exports = { MemoriaGbi, DOC_EXT, tamDir };

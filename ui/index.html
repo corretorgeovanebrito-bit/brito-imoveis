@@ -270,6 +270,25 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
  <div id="parc"></div>
 </section>
 
+<section id="t-chats" hidden>
+ <div id="ch-wrap">
+  <aside id="ch-side">
+   <button class="b p" id="ch-novo" type="button">＋ Nova conversa</button>
+   <input id="ch-q" placeholder="🔎 Buscar nas conversas" autocomplete="off">
+   <div id="ch-lista"></div>
+   <button class="b sm" id="ch-mais" type="button" hidden>Carregar conversas antigas</button>
+   <div class="row" style="gap:6px;margin-top:8px;flex-wrap:wrap"><a class="b sm" id="ch-exp-todas" href="#" style="text-decoration:none">⬇ Exportar tudo</a></div>
+   <div class="mu" style="font-size:11px;margin-top:8px;line-height:1.4">Conversas <b>gerais</b> (saúde, notícias, viagens…) são apagadas depois de 48 h sem novas mensagens. Conversas sobre <b>imóveis</b> ficam guardadas. Na dúvida, o programa guarda.</div>
+  </aside>
+  <main id="ch-main">
+   <div id="ch-head"><div id="ch-tit" class="b">Nova conversa</div><div class="row" style="gap:6px"><button class="b sm" id="ch-ren" type="button" title="Renomear">✏️</button><button class="b sm" id="ch-imp" type="button" title="Marcar como importante">☆</button><button class="b sm" id="ch-imob" type="button" title="Marcar como conversa imobiliária (nunca apagar)">🏠</button><a class="b sm" id="ch-exp" href="#" title="Exportar esta conversa" style="text-decoration:none">⬇</a><button class="b sm" id="ch-del" type="button" title="Excluir esta conversa">🗑</button></div></div>
+   <div id="ch-info" class="mu"></div>
+   <div id="ch-msgs"></div>
+   <div id="ch-pensa" hidden><span class="dots"><i></i><i></i><i></i></span> <span id="ch-pensa-t">Pensando…</span></div>
+   <div id="ch-foot"><textarea id="ch-txt" rows="1" placeholder="Fale ou escreva para o Gbizinho…"></textarea><button class="b" id="ch-mic" type="button" title="Falar">🎤</button><button class="b p" id="ch-go" type="button" title="Enviar">➤</button></div>
+  </main>
+ </div>
+</section>
 <section id="t-scan" hidden>
  <div class="card"><b style="font-size:17px">1. O que você procura?</b>
   <div class="grid" style="margin-top:8px">
@@ -620,12 +639,14 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
   <div class="mu" id="gm-alerta" style="margin-top:4px;font-weight:600"></div>
   <div id="gm-nums" class="mu" style="margin-top:8px;line-height:1.7"></div>
   <label style="margin-top:10px">Avisar quando o disco chegar a (%)</label>
-  <div class="row" style="gap:6px"><input id="gm-l1" type="number" min="10" max="99" style="width:30%" title="Preventivo"><input id="gm-l2" type="number" min="10" max="99" style="width:30%" title="Atenção"><input id="gm-l3" type="number" min="10" max="99" style="width:30%" title="Crítico"></div>
-  <div class="mu">Preventivo · Atenção · Crítico</div>
+  <div class="row" style="gap:6px"><input id="gm-l1" type="number" min="10" max="99" style="width:22%" title="Informativo"><input id="gm-l2" type="number" min="10" max="99" style="width:22%" title="Atenção"><input id="gm-l4" type="number" min="10" max="99" style="width:22%" title="Elevado"><input id="gm-l3" type="number" min="10" max="99" style="width:22%" title="Prioritário"></div>
+  <div class="mu">Informativo · Atenção · Elevado · Prioritário (padrão 60 · 75 · 85 · 90)</div>
   <label for="gm-ext" style="margin-top:8px">HD externo / pendrive (cópia extra do backup)</label>
   <div class="row"><input id="gm-ext" style="flex:1" placeholder="Ex.: E:\"><button class="b sm" id="gm-un">Detectar</button></div>
   <div class="row" id="gm-uns" style="gap:6px;flex-wrap:wrap;margin-top:4px"></div>
   <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><button class="b p" id="gm-save">Salvar</button><button class="b" id="gm-org">Organizar pastas dos imóveis</button><button class="b" id="gm-lib">Liberar espaço…</button></div>
+  <div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px"><button class="b" id="gm-tx">⇄ Copiar tudo para o HD externo</button><button class="b" id="gm-tn">⇄ Copiar tudo para a nuvem</button><button class="b sm" id="gm-ti" hidden>Interromper</button></div>
+  <div class="mu" id="gm-tr" style="margin-top:6px"></div>
   <div id="gm-libbox" style="margin-top:8px"></div>
   <label style="margin-top:12px">Procurar nas conversas antigas</label>
   <div class="row"><input id="gm-q" style="flex:1" placeholder="Ex.: fazenda 100 alqueires"><button class="b sm" id="gm-ok">Buscar</button></div>
@@ -705,7 +726,7 @@ v.play().catch(()=>{v.muted=true;v.play().catch(fim)});setTimeout(fim,9000)})();
 const TOKEN=document.querySelector('meta[name=bm-token]').content;
 const IMOVEIS=[["qualquer","Qualquer"],["sitio","Sítio"],["fazenda","Fazenda"],["chacara","Chácara"],["casa","Casa"],["apartamento","Apartamento"],["terreno","Terreno"],["comercial","Comercial"]];
 const IM={sitio:"sítio",fazenda:"fazenda",chacara:"chácara",casa:"casa",apartamento:"apartamento",terreno:"terreno",comercial:"comercial",qualquer:"qualquer"};const im=v=>IM[v]||v||"";
-const ICONES={fin:"M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6",lic:"M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4",ia:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",leads:"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",parc:"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",scan:"M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35",cart:"M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2zM16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16",imv:"M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10",ag:"M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM16 2v4M8 2v4M3 10h18",red:"M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98",match:"M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5",ctr:"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8",cfg:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"};
+const ICONES={chats:"M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H8l-4 4V5a1 1 0 0 1 1-1z",fin:"M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6",lic:"M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4",ia:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",leads:"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",parc:"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",scan:"M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35",cart:"M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2zM16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16",imv:"M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10",ag:"M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM16 2v4M8 2v4M3 10h18",red:"M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98",match:"M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5",ctr:"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8",cfg:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"};
 function ico(k){const e=document.createElement("span");e.className="ic";e.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(ICONES[k]||"")+'"/></svg>';return e}
 const REDES=[["facebook","Facebook"],["instagram","Instagram"],["tiktok","TikTok"],["linkedin","LinkedIn"],["youtube","YouTube"],["portais","Portais (OLX, ZAP, VivaReal...)"]];
 const LANGS=[["pt","Português"],["en","Inglês"],["es","Espanhol"]];
@@ -826,9 +847,9 @@ function render(){renderBase();facilita()}
 function renderBase(){
  $("ver-up").onclick=()=>{tab="cfg";render();scrollTo(0,0);upVerificar()};
  $("us-btn").onclick=()=>{tab="cfg";render();scrollTo(0,0)};
- $("tabs").replaceChildren(...[["ia","Assistente"],["scan","Busca"],["cart","Carteira"],["ag","Agenda"],["fin","Finanças"],["red","Redes"],["ctr","Contratos"],...((typeof LIC!=="undefined"&&LIC.admin)?[["lic","Licenças"]]:[]),["cfg","Configurações"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(tab===k||(k==="cart"&&(tab==="imv"||tab==="parc"||tab==="leads"))||(k==="scan"&&tab==="match")),onclick:()=>{tab=k;render();scrollTo(0,0)}},ico(k),h("span",null,t),k==="scan"&&nMatch?h("span",{class:"n"},nMatch):null)));
+ $("tabs").replaceChildren(...[["ia","Assistente"],["chats","Conversas"],["scan","Busca"],["cart","Carteira"],["ag","Agenda"],["fin","Finanças"],["red","Redes"],["ctr","Contratos"],...((typeof LIC!=="undefined"&&LIC.admin)?[["lic","Licenças"]]:[]),["cfg","Configurações"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(tab===k||(k==="cart"&&(tab==="imv"||tab==="parc"||tab==="leads"))||(k==="scan"&&tab==="match")),onclick:()=>{tab=k;render();scrollTo(0,0)}},ico(k),h("span",null,t),k==="scan"&&nMatch?h("span",{class:"n"},nMatch):null)));
  {const sel=document.querySelector("#tabs button[aria-selected=true] span:not(.n):not(.ic)");if(sel)$("top-tit").textContent=sel.textContent}
- for(const k of["ia","leads","parc","scan","cart","match","imv","ag","fin","red","ctr","lic","cfg"])$("t-"+k).hidden=tab!==k;
+ for(const k of["ia","chats","leads","parc","scan","cart","match","imv","ag","fin","red","ctr","lic","cfg"])$("t-"+k).hidden=tab!==k;
  const novos=avisos.filter(a=>!a.lido);
  const upAviso=["disponivel","pronta"].includes(UP.estado)?[h("div",{class:"av"},h("div",null,"⬆️ "+(UP.estado==="pronta"?"Atualização pronta para instalar.":"Nova versão "+UP.versao+" disponível.")),h("div",{class:"row",style:"margin-top:6px"},h("button",{class:"b p sm",onclick:()=>{tab="cfg";render();upAgir()}},UP.estado==="pronta"?"Reiniciar e atualizar":"Atualizar agora")))]:[];
  $("banner").replaceChildren(...upAviso,...(novos.length?[h("div",{class:"av"},...novos.slice(0,5).map(a=>h("div",null,"🔔 "+a.texto,...(a.acoes||[]).map(x=>h("a",{class:"b sm",href:x.url,target:"_blank",rel:"noopener",style:"margin-left:6px"},x.texto)))),h("div",{class:"row",style:"margin-top:6px"},h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/avisos/lidos");load()}},"Marcar como lidos")))]:[]));
@@ -839,7 +860,7 @@ function renderBase(){
  if(tab==="parc"){const f=$("pa-f").value;const L=recs.filter(r=>isParc(r)&&!r.descartado&&(!f||(r.parceria||"possivel")===f));$("parc").replaceChildren(...(L.length?L.map(r=>card(r)):[h("div",{class:"card mu"},"Nenhum parceiro ainda. A busca traz corretores que procuram imóvel para cliente, e você também pode adicionar acima.")]))}
  if(tab==="cart"){const fx=$("cl-faixa").value;const L=segmentos("cart",recs.filter(r=>r.origem!=="varredura"&&!isParc(r)&&(!fx||(r.nota&&r.nota.f)===fx)));$("cart").replaceChildren(...(L.length?L.map(r=>card(r,true)):[h("div",{class:"card mu"},"Carteira vazia. Cadastre clientes e imóveis acima.")]))}
  if(tab==="scan")savedList();
- if(tab==="match")renderMatch();if(tab==="ctr")ctrInit();if(tab==="imv")ivRender();if(tab==="red")rdRender();if(tab==="ag")agRender();if(tab==="fin")fnRender();if(tab==="scan")mbBind();if(tab==="cfg")cfgExtras();if(tab==="lic")licAdmin();if(tab==="ia"){asInit();if(window.CFG&&CFG.assistente)$("as-modo").value=CFG.assistente.modo}}
+ if(tab==="chats")chInit();if(tab==="match")renderMatch();if(tab==="ctr")ctrInit();if(tab==="imv")ivRender();if(tab==="red")rdRender();if(tab==="ag")agRender();if(tab==="fin")fnRender();if(tab==="scan")mbBind();if(tab==="cfg")cfgExtras();if(tab==="lic")licAdmin();if(tab==="ia"){asInit();if(window.CFG&&CFG.assistente)$("as-modo").value=CFG.assistente.modo}}
 
 async function renderMatch(){const box=$("match");let m;try{m=await api("GET","/api/cruzamentos"+mq())}catch(e){box.replaceChildren(h("div",{class:"card mu"},e.message));return}
  if(m.erro){box.replaceChildren(h("div",{class:"card mu"},m.erro));return}
@@ -1190,8 +1211,10 @@ async function gmCarregar(){try{const e=await api("GET","/api/memoria/status");c
  $("gm-l1").value=e.limites.aviso;$("gm-l2").value=e.limites.atencao;$("gm-l3").value=e.limites.critico;$("gm-ext").value=e.externo||""}catch(x){$("gm-disco").textContent="⚠️ "+x.message}}
 function pmBind(){const pm=(CFG&&CFG.permissoes)||{};document.querySelectorAll("[data-pm]").forEach(i=>{if(i.dataset.ok)return;i.dataset.ok=1;i.checked=pm[i.dataset.pm]!==false;i.onchange=async()=>{try{await api("POST","/api/config",{permissoes:{[i.dataset.pm]:i.checked}});toast("Salvo")}catch(e){toast(e.message)}}});const r=$("pm-ret");if(r&&!r.dataset.ok){r.dataset.ok=1;r.value=String((CFG&&CFG.retencaoGeralMin)??60);r.onchange=async()=>{try{await api("POST","/api/config",{retencaoGeralMin:Number(r.value)});toast("Salvo")}catch(e){toast(e.message)}}}}
 function gmBind(){if(!$("gm-save")||$("gm-save").dataset.ok)return;$("gm-save").dataset.ok=1;gmCarregar();
- $("gm-save").onclick=async()=>{try{await api("POST","/api/memoria/config",{armazenamento:{aviso:+$("gm-l1").value,atencao:+$("gm-l2").value,critico:+$("gm-l3").value},externo:$("gm-ext").value});toast("Salvo");gmCarregar()}catch(e){toast(e.message)}};
+ $("gm-save").onclick=async()=>{try{await api("POST","/api/memoria/config",{armazenamento:{aviso:+$("gm-l1").value,atencao:+$("gm-l2").value,elevado:+$("gm-l4").value,critico:+$("gm-l3").value},externo:$("gm-ext").value});toast("Salvo");gmCarregar()}catch(e){toast(e.message)}};
  $("gm-un").onclick=async()=>{try{const u=(await api("GET","/api/memoria/unidades")).unidades;$("gm-uns").replaceChildren(...(u.length?u.map(x=>h("button",{class:"b sm",onclick:()=>{$("gm-ext").value=x}},"Usar "+x)):[h("span",{class:"mu"},"Nenhuma unidade extra encontrada. Conecte o HD/pendrive.")]))}catch(e){toast(e.message)}};
+ const tx=d=>async()=>{$("gm-ti").hidden=false;toast("Copiando e conferindo os arquivos…");try{const r=await api("POST","/api/memoria/transferir",{destino:d});toast(r.copiados+" copiados, "+r.jaExistiam+" já estavam lá"+(r.falhas.length?", "+r.falhas.length+" falhas":"")+(r.interrompida?" (interrompida, originais intactos)":""))}catch(e){toast(e.message)}$("gm-ti").hidden=true;gmCarregar()};
+ $("gm-tx").onclick=tx("externo");$("gm-tn").onclick=tx("nuvem");$("gm-ti").onclick=()=>api("POST","/api/memoria/interromper",{});
  $("gm-org").onclick=async()=>{try{const r=await api("POST","/api/memoria/organizar");toast("Pastas organizadas: "+r.imoveis+" imóveis")}catch(e){toast(e.message)}};
  $("gm-ok").onclick=async()=>{try{const a=(await api("POST","/api/memoria/buscar",{q:$("gm-q").value})).achados;$("gm-res").replaceChildren(...(a.length?a.map(x=>h("div",{class:"mu",style:"margin:6px 0;padding:6px;border-radius:8px;background:var(--ac2)"},h("b",null,new Date(x.quando).toLocaleString("pt-BR")),h("div",null,"Você: "+x.voce.slice(0,160)),h("div",null,"Gbizinho: "+x.imobzinho.slice(0,260)))):[h("div",{class:"mu"},"Não achei nada nas conversas guardadas com isso.")]))}catch(e){toast(e.message)}};
  $("gm-q").addEventListener("keydown",e=>{if(e.key==="Enter")$("gm-ok").click()});
@@ -1202,6 +1225,7 @@ function ivDocs(i){const box=h("div",{style:"margin-top:6px"});const b=h("button
  async function ver(){const r=await api("GET","/api/imoveis/"+i.id+"/docs");const inp=h("input",{type:"file",hidden:"",accept:".pdf,.doc,.docx,.txt,.xls,.xlsx,.odt,.rtf,image/*"});inp.onchange=async()=>{const f=inp.files[0];if(!f)return;if(f.size>5e7)return toast("Máximo 50 MB");toast("Enviando…");try{const x=await fetch("/api/imoveis/"+i.id+"/doc?nome="+encodeURIComponent(f.name),{method:"POST",headers:{"x-bm-token":TOKEN,"content-type":"application/octet-stream"},body:f});const j=await x.json();if(!x.ok)throw new Error(j.erro);toast("Documento guardado");ver()}catch(e){toast(e.message)}};
   box.replaceChildren(h("div",{class:"mu"},"Pasta: "+r.codigo+" (GBI IMOB › IMOVEIS)"),...(r.docs.length?r.docs.map(d=>h("div",{class:"row",style:"gap:6px;align-items:center;margin:3px 0"},h("a",{href:"/api/doc/"+i.id+"/"+encodeURIComponent(d.nome)+"?t="+TOKEN,target:"_blank",rel:"noopener"},"📄 "+d.nome),h("span",{class:"mu"},gmMB(d.bytes)),h("button",{class:"b sm",onclick:async()=>{if(!confirm("Excluir este documento do computador?"))return;try{await api("DELETE","/api/imoveis/"+i.id+"/doc/"+encodeURIComponent(d.nome));ver()}catch(e){toast(e.message)}}},"✕"))):[h("div",{class:"mu"},"Nenhum documento ainda.")]),h("button",{class:"b sm",onclick:()=>inp.click()},"+ Anexar documento"),inp,...(r.versoes.anteriores.length?[h("div",{class:"mu",style:"margin-top:6px"},"Versões antigas da descrição:"),...r.versoes.anteriores.slice(0,5).map(v=>h("details",null,h("summary",{class:"mu"},v.quando),h("div",{class:"mu",style:"white-space:pre-wrap"},v.texto)))]:[]))}
  b.onclick=async()=>{aberto=!aberto;if(!aberto)return box.replaceChildren();try{await ver()}catch(e){toast(e.message)}};return h("div",null,b,box)}
+
 function ivWa(t,n){const d=String(n||"").replace(/\D/g,"");return d.length>=10?h("a",{class:"b sm",href:"https://wa.me/"+(d.length<=11?"55"+d:d),target:"_blank",rel:"noopener"},t):null}
 function ivSel(i){const e=h("select",{onchange:async ev=>{try{await api("POST","/api/imoveis/"+i.id+"/status",{status:ev.target.value});await ivLoad();ivRender()}catch(x){toast(x.message)}}},...Object.entries(IVST).map(([k,t])=>h("option",{value:k},t)));e.value=i.status;return e}
 function ivCard(i){const p=i.parceiro||{},o=i.proprietario||{},c=i.comissaoCalc,foto=i.fotos[0];
@@ -1341,6 +1365,25 @@ init();
 #imz-chips{display:flex;gap:6px;padding:0 10px 8px;flex-wrap:wrap}
 #imz-chips button{border:1px solid rgba(125,255,42,.35);background:transparent;color:#bff5a0;border-radius:14px;padding:4px 9px;font-size:12px;cursor:pointer}
 #imz-chips button:hover{background:rgba(125,255,42,.15)}
+#ch-wrap{display:grid;grid-template-columns:270px 1fr;gap:12px;min-height:70vh}
+#ch-side{display:flex;flex-direction:column;gap:8px;background:var(--card,#0d1f12);border:1px solid rgba(125,255,42,.18);border-radius:14px;padding:10px;max-height:78vh;overflow-y:auto}
+#ch-main{display:flex;flex-direction:column;background:var(--card,#0d1f12);border:1px solid rgba(125,255,42,.18);border-radius:14px;max-height:78vh;min-width:0}
+#ch-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid rgba(125,255,42,.15)}
+#ch-info{padding:4px 12px;font-size:12px}
+#ch-msgs{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:10px;min-height:260px}
+.chm{max-width:86%;padding:9px 12px;border-radius:14px;white-space:pre-wrap;line-height:1.45;word-break:break-word}
+.chm.eu{align-self:flex-end;background:linear-gradient(135deg,#1f6b34,#2f8a4a);color:#fff}
+.chm.ia{align-self:flex-start;background:rgba(125,255,42,.08);border:1px solid rgba(125,255,42,.2)}
+.chm small{display:block;opacity:.55;font-size:10px;margin-top:4px}
+#ch-pensa{padding:4px 14px;font-size:12px;color:#7dff2a}
+#ch-pensa .dots{display:inline-flex;gap:3px}#ch-pensa .dots i{width:6px;height:6px;border-radius:50%;background:#7dff2a;animation:imzDot 1s infinite}#ch-pensa .dots i:nth-child(2){animation-delay:.2s}#ch-pensa .dots i:nth-child(3){animation-delay:.4s}
+#ch-foot{display:flex;gap:6px;padding:10px;border-top:1px solid rgba(125,255,42,.15);align-items:flex-end}
+#ch-txt{flex:1;resize:none;max-height:120px;font:inherit}
+.chi{display:flex;flex-direction:column;gap:2px;padding:7px 9px;border-radius:10px;cursor:pointer;border:1px solid transparent}
+.chi:hover{background:rgba(125,255,42,.07)}.chi.on{background:rgba(125,255,42,.14);border-color:rgba(125,255,42,.35)}
+.chi b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chi small{font-size:10.5px;opacity:.65}
+.chg{font-size:11px;font-weight:700;opacity:.55;margin:8px 2px 2px;text-transform:uppercase;letter-spacing:.4px}
+@media(max-width:820px){#ch-wrap{grid-template-columns:1fr}#ch-side{max-height:230px}#ch-main{max-height:none}}
 #imz-vbar{display:flex;align-items:center;gap:5px;padding:5px 8px;border-top:1px solid rgba(125,255,42,.18);background:#0b1a0f;flex-wrap:wrap}
 #imz-vbar .chip{border:1px solid #7dff2a;background:transparent;color:#7dff2a;border-radius:12px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;letter-spacing:.2px}
 #imz-vbar .chip.off{border-color:#6b7a6e;color:#9aa89d}
@@ -1420,7 +1463,7 @@ $q("imz-rest").onclick=()=>{setModo("normal");painel=true;mostrar()};
 MINI.addEventListener("dblclick",()=>{setModo("normal")});
 $q("imz-ocultar").onclick=()=>{setModo("oculto");toast("Gbizinho escondido. Toque na aba verde na borda da tela para chamar de volta.")};
 EDGE.onclick=()=>{modo="normal";LS.s("imz-modo","normal");abrir()};
-$q("imz-limpar").onclick=()=>{hist=[];gravar();MS.replaceChildren();saudar()};
+$q("imz-limpar").onclick=()=>{hist=[];LS.s("imz-chat","");gravar();MS.replaceChildren();saudar()};
 addEventListener("resize",()=>{mostrar()});
 // ações do programa (telas reais)
 let BAT=null;
@@ -1500,13 +1543,46 @@ async function lerWeb(url){abrir();const esp=bolha("ia","Lendo o anúncio na int
 async function enviar(t){t=(t||TX.value).trim();if(!t||ocupado)return;cancelarEnvio();pararFala();TX.value="";if(vzComando(t))return;bolha("eu",t);hist.push({p:"eu",t});gravar();
  ocupado=true;estado("work");const esp=bolha("ia","Trabalhando nisso…");
  try{
-  const j=await api("POST","/api/assistente",{mensagem:t,historico:hist.slice(-9,-1).map(x=>({papel:x.p,texto:x.t}))});
+  const j=await api("POST","/api/assistente",{mensagem:t,chatId:LS.g("imz-chat","")});if(j.chatId)LS.s("imz-chat",j.chatId);
   renderResp(esp,j);
  }catch(e){esp.textContent="⚠️ Encontrei uma dificuldade: "+e.message+" Toque em enviar para tentar de novo.";estado("err",3500)}
  ocupado=false;MS.scrollTop=1e9}
 $q("imz-go").onclick=()=>enviar();TX.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();enviar()}});TX.addEventListener("input",cancelarEnvio);
 
 // ---------- voz do Gbizinho: resposta falada automática (Web Speech / SpeechSynthesis) ----------
+// ---------- Conversas (vários chats, estilo assistente) ----------
+const CH={id:LS.g("ch-id",null),lista:[],busca:"",ocupado:false,inicio:0,iniciado:false};
+const chData=iso=>{const d=new Date(iso),h=new Date(),ini=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(),dd=(ini(h)-ini(d))/864e5;return dd<=0?"Hoje":dd<=1?"Ontem":dd<=7?"Últimos 7 dias":"Mais antigos"};
+const chHora=iso=>new Date(iso).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+function chRot(c){return c.categoria==="imobiliaria"?"🏠 Imobiliária (guardada)":c.importante?"⭐ Importante (guardada)":c.categoria==="geral"?"💬 Geral (temporária)":"❔ Em análise (guardada)"}
+async function chCarregarLista(){try{const j=await api("GET","/api/chats?limite=200&q="+encodeURIComponent(CH.busca));CH.lista=j.chats;const box=$("ch-lista");let g="";const els=[];for(const c of j.chats){const gr=chData(c.ultima);if(gr!==g){g=gr;els.push(h("div",{class:"chg"},g))}els.push(h("div",{class:"chi"+(c.id===CH.id?" on":""),onclick:()=>chAbrir(c.id)},h("b",null,(c.importante?"⭐ ":"")+c.titulo),h("small",null,chRot(c)+" · "+chHora(c.ultima))))}
+  box.replaceChildren(...(els.length?els:[h("div",{class:"mu"},CH.busca?"Nada encontrado.":"Nenhuma conversa ainda. Toque em “Nova conversa”.")]))}catch(e){toast(e.message)}}
+function chBolha(m,topo){const d=h("div",{class:"chm "+(m.p==="ia"?"ia":"eu")},m.t,h("small",null,chHora(m.q)));const box=$("ch-msgs");if(topo)box.insertBefore(d,box.children[1]||null);else box.append(d);return d}
+async function chAbrir(id){CH.id=id;LS.s("ch-id",id);try{const j=await api("GET","/api/chats/"+id+"/mensagens?limite=30");CH.inicio=j.inicio;const box=$("ch-msgs");box.replaceChildren(h("div",{id:"ch-maisant"}));if(j.temMais){box.firstChild.append(h("button",{class:"b sm",onclick:chAnteriores,style:"margin:0 auto;display:block"},"⬆ Carregar mensagens anteriores"))}for(const m of j.mensagens)chBolha(m);box.scrollTop=1e9;chCab(j.chat);chCarregarLista()}catch(e){CH.id=null;LS.s("ch-id",null);chNovoVazio()}}
+async function chAnteriores(){try{const j=await api("GET","/api/chats/"+CH.id+"/mensagens?limite=30&antes="+CH.inicio);CH.inicio=j.inicio;const box=$("ch-msgs"),alt=box.scrollHeight;const bt=$("ch-maisant");bt.replaceChildren();if(j.temMais)bt.append(h("button",{class:"b sm",onclick:chAnteriores,style:"margin:0 auto;display:block"},"⬆ Carregar mensagens anteriores"));for(const m of j.mensagens.slice().reverse())chBolha(m,true);box.scrollTop=box.scrollHeight-alt}catch(e){toast(e.message)}}
+function chCab(c){$("ch-tit").textContent=c.titulo;$("ch-imp").textContent=c.importante?"⭐":"☆";$("ch-imob").disabled=c.categoria==="imobiliaria";const ex=c.exclusaoPrevista;
+ $("ch-info").textContent=chRot(c)+(ex?" · Esta conversa será excluída automaticamente após 48 horas sem novas interações (prevista para "+chHora(ex)+").":c.categoria==="imobiliaria"?" · Conversa imobiliária: não é apagada automaticamente.":" · Conversa preservada.");
+ $("ch-exp").href="/api/chats/"+c.id+"/exportar?t="+encodeURIComponent(TOKEN)}
+function chNovoVazio(){CH.id=null;LS.s("ch-id",null);$("ch-msgs").replaceChildren(h("div",{class:"chm ia"},"Olá! Eu sou o Gbizinho, seu assistente inteligente da GBI Soluções. Pode perguntar sobre imóveis, clientes, agenda… ou sobre qualquer outro assunto. O que vamos fazer hoje?"));$("ch-tit").textContent="Nova conversa";$("ch-info").textContent="A conversa é criada quando você enviar a primeira mensagem.";$("ch-imp").textContent="☆";$("ch-imob").disabled=true;$("ch-exp").removeAttribute("href");chCarregarLista();$("ch-txt").focus()}
+async function chEnviar(txt){const t=(txt||$("ch-txt").value).trim();if(!t||CH.ocupado)return;pararFala();$("ch-txt").value="";CH.ocupado=true;$("ch-go").disabled=true;const box=$("ch-msgs");if(!CH.id)box.replaceChildren();
+ box.append(h("div",{class:"chm eu"},t,h("small",null,chHora(new Date().toISOString()))));const pe=$("ch-pensa");pe.hidden=false;$("ch-pensa-t").textContent="Pensando…";const tm=setTimeout(()=>{$("ch-pensa-t").textContent="Pesquisando e analisando…"},4000);box.scrollTop=1e9;
+ try{const j=await api("POST","/api/assistente",{mensagem:t,chatId:CH.id||""});CH.id=j.chatId;LS.s("ch-id",CH.id);const b=h("div",{class:"chm ia"},j.resposta||"");
+  for(const p of(j.propostas||[]))b.append(propostaBox(p));const ac=j.acoes||[];if(ac.length){const w=document.createElement("div");ac.forEach((a,i)=>w.append(acaoBtn(a,i===0&&a.tab)));b.append(w)}
+  if(j.reclassificada)b.append(h("small",null,"🏠 Reconheci que esta conversa é sobre imóveis: ela agora fica guardada."));box.append(b);falar(j.resposta);box.scrollTop=1e9;
+  const c=(await api("GET","/api/chats/"+CH.id+"/mensagens?limite=1")).chat;chCab(c);chCarregarLista()}
+ catch(e){box.append(h("div",{class:"chm ia"},"⚠️ "+e.message))}
+ clearTimeout(tm);pe.hidden=true;CH.ocupado=false;$("ch-go").disabled=false;$("ch-txt").focus()}
+function chInit(){if(!CH.iniciado){CH.iniciado=true;
+ $("ch-novo").onclick=chNovoVazio;$("ch-go").onclick=()=>chEnviar();$("ch-txt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();chEnviar()}});
+ $("ch-q").addEventListener("input",()=>{CH.busca=$("ch-q").value.trim();clearTimeout(CH.tq);CH.tq=setTimeout(chCarregarLista,250)});
+ $("ch-ren").onclick=async()=>{if(!CH.id)return;const n=prompt("Novo nome da conversa:",$("ch-tit").textContent);if(!n)return;try{const j=await api("POST","/api/chats/"+CH.id,{titulo:n});chCab(j.chat);chCarregarLista()}catch(e){toast(e.message)}};
+ $("ch-imp").onclick=async()=>{if(!CH.id)return;const c=CH.lista.find(x=>x.id===CH.id);try{const j=await api("POST","/api/chats/"+CH.id,{importante:!(c&&c.importante)});chCab(j.chat);chCarregarLista()}catch(e){toast(e.message)}};
+ $("ch-imob").onclick=async()=>{if(!CH.id)return;try{const j=await api("POST","/api/chats/"+CH.id,{imobiliaria:true});chCab(j.chat);chCarregarLista();toast("Marcada como imobiliária")}catch(e){toast(e.message)}};
+ $("ch-del").onclick=async()=>{if(!CH.id)return;if(!confirm("Excluir esta conversa para sempre?"))return;try{await api("DELETE","/api/chats/"+CH.id);chNovoVazio()}catch(e){toast(e.message)}};
+ $("ch-exp-todas").onclick=e=>{e.preventDefault();location.href="/api/chats/exportar?t="+encodeURIComponent(TOKEN)};
+ $("ch-mic").onclick=()=>{if(VOZ.ativo){window.imobzinho.ditarParar();return}window.imobzinho.ditar(t=>{if(t)chEnviar(t)})}}
+ if(CH.id)chAbrir(CH.id);else chNovoVazio()}
+window.chInit=chInit;
 const VZ={on:LS.g("imz-voz",true),vol:LS.g("imz-vol",1),rate:LS.g("imz-rate",1),voice:LS.g("imz-voice",""),lang:LS.g("imz-vlang","auto"),micOff:LS.g("imz-micoff",false),ultimo:"",falando:false,pausado:false,sup:"speechSynthesis" in window&&"SpeechSynthesisUtterance" in window};
 function vzLimpar(t){return String(t||"").replace(/https?:\/\/\S+/g," link ").replace(/R\$\s?([\d.,]+)/g,"$1 reais").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{2B50}]/gu,"").replace(/[*_#`>|]+/g,"").replace(/^[\s•\-–]+/gm,"").replace(/\n+/g,". ").replace(/\.\s*\./g,".").replace(/\s+/g," ").trim()}
 function vzLang(t){if(VZ.lang!=="auto")return VZ.lang;const w=" "+String(t).toLowerCase().replace(/[^a-záéíóúâêôãõçñüà\s]/g," ")+" ",c=l=>l.reduce((n,x)=>n+(w.includes(" "+x+" ")?1:0),0);
@@ -1549,10 +1625,11 @@ const temOpenai=()=>!!(((window.CFG||{}).ai||{}).openaiKey);
 function vozMsg(m){toast(m)}
 async function vozTranscrever(blob){const buf=new Uint8Array(await blob.arrayBuffer());let bin="";for(let i=0;i<buf.length;i+=0x8000)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));
  return (await api("POST","/api/transcrever",{audio:btoa(bin),mime:blob.type||"audio/webm"})).texto||""}
-function vozUI(on){const b=$q("imz-mic");b.classList.toggle("rec",on);b.textContent=on?"⏹":"🎤";b.title=on?"Toque para parar e enviar":"Falar";
+function vozUI(on){const cm=$q("ch-mic");if(cm){cm.textContent=on?"⏹":"🎤";cm.classList.toggle("p",on)}const b=$q("imz-mic");b.classList.toggle("rec",on);b.textContent=on?"⏹":"🎤";b.title=on?"Toque para parar e enviar":"Falar";
  const pv=$q("imz-prev");if(on){$q("imz-prev-t").textContent="🔴 Ouvindo… fale com calma. Toque no ⏹ para parar e enviar.";pv.classList.add("on");estado("listen")}else{pv.classList.remove("on");if(M.classList.contains("s-listen"))estado("")}}
-function vozFim(cancelado){const txt=VOZ.texto.trim();VOZ.ativo=false;VOZ.sr=null;VOZ.mr=null;vozUI(false);if(cancelado){VOZ.texto="";return}
+function vozFim(cancelado){const txt=VOZ.texto.trim();VOZ.ativo=false;VOZ.sr=null;VOZ.mr=null;vozUI(false);const dest=VOZ.destino;VOZ.destino=null;if(cancelado){VOZ.texto="";return}
  if(!txt){vozMsg("Não ouvi nada. Tente de novo.");return}
+ if(dest){TX.value="";dest(txt);return}
  TX.value=txt;$q("imz-prev-t").textContent="Entendi: “"+txt+"”. Enviando em 3 segundos…";$q("imz-prev").classList.add("on");timerEnvio=setTimeout(()=>{cancelarEnvio();enviar()},3000)}
 async function vozGravar(){ // gravação de áudio + transcrição (precisa de chave do ChatGPT)
  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){vozMsg("O microfone está bloqueado. Libere em Configurações do Windows › Privacidade › Microfone.");return false}
@@ -1591,7 +1668,7 @@ $q("imz-mic").onclick=()=>VOZ.ativo?vozParar(false):vozLigar();
 
 // ligar/desligar pelas telas do programa
 vzIniciar();
-window.imobzinho={falar,pararFala,vzAtivar,atualizarIA:imzIA,acao:rodarAcao,abrir,mostrar:()=>{if(modo==="oculto")setModo("normal");else mostrar()},ocultar:()=>setModo("oculto"),modo:()=>modo,enviar};
+window.imobzinho={ditar:cb=>{VOZ.destino=cb;vozLigar()},ditarParar:()=>vozParar(false),falar,pararFala,vzAtivar,atualizarIA:imzIA,acao:rodarAcao,abrir,mostrar:()=>{if(modo==="oculto")setModo("normal");else mostrar()},ocultar:()=>setModo("oculto"),modo:()=>modo,enviar};
 document.addEventListener("keydown",e=>{if(e.altKey&&(e.key==="i"||e.key==="I")){e.preventDefault();painel&&!P.hidden?fechar():abrir()}if(e.key==="Escape"&&!P.hidden)fechar()});
 function iniciar(){if(!document.getElementById("app")&&!$q("as-card")){}setTimeout(mostrar,300);let n=0;const iv=setInterval(()=>{const it=document.getElementById("intro"),sp=document.getElementById("splash");const livre=(!it||it.hidden||getComputedStyle(it).display==="none")&&(!sp||getComputedStyle(sp).display==="none"||getComputedStyle(sp).opacity==="0");if(livre||++n>90){clearInterval(iv);if(livre&&modo!=="oculto"&&!LS.g("imz-visto",0)){LS.s("imz-visto",1);setTimeout(abrir,600)}}},1000)}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",iniciar);else iniciar();

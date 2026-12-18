@@ -31,6 +31,11 @@ class Escopo {
   constructor(store) { this.store = store; }
 
   // contexto: 'livre' (assistente/comandos), 'financas', 'compl' (campo complementar de uma busca/legenda)
+  sinais(texto) { // sinais fortes (para classificar conversas): fala de imóvel/trabalho do corretor? é assunto de fora?
+    const n = norm(String(texto == null ? '' : texto)).replace(/\s+/g, ' ');
+    const imovel = R_IMOVEL.test(n) || R_CRM.test(n);
+    return { imovel, fora: !imovel && !!R_FORA.exec(n) };
+  }
   avaliar(texto, contexto = 'livre') {
     const t = String(texto == null ? '' : texto).trim();
     if (!t) return { ok: true };

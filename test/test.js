@@ -389,6 +389,63 @@ const fsRead = (f, e) => require('fs').readFileSync(require('path').join(__dirna
     // sem IA: avisa em vez de inventar
     const k0 = store.config.ai.claudeKey; store.setConfig({ ai: { claudeKey: '' } }); const g10 = (await call('POST', '/api/assistente', { mensagem: 'qual a capital do Peru?' })).j; assert.ok(/IA conectada/.test(g10.resposta)); store.setConfig({ ai: { claudeKey: k0 } });
   }
+  // ---------- Conversas (chats), retenção de 48 h, alertas e transferência ----------
+  {
+    const fsx = require('fs'), pth = require('path'), osx = require('os'); const CH = actT.chats; const H = 36e5;
+    const env = async (chatId, mensagem) => (await call('POST', '/api/assistente', { mensagem, chatId })).j;
+    // 1) várias conversas independentes
+    const a1 = await env('', 'qual a capital do Peru?'); const a2 = await env('', 'tenho um sítio em Guaxupé para vender'); const a3 = await env('', 'o que fazer com dor de cabeça?');
+    assert.ok(a1.chatId && a2.chatId && a3.chatId && new Set([a1.chatId, a2.chatId, a3.chatId]).size === 3, '1) chats independentes');
+    assert.strictEqual(CH.mensagens(a1.chatId).total, 2); assert.strictEqual(CH.mensagens(a2.chatId).total, 2);
+    assert.ok(!CH.mensagens(a1.chatId).mensagens.some((m) => /sítio/.test(m.t)), 'contexto não mistura');
+    // 2) conversa geral: previsão de exclusão = última interação + 48 h
+    const g = CH.get(a1.chatId); assert.strictEqual(g.categoria, 'geral'); const prev = Date.parse(CH.exclusaoPrevista(g)); assert.ok(Math.abs(prev - (Date.parse(g.ultima) + 48 * H)) < 1000, '2) 48 h contadas da última interação');
+    assert.strictEqual(CH.get(a2.chatId).categoria, 'imobiliaria'); assert.strictEqual(CH.exclusaoPrevista(CH.get(a2.chatId)), null);
+    // 3) nova mensagem renova o prazo
+    g.ultima = new Date(Date.now() - 47 * H).toISOString(); const r3 = await env(a1.chatId, 'e a capital do Chile?'); assert.ok(Date.parse(CH.get(a1.chatId).ultima) > Date.now() - 5000, '3) prazo renovado'); assert.strictEqual(CH.limpar().excluidas, 0);
+    assert.strictEqual(CH.mensagens(a1.chatId).total, 4, 'continua de onde parou'); void r3;
+    // vence: só a geral antiga é excluída
+    CH.get(a1.chatId).ultima = new Date(Date.now() - 49 * H).toISOString(); CH.get(a2.chatId).ultima = new Date(Date.now() - 500 * H).toISOString();
+    // 4) geral que vira imobiliária deixa de ser excluída (sticky)
+    CH.get(a3.chatId).ultima = new Date(Date.now() - 49 * H).toISOString(); await env(a3.chatId, 'agora vamos analisar a fazenda Boa Vista de 100 alqueires'); assert.strictEqual(CH.get(a3.chatId).categoria, 'imobiliaria', '4) reclassificada'); await env(a3.chatId, 'qual a capital do Peru?'); assert.strictEqual(CH.get(a3.chatId).categoria, 'imobiliaria', 'classificação persiste');
+    CH.get(a3.chatId).ultima = new Date(Date.now() - 100 * H).toISOString();
+    // 5) marcar importante  6) dúvida preservada
+    const imp = await env('', 'qual o melhor filme de ficção?'); CH.get(imp.chatId).ultima = new Date(Date.now() - 100 * H).toISOString(); await call('POST', `/api/chats/${imp.chatId}`, { importante: true }); assert.strictEqual(CH.get(imp.chatId).importante, true, '5) importante');
+    const du = await env('', 'oi'); assert.strictEqual(CH.get(du.chatId).categoria, 'duvida'); CH.get(du.chatId).ultima = new Date(Date.now() - 100 * H).toISOString();
+    const lm = CH.limpar();
+    assert.strictEqual(CH.get(a1.chatId), null, 'geral vencida é excluída'); assert.ok(lm.excluidas === 1, 'só ela: ' + JSON.stringify(lm));
+    for (const x of [a2.chatId, a3.chatId, imp.chatId, du.chatId]) assert.ok(CH.get(x), '6/7) preservada: ' + x);
+    assert.ok(!fsx.existsSync(pth.join(dir, 'CHATS', a1.chatId + '.jsonl')), 'arquivos da conversa excluída também saem');
+    assert.ok(store.data.execucoes.some((e) => e.ferramenta === 'excluir_conversa'), 'exclusão registrada');
+    // vínculo com imóvel impede exclusão
+    const vi = await env('', 'qual a capital do Peru?'); CH.get(vi.chatId).vinculos.imoveis.push('x'); CH.get(vi.chatId).ultima = new Date(Date.now() - 100 * H).toISOString(); CH.limpar(); assert.ok(CH.get(vi.chatId), 'vínculo protege');
+    // lista por data, busca, renomear, excluir manual, exportar, paginação
+    const lista = (await call('GET', '/api/chats')).j; assert.ok(lista.total >= 5 && lista.chats[0].ultima >= lista.chats[lista.chats.length - 1].ultima);
+    assert.ok((await call('GET', '/api/chats?q=Boa%20Vista')).j.chats.some((c) => c.id === a3.chatId), 'busca dentro do histórico');
+    assert.strictEqual((await call('POST', `/api/chats/${a2.chatId}`, { titulo: 'Sítio Guaxupé' })).j.chat.titulo, 'Sítio Guaxupé');
+    for (let i = 0; i < 70; i++) CH.adicionar(a2.chatId, 'eu', 'msg ' + i); const pg1 = (await call('GET', `/api/chats/${a2.chatId}/mensagens?limite=30`)).j; assert.strictEqual(pg1.mensagens.length, 30); assert.ok(pg1.temMais); const pg2 = (await call('GET', `/api/chats/${a2.chatId}/mensagens?antes=${pg1.inicio}&limite=30`)).j; assert.strictEqual(pg2.mensagens.length, 30, '13) histórico em páginas');
+    assert.ok((await fetch(`http://127.0.0.1:${port}/api/chats/${a2.chatId}/exportar`, { headers: { 'x-bm-token': store.token } })).ok);
+    assert.strictEqual((await call('DELETE', `/api/chats/${du.chatId}`)).j.ok, true, 'exclusão manual');
+    // 8) alertas de armazenamento (simulados)
+    store.setConfig({ armazenamento: { aviso: 60, atencao: 75, elevado: 85, critico: 90 } }); const M = actT.mem; const orig = M._statfs; for (const [livre, nivel] of [[50, 'ok'], [38, 'aviso'], [22, 'atencao'], [12, 'elevado'], [5, 'critico']]) { M._statfs = () => ({ blocks: 100, bsize: 1, bavail: livre }); M.diaAviso = ''; const e = M.avisarSeCheio(); assert.strictEqual(e.nivel, nivel, '8) nível ' + nivel); if (nivel !== 'ok') assert.ok(store.data.avisos.some((a) => a.texto === e.alerta), 'aviso enviado ' + nivel); } M._statfs = orig;
+    // 9-12) transferência para HD externo e nuvem
+    const ext = fsx.mkdtempSync(pth.join(osx.tmpdir(), 'gbi-hd-')); const nuv2 = fsx.mkdtempSync(pth.join(osx.tmpdir(), 'gbi-nv-')); const imT = (await call('POST', '/api/imoveis', { tipo: 'sitio', titulo: 'Sítio Transfer', cidade: 'Guaxupé MG', preco: 1 })).j.imovel;
+    await call('POST', `/api/imoveis/${imT.id}/fotos`, { data: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==' }); await fetch(`http://127.0.0.1:${port}/api/imoveis/${imT.id}/doc?nome=matricula.pdf`, { method: 'POST', headers: { 'x-bm-token': store.token }, body: Buffer.from('%PDF-1.4 matricula') });
+    store.setConfig({ backup: { pasta: nuv2, externo: ext } });
+    const t1 = (await call('POST', '/api/memoria/transferir', { destino: 'externo', imovelId: imT.id })).j; assert.ok(t1.copiados >= 2 && !t1.falhas.length, '9) HD externo ' + JSON.stringify(t1)); const cod2 = M.codigo(store.data.imoveis.find((x) => x.id === imT.id));
+    assert.ok(fsx.existsSync(pth.join(ext, 'GBI IMOB Arquivos', 'IMOVEIS', cod2, 'DOCUMENTOS', 'matricula.pdf')));
+    const t2 = (await call('POST', '/api/memoria/transferir', { destino: 'nuvem', imovelId: imT.id })).j; assert.ok(t2.copiados >= 2, '10) nuvem'); const t3 = (await call('POST', '/api/memoria/transferir', { destino: 'nuvem', imovelId: imT.id })).j; assert.strictEqual(t3.copiados, 0, 'sem duplicar'); assert.ok(t3.jaExistiam >= 2);
+    const ind = (await call('GET', '/api/memoria/indice?q=matricula')).j; assert.ok(ind.arquivos[0].onde.length === 2 && ind.arquivos[0].onde.every((o) => o.acessivel), 'índice diz onde está');
+    // 11) interromper: original intacto, sem lixo
+    for (let i = 0; i < 3; i++) await fetch(`http://127.0.0.1:${port}/api/imoveis/${imT.id}/doc?nome=extra${i}.pdf`, { method: 'POST', headers: { 'x-bm-token': store.token }, body: Buffer.alloc(300000, i + 1) });
+    const ext2 = fsx.mkdtempSync(pth.join(osx.tmpdir(), 'gbi-hd2-')); store.setConfig({ backup: { externo: ext2 } }); const pOrig = pth.join(dir, 'IMOVEIS', cod2, 'DOCUMENTOS', 'extra0.pdf'); const tamAntes = fsx.statSync(pOrig).size; const prom = M.transferir('externo', { imovelId: imT.id }); M.interromper(); const ti = await prom;
+    assert.ok(ti.interrompida, '11) interrompida'); assert.strictEqual(fsx.statSync(pOrig).size, tamAntes, 'original intacto'); const sobras = []; (function ler(d) { for (const e of fsx.readdirSync(d, { withFileTypes: true })) { const q = pth.join(d, e.name); if (e.isDirectory()) ler(q); else if (q.endsWith('.parte')) sobras.push(q); } })(ext2); assert.strictEqual(sobras.length, 0, 'nenhum arquivo pela metade');
+    // 12) unidade desconectada: registros e vínculos continuam, avisa que está inacessível
+    store.setConfig({ backup: { externo: ext } }); fsx.rmSync(ext, { recursive: true, force: true }); const ind2 = (await call('GET', '/api/memoria/indice?q=matricula')).j; assert.ok(ind2.arquivos[0].onde.some((o) => o.lugar === 'HD externo' && !o.acessivel) && ind2.arquivos[0].onde.some((o) => o.lugar === 'Nuvem' && o.acessivel), '12) desconectado: registro mantido, marcado inacessível');
+    assert.strictEqual((await call('POST', '/api/memoria/transferir', { destino: 'externo' })).status, 400, 'não transfere para unidade ausente'); assert.strictEqual(M.espaco().externoConectado, false);
+    assert.ok(fsx.existsSync(pth.join(dir, 'IMOVEIS', cod2, 'DOCUMENTOS', 'matricula.pdf')), 'original nunca apagado');
+    store.setConfig({ backup: { pasta: '', externo: '' } });
+  }
   const as2 = (await call('POST', '/api/assistente', { mensagem: 'marca visita amanhã' })).j;
   assert.strictEqual(as2.propostas[0].estado, 'pendente');
   assert.strictEqual((await call('GET', '/api/agenda')).j.eventos.some((e) => e.titulo === 'Visita teste IA'), false, 'nada acontece sem permissão');

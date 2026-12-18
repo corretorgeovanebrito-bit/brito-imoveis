@@ -58,6 +58,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
   const bk = new Backup(store, dataDir);
   const mem = new (require('./memoria_gbi').MemoriaGbi)(store, dataDir, require('./backup').NOME); act.mem = mem;
   imv.nuvem = (id, nome) => mem.nuvemPath(id, nome);
+  const chats = new (require('./chats').Chats)(store, dataDir, act); act.chats = chats; chats.agendar();
   for (const nome of ['save', 'addFoto', 'addVideo', 'delFoto', 'delVideo']) { const f = imv[nome].bind(imv); imv[nome] = (...a) => { const r = f(...a); try { mem.organizarTodos(); } catch (e) { /* organização é extra */ } return r; }; }
   try { mem.organizarTodos(); mem.avisarSeCheio(); } catch (e) { /* ok */ }
   const lic = new Licenca(dataDir, { fetchImpl, ...(licOpts || {}) });
@@ -150,7 +151,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         return res.end(fs.readFileSync(fp));
       }
       if (!url.pathname.startsWith('/api/')) { res.writeHead(404); return res.end(); }
-      if (req.headers['x-bm-token'] !== store.token) return json(res, 401, { erro: 'não autorizado' });
+      if (req.headers['x-bm-token'] !== store.token && !(req.method === 'GET' && url.pathname.startsWith('/api/chats') && /\/exportar$/.test(url.pathname) && url.searchParams.get('t') === store.token)) return json(res, 401, { erro: 'não autorizado' });
 
       const p = url.pathname, m = req.method;
       if (p === '/api/licenca' && m === 'GET') { const st = lic.status(); return json(res, 200, { ...st, githubToken: st.admin ? mascara(store.config.licencas.githubToken) : '' }); }
@@ -194,7 +195,27 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       }
       if (m === 'POST' && p === '/api/varredura') return json(res, 200, { resumo: await act.scan(await body(req)) });
       if (m === 'POST' && p === '/api/mensagem') { const b = await body(req); return json(res, 200, await act.message(b.nome, b.instrucao)); }
-      if (m === 'POST' && p === '/api/assistente') return json(res, 200, await act.assistente(await body(req)));
+      let mi;
+      if (m === 'POST' && p === '/api/assistente') {
+        const b = await body(req); const cid = b.chatId && chats.get(String(b.chatId)) ? String(b.chatId) : '';
+        if (b.chatId !== undefined && b.chatId !== null) { b.historico = cid ? chats.ultimas(cid, 8) : []; b.isolado = true; } // cada conversa tem o seu contexto
+        const r = await act.assistente(b);
+        if (b.chatId !== undefined && b.chatId !== null) Object.assign(r, chats.registrarTurno(cid, b.mensagem, r));
+        return json(res, 200, r);
+      }
+      if (m === 'GET' && p === '/api/chats') return json(res, 200, chats.listar({ q: url.searchParams.get('q') || '', limite: Number(url.searchParams.get('limite')) || 60, offset: Number(url.searchParams.get('offset')) || 0 }));
+      if (m === 'POST' && p === '/api/chats') return json(res, 200, { chat: chats.vista(chats.criar((await body(req)).titulo)) });
+      if (m === 'GET' && p === '/api/chats/exportar') { res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-disposition': 'attachment; filename="conversas-gbi.json"' }); return res.end(JSON.stringify(chats.exportarTudo(), null, 1)); }
+      if ((mi = /^\/api\/chats\/([\w-]+)(?:\/(mensagens|exportar))?$/.exec(p))) {
+        const id = mi[1]; if (!chats.get(id)) return json(res, 404, { erro: 'Conversa não encontrada.' });
+        if (m === 'GET' && mi[2] === 'mensagens') return json(res, 200, { ...chats.mensagens(id, { antes: url.searchParams.get('antes') == null ? undefined : Number(url.searchParams.get('antes')), limite: Math.min(100, Number(url.searchParams.get('limite')) || 30) }), chat: chats.vista(chats.get(id)) });
+        if (m === 'GET' && mi[2] === 'exportar') { res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8', 'content-disposition': 'attachment; filename="conversa-gbi.txt"' }); return res.end(chats.exportar(id)); }
+        if (m === 'POST' && !mi[2]) { const b = await body(req); if (typeof b.titulo === 'string') chats.renomear(id, b.titulo); return json(res, 200, { chat: chats.marcar(id, { importante: typeof b.importante === 'boolean' ? b.importante : undefined, imobiliaria: b.imobiliaria === true }) }); }
+        if (m === 'DELETE' && !mi[2]) return json(res, 200, { ok: chats.excluir(id) });
+      }
+      if (m === 'POST' && p === '/api/memoria/transferir') { const b = await body(req); return json(res, 200, await mem.transferir(b.destino === 'nuvem' ? 'nuvem' : 'externo', { imovelId: b.imovelId })); }
+      if (m === 'POST' && p === '/api/memoria/interromper') { mem.interromper(); return json(res, 200, { ok: true }); }
+      if (m === 'GET' && p === '/api/memoria/indice') return json(res, 200, { arquivos: mem.indice(url.searchParams.get('q') || ''), destinos: mem.destinos() });
       if (m === 'POST' && p === '/api/assistente/executar') return json(res, 200, await act.assistenteExecutar((await body(req)).id));
       if (m === 'POST' && p === '/api/assistente/ignorar') return json(res, 200, { ok: act.assistenteIgnorar((await body(req)).id) });
       if (m === 'POST' && p === '/api/comando') return json(res, 200, await act.command((await body(req)).texto || ''));
@@ -242,7 +263,6 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         return json(res, 200, { foto: store.config.aparencia.foto });
       }
       if (m === 'DELETE' && p === '/api/aparencia/foto') { try { fs.unlinkSync(path.join(dataDir, 'perfil.jpg')); } catch (e) {} store.config.aparencia.foto = 0; store.save(); return json(res, 200, { ok: true }); }
-      let mi;
       if (m === 'POST' && p === '/api/feedback') { const b = await body(req); const d = store.data; d.feedback = d.feedback || []; d.feedback.unshift({ quando: new Date().toISOString(), nota: Number(b.nota) || 0, comentario: String(b.comentario || '').slice(0, 300), resposta: String(b.resposta || '').slice(0, 300) }); d.feedback.length = Math.min(d.feedback.length, 100); store.save({ semBackup: true }); return json(res, 200, { ok: true }); }
       if (m === 'GET' && p === '/api/memoria/status') return json(res, 200, { ...mem.avisarSeCheio(), config: mem.cfg, imoveisLista: store.data.imoveis.map((i) => ({ id: i.id, codigo: mem.codigo(i), titulo: i.titulo })) });
       if (m === 'POST' && p === '/api/memoria/config') { const b = await body(req); store.setConfig({ armazenamento: b.armazenamento || {}, backup: { externo: typeof b.externo === 'string' ? b.externo : undefined } }); return json(res, 200, mem.espaco()); }

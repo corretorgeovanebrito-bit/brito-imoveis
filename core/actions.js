@@ -531,7 +531,7 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
   async _assistente(args) { // se a IA falhar (chave errada, sem crédito, sem internet), o robozinho assume e avisa
     try { const r0 = await this._assistenteBase(args); if (r0 && r0.modo !== 'robo') this._iaOk = this._iaId(); return r0; }
     catch (e) {
-      if (e && e.escopo) { if (this.temIA()) return this._geral({ mensagem: args.mensagem, historico: args.historico }); throw e; }
+      if (e && e.escopo) { if (this.temIA()) return this._geral({ mensagem: args.mensagem, historico: args.historico, isolado: args.isolado }); throw e; }
       const msg = String((args && args.mensagem) || '').trim(); if (!msg) throw e;
       const r = await this.robo(msg);
       if (/unauthorized|401|403|invalid.*key|api key/i.test(e.message)) { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey' }[a.provider]; this._iaRuim = a.provider + ':' + a[k]; }
@@ -552,12 +552,12 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
     if (f.tipo === 'interno' && /editar|remarcar|cancelar|descartar|mudar|lancar|cadastrar|concluir/.test(f.nome) && !this.perm('alteracoes')) return 'a alteração de registros está desligada em Configurações';
     return '';
   }
-  async _geral({ mensagem, historico }) { // conversa de uso geral: temporária, sem ferramentas e sem gravar na memória profissional
+  async _geral({ mensagem, historico, isolado }) { // conversa de uso geral: temporária, sem ferramentas e sem gravar na memória profissional
     const msg = String(mensagem || '').trim().slice(0, 3000); const base = { modo: 'geral', temporario: true, propostas: [], acoes: [], passos: [] };
     if (!this.perm('conversaGeral')) return { ...base, estado: 'necessita_autorizacao', resposta: 'A conversa sobre outros assuntos está desligada. Para ligar: Configurações › Permissões do Gbizinho › Conversa geral. Sobre imóveis eu continuo ajudando normalmente.' };
     if (!this.temIA()) return { ...base, estado: 'nao_concluida', resposta: 'Para conversar sobre outros assuntos eu preciso da IA conectada (Configurações › Meus dados e chaves). Sobre imóveis, agenda, finanças e contratos eu funciono mesmo sem IA.' };
     const ret = Math.max(0, Number(this.store.config.retencaoGeralMin) || 0) * 60000; const agora = Date.now();
-    this._tmp = (this._tmp || []).filter((x) => agora - x.t < ret);
+    this._tmp = (this._tmp || []).filter((x) => agora - x.t < ret); if (isolado) historico = Array.isArray(historico) ? historico : [];
     // "guarda isso": só salva conversa geral se a pessoa pedir expressamente
     if (/\b(salva|guarda|anota|memoriza|registra)\b[^.?!]{0,30}\b(isso|essa conversa|essa informacao|essa resposta|disso)\b/.test(String(msg).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')) && this._tmp.length) {
       const ult = this._tmp.slice(-2).map((x) => (x.papel === 'ia' ? 'Gbizinho: ' : 'Você: ') + x.texto).join('\n');
@@ -570,7 +570,7 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
     if (/(o que (eu )?(te )?pedi (pra|para) (lembrar|guardar|anotar)|minhas anotacoes|o que (voce )?anotou)/.test(nm) && this.mem) { const n = this.mem.pessoal(''); return { ...base, temporario: false, estado: 'concluida', resposta: n.length ? 'Suas anotações pessoais:\n' + n.slice(0, 8).map((x) => '• ' + x.texto.replace(/\s+/g, ' ').slice(0, 200)).join('\n') : 'Você ainda não pediu para eu guardar nada nas anotações pessoais.' }; }
     const lem = /^(lembra|lembre|anota|anote|guarda|guarde|memoriza|memorize)\s+(que|de que)\s+(.{4,300})/.exec(nm);
     if (lem && this.mem) { this.mem.salvarPessoal(msg.replace(/^\S+\s+(que|de que)\s+/i, '')); return { ...base, temporario: false, estado: 'concluida', resposta: 'Anotado nas suas anotações pessoais (separado da memória do imobiliário). Pergunte "o que eu pedi para lembrar?" quando quiser.' }; }
-    const hist = (Array.isArray(historico) && historico.length ? historico.slice(-8).map((h) => ({ papel: h.papel, texto: String(h.texto || '').slice(0, 600) })) : this._tmp.slice(-8)).map((h) => (h.papel === 'ia' ? 'Gbizinho' : 'Pessoa') + ': ' + h.texto).join('\n');
+    const hist = (isolado || (Array.isArray(historico) && historico.length) ? (historico || []).slice(-8).map((h) => ({ papel: h.papel, texto: String(h.texto || '').slice(0, 600) })) : this._tmp.slice(-8)).map((h) => (h.papel === 'ia' ? 'Gbizinho' : 'Pessoa') + ': ' + h.texto).join('\n');
     const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'full' });
     const prompt = `Você é o IA Gbizinho (Gbizinho), assistente inteligente da GBI Soluções, simpático, natural e profissional. Hoje é ${hoje}. Converse sobre o assunto que a pessoa trouxe, com conhecimento amplo, calculando quando for preciso. Responda no idioma em que a pessoa escreveu (português, inglês, espanhol...). Seja claro e direto; textos curtos, em português simples, sem enrolação.
 Pesquise quantas vezes precisar, em várias fontes, e continue investigando até reunir informação suficiente; se a pessoa pedir para aprofundar, vá mais fundo. Avalie a confiabilidade das fontes (prefira oficiais, científicas e veículos reconhecidos), aponte contradições e evite sites suspeitos. Nunca coloque nomes, telefones, CPF ou dados de clientes nas pesquisas.
@@ -582,11 +582,11 @@ Você NÃO executa ações por aqui. Se pedirem para instalar programa, mexer no
 ${hist ? 'Conversa até agora:\n' + hist + '\n' : ''}Pessoa: ${msg}\nGbizinho:`;
     const r = await this.ai.ask(prompt, { modo: 'geral', search: this.perm('pesquisaWeb'), maxSearches: /\b(a fundo|aprofunda|investiga|pesquisa bastante|completo|detalhado)\b/i.test(msg) ? 30 : 15, maxTokens: 2500 });
     const resposta = String(r || '').trim().slice(0, 6000) || 'Não consegui responder agora. Tente de novo.';
-    if (ret > 0) { this._tmp.push({ t: agora, papel: 'eu', texto: msg }, { t: Date.now(), papel: 'ia', texto: resposta.slice(0, 1500) }); this._tmp = this._tmp.slice(-20); }
+    if (ret > 0 && !isolado) { this._tmp.push({ t: agora, papel: 'eu', texto: msg }, { t: Date.now(), papel: 'ia', texto: resposta.slice(0, 1500) }); this._tmp = this._tmp.slice(-20); }
     this._iaOk = this._iaId();
     return { ...base, estado: 'concluida', resposta };
   }
-  async _assistenteBase({ mensagem, historico }) {
+  async _assistenteBase({ mensagem, historico, isolado }) {
     const corr = this.corrige(mensagem);
     const RCt = require('./robo_contrato');
     const nz = String(corr).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -595,12 +595,12 @@ ${hist ? 'Conversa até agora:\n' + hist + '\n' : ''}Pessoa: ${msg}\nGbizinho:`;
     if (!msg) throw new Error('Escreva a mensagem.');
     const noEscopo = this.escopo.avaliar(corr, 'livre').ok || this.escopo.avaliar(corr, 'financas').ok;
     const salvarGeral = (this._tmp || []).length && /\b(salva|guarda|anota|memoriza|registra)\b[^.?!]{0,30}\b(isso|essa conversa|essa informacao|essa resposta|disso)\b/.test(nz);
-    if (!noEscopo || salvarGeral) return this._geral({ mensagem: msg, historico }); // conversa geral: conhece de tudo, mas não executa nada
+    if (!noEscopo || salvarGeral) return this._geral({ mensagem: msg, historico, isolado }); // conversa geral: conhece de tudo, mas não executa nada
     if (!this.temIA()) return this.robo(msg); // sem IA conectada: robozinho
     const F = this.ferramentas;
     const lista = Object.values(F).map((f) => `- ${f.nome} [${f.tipo}] ${f.descr} args: ${f.args}`).join('\n');
     const agora = new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T');
-    if ((!Array.isArray(historico) || !historico.length) && this.mem) historico = this.mem.ultimos(6).flatMap((t) => [{ papel: 'eu', texto: t.msg }, { papel: 'ia', texto: t.resposta }]);
+    if (!isolado && (!Array.isArray(historico) || !historico.length) && this.mem) historico = this.mem.ultimos(6).flatMap((t) => [{ papel: 'eu', texto: t.msg }, { papel: 'ia', texto: t.resposta }]);
     const hist = (Array.isArray(historico) ? historico : []).slice(-8).map((h) => `${h.papel === 'ia' ? 'Assistente' : 'Corretor'}: ${String(h.texto || '').slice(0, 600)}`).join('\n');
     const obs = [];
     let j = null;
