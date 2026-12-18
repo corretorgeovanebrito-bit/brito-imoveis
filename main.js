@@ -39,9 +39,9 @@ async function createWindow() {
     mcp: app.isPackaged
       ? { command: process.execPath, args: [path.join(process.resourcesPath, 'app.asar.unpacked', 'mcp', 'brito-mcp.js')], env: { ELECTRON_RUN_AS_NODE: '1' } }
       : { command: 'node', args: [path.join(__dirname, 'mcp', 'brito-mcp.js')] },
-    onAviso: (texto) => { if (Notification.isSupported()) new Notification({ title: 'AUVIMORA', body: texto }).show(); },
+    onAviso: (texto) => { if (Notification.isSupported()) new Notification({ title: 'GB IMOB', body: texto }).show(); },
   });
-  win = new BrowserWindow({ width: 1100, height: 800, title: 'AUVIMORA', autoHideMenuBar: true,
+  win = new BrowserWindow({ width: 1100, height: 800, title: 'GB IMOB', autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
   // links externos (WhatsApp, publicações) abrem no navegador padrão
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
