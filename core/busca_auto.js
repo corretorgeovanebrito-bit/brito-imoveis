@@ -4,9 +4,12 @@ const L = require('./logic'); const W = require('./web'); const M = require('./m
 const NOME = { sitio: 'sítio', fazenda: 'fazenda', chacara: 'chácara', casa: 'casa', apartamento: 'apartamento', terreno: 'terreno', lote: 'lote', comercial: 'imóvel comercial' };
 const host = (u) => { try { return new URL(u).hostname.replace(/^www\./, '').replace(/^m\./, ''); } catch (e) { return ''; } };
 const PORTAIS = [[/zapimoveis/, 'ZAP Imóveis'], [/vivareal/, 'VivaReal'], [/imovelweb/, 'Imovelweb'], [/chavesnamao/, 'Chaves na Mão'], [/quintoandar/, 'QuintoAndar'], [/netimoveis/, 'Netimóveis'], [/lugarcerto/, 'Lugar Certo (rural)'], [/mfrural/, 'MF Rural'], [/canalrural/, 'Canal Rural'], [/mercadolivre|mercadolibre/, 'Mercado Livre'], [/olx/, 'OLX'], [/wimoveis/, 'Wimóveis'], [/mitula|nuroa|trovit/, 'Mitula']];
-const fonteDe = (u) => { const h = host(u); for (const [re, nm] of PORTAIS) if (re.test(h)) return nm; if (/imobili|imoveis|corretor|creci/.test(h)) return 'Imobiliária (' + h + ')'; return /facebook|fb\./.test(h) ? 'Facebook' : /instagram/.test(h) ? 'Instagram' : /olx/.test(h) ? 'OLX' : /mercadolivre/.test(h) ? 'Mercado Livre' : /tiktok/.test(h) ? 'TikTok' : /youtube|youtu\.be/.test(h) ? 'YouTube' : /linkedin/.test(h) ? 'LinkedIn' : h || 'Internet'; };
+const fonteDe = (u) => { const h = host(u); if (/facebook|fb\./.test(h)) { return /\/marketplace/.test(u) ? 'Facebook Marketplace' : /\/groups/.test(u) ? 'Facebook (grupo)' : /\/(reel|watch|videos)/.test(u) ? 'Facebook (vídeo)' : 'Facebook (post)'; } for (const [re, nm] of PORTAIS) if (re.test(h)) return nm; if (/imobili|imoveis|corretor|creci/.test(h)) return 'Imobiliária (' + h + ')'; return /facebook|fb\./.test(h) ? 'Facebook' : /instagram/.test(h) ? 'Instagram' : /olx/.test(h) ? 'OLX' : /mercadolivre/.test(h) ? 'Mercado Livre' : /tiktok/.test(h) ? 'TikTok' : /youtube|youtu\.be/.test(h) ? 'YouTube' : /linkedin/.test(h) ? 'LinkedIn' : h || 'Internet'; };
 const brl = (n) => 'R$ ' + Math.round(n).toLocaleString('pt-BR');
 
+const REL = /(imove|imovel|sitio|fazenda|chacara|terreno|lote|casa|apartament|alqueire|hectare|venda|vendo|aluguel|alugar|corretor|creci|imobili|r\$)/i;
+const HOST_RUIM = /(^|\.)(bing|google|duckduckgo|yahoo|microsoft|youtube-nocookie|dicio|priberam|wikipedia|portuguesaletra|letras|reverso|linguee|translate)\./i;
+const relevante = (x) => { let h = ''; try { h = new URL(x.url).hostname; } catch (e) { return false; } if (HOST_RUIM.test(h)) return false; return REL.test(L.norm((x.titulo || '') + ' ' + (x.resumo || '') + ' ' + x.url)); };
 function consultas(b) {
   if (b.livre) { const t = String(b.livre).trim(); return [{ q: t, fonte: 'Google' }, { q: t + ' olx', fonte: 'OLX' }, { q: t + ' site:facebook.com', fonte: 'Facebook' }, { q: t + ' site:instagram.com', fonte: 'Instagram' }, { q: t + ' (site:zapimoveis.com.br OR site:vivareal.com.br OR site:imovelweb.com.br OR site:chavesnamao.com.br)', fonte: 'Portais urbanos' }, { q: t + ' (site:lugarcerto.com.br OR site:mfrural.com.br OR site:canalrural.com.br)', fonte: 'Portais rurais' }, { q: 'imobiliária ' + t, fonte: 'Imobiliárias' }]; }
   const alvoCli = b.alvo === 'clientes'; const nome = NOME[b.imovel] || 'imóvel';
@@ -17,7 +20,9 @@ function consultas(b) {
   const L0 = locais.length ? locais : ['Minas Gerais'];
   out.push({ q: base(L0[0]) + (extra ? ' ' + extra : ''), fonte: 'Google' });
   if (!alvoCli) out.push({ q: base(L0[0]) + ' olx', fonte: 'OLX' });
-  out.push({ q: base(L0[0]) + ' site:facebook.com', fonte: 'Facebook' }, { q: base(L0[0]) + ' site:instagram.com', fonte: 'Instagram' });
+  out.push({ q: base(L0[0]) + ' site:facebook.com', fonte: 'Facebook · posts' }, { q: base(L0[0]) + ' site:facebook.com/marketplace', fonte: 'Facebook · Marketplace' }, { q: base(L0[0]) + ' site:facebook.com/groups', fonte: 'Facebook · grupos públicos' });
+  out.push({ q: (alvoCli ? '("procuro" OR "quero comprar" OR "alguém vende" OR "alguem tem") ' : '("vendo" OR "à venda" OR "aceito proposta" OR "interessados") ') + nome + ' ' + L0[0] + ' site:facebook.com', fonte: 'Facebook · comentários e publicações' });
+  out.push({ q: base(L0[0]) + ' site:instagram.com', fonte: 'Instagram' });
   const rural = ['sitio', 'fazenda', 'chacara'].includes(b.imovel); const urbano = ['casa', 'apartamento', 'terreno', 'lote', 'comercial'].includes(b.imovel);
   if (!alvoCli) {
     const alvo = base(L0[0]);
@@ -74,12 +79,13 @@ class BuscaAuto {
       catch (e) { falhas++; if (falhas <= 2) job.avisos.push(q.fonte + ': ' + e.message); }
       passo();
     }
-    const lista = [...vistos.values()]; const ler = lista.slice(0, 10); feito = qs.length;
+    const todos = [...vistos.values()]; const lista = todos.filter(relevante); job.descartados = todos.length - lista.length;
+    const ler = lista.slice(0, 10); feito = qs.length;
     for (let i = 0; i < ler.length; i++) {
       if (job.cancelado) break; const x = ler[i]; job.etapa = 'Lendo anúncio ' + (i + 1) + ' de ' + ler.length + '…';
       let d = null; try { const pg = await W.lerPagina(act.fetch, x.url, nav); d = M.lerAnuncio(pg.texto); x.titulo = x.titulo || pg.titulo; } catch (e) { d = M.lerAnuncio((x.titulo || '') + '. ' + (x.resumo || '')); }
       Object.assign(x, { preco: d.preco || null, telefone: d.contato || '', cidadeAn: d.cidade || '', tipoImovel: d.imovel, tipoNeg: d.tipo, obs: d.obs || '', rascunho: d });
-      job.resultados.push(x); feito = qs.length + i + 1; job.pct = Math.min(95, Math.round(feito / (qs.length + ler.length) * 95));
+      if (x.tipoImovel === 'qualquer' && !x.preco && !x.telefone && !/(imove|sitio|fazenda|chacara|terreno)/i.test(L.norm((x.titulo || '') + x.url))) { job.descartados++; } else job.resultados.push(x); feito = qs.length + i + 1; job.pct = Math.min(95, Math.round(feito / (qs.length + ler.length) * 95));
     }
     for (const x of lista.slice(ler.length)) { const d = M.lerAnuncio((x.titulo || '') + '. ' + (x.resumo || '')); Object.assign(x, { preco: d.preco || null, telefone: d.contato || '', cidadeAn: d.cidade || '', tipoImovel: d.imovel, tipoNeg: d.tipo, obs: '', rascunho: d }); job.resultados.push(x); }
     job.relatorio = this._relatorio(job); job.pct = 100; job.fim = true; job.etapa = job.cancelado ? 'Busca cancelada' : 'Pronto!';
@@ -95,6 +101,7 @@ class BuscaAuto {
     if (precos.length) resumo.push('Preços achados: de ' + brl(precos[0]) + ' a ' + brl(precos[precos.length - 1]) + ' (média ' + brl(precos.reduce((a, c) => a + c, 0) / precos.length) + ').');
     const tel = rs.filter((r) => r.telefone).length; if (tel) resumo.push(tel + ' com telefone para contato.');
     const nc = rs.filter((r) => combinarItem(this.act, r, b.raio > 0 ? Math.max(b.raio, 100) : 200, b.cidade).length).length; if (nc) resumo.push('👥 ' + nc + ' anúncio(s) combinam com ' + (b.alvo === 'clientes' ? 'imóveis seus' : 'clientes seus') + ' (veja em cada cartão).');
+    if (job.descartados) resumo.push('Deixei de fora ' + job.descartados + ' resultado(s) que não pareciam anúncio de imóvel.');
     if (!rs.length) resumo.push('Nada apareceu desta vez. Tente outra cidade, aumente o raio ou use os botões de cada rede.');
     return { resumo, porFonte, total: rs.length, comTelefone: tel, precoMin: precos[0] || null, precoMax: precos[precos.length - 1] || null, itens: rs.map((r) => ({ combina: combinarItem(this.act, r, b.raio > 0 ? Math.max(b.raio, 100) : 200, b.cidade), titulo: String(r.titulo || '').slice(0, 110), url: r.url, fonte: r.fonte, preco: r.preco, telefone: r.telefone, cidade: r.cidadeAn, imovel: r.tipoImovel, km: r.km, resumo: String(r.resumo || '').slice(0, 160), rascunho: r.rascunho })) };
   }
