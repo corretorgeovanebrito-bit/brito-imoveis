@@ -121,3 +121,6 @@ Em Configurações › Conectar ao Claude, o botão **Instalar no Claude Desktop
 
 ## Robozinho (v0.23.0)
 Na tela Assistente, sem IA conectada, um robozinho entende comandos comuns (cadastrar, agenda, finanças, buscas, mensagens de WhatsApp, contratos) e ensina como usar o programa. Botão 🎤 para falar (ou Windows + H). Publicações só com o botão Permitir.
+
+## Imobzinho (v0.24.0)
+Mascote assistente no canto da tela (arrastável; minimizar vira botão redondo; esconder deixa uma aba na borda; Alt+I abre). Texto ou voz. Executa os comandos nas telas reais (Busca, Agenda, Finanças, Contratos...). Contrato assistido: puxa dados do imóvel e do cliente, pergunta o que falta um dado por vez e abre o contrato preenchido. Imagem do mascote: ui/imobzinho.png.

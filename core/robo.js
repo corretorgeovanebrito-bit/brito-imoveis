@@ -4,6 +4,7 @@
 const L = require('./logic');
 const { MODELOS } = require('./modelosmsg');
 const AJ = require('./ajuda');
+const RC = require('./robo_contrato');
 const TELA = { ia: 'Assistente', leads: 'Interessados', parc: 'Parceiros', scan: 'Busca', cart: 'Carteira', imv: 'Imóveis', ag: 'Agenda', fin: 'Finanças', red: 'Redes', match: 'Combinações', ctr: 'Contratos', lic: 'Licenças', cfg: 'Configurações' };
 
 const n = (t) => L.norm(String(t || '')).replace(/[^a-z0-9$,.:/\s-]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -78,13 +79,16 @@ class Robo {
     const hoje = new Date();
 
     if (!s) return R('Escreva ou fale um comando.');
+    if (this.act._ctr) { const t = RC.tratar(this.act, orig, s, out, precoDe); if (typeof t === 'string') return R(t); }
+    if (/\b(continu\w+|retom\w+)\b.*\bcontrato\b/.test(s)) return R(RC.retomar(this.act, out));
+    if (RC.ehContrato(orig)) return R(RC.comecar(this.act, orig, s, out, precoDe));
     if (has(/^(oi|ola|bom dia|boa tarde|boa noite|e ai)\b/) && s.split(' ').length <= 3) return R('Olá! Sou o robozinho do GBI IMOB. Pode me pedir, por exemplo: "marca visita amanhã às 9h com o João", "recebi 3 mil de comissão", "pesquisa sítio em Guaxupé no Google" ou "resumo do meu dia".');
     if (has(/\b(ajuda|o que voce (faz|sabe)|comandos)\b/)) return this._ajuda(out);
 
     // dúvidas sobre o programa: explica em passos
     if (has(/^(como|onde|o que e|o que sao|para que serve|pra que serve|nao consigo|nao acho|me ensina|me explica|como eu|qual o jeito)\b/) || has(/\b(como (faco|eu faco|posso|se faz|funciona|uso|usar|conecto)|onde fica|onde encontro|nao sei)\b/)) {
       const a = AJ.buscar(orig);
-      if (a) { out.acoes.push({ texto: 'Abrir ' + TELA[a.tab], tab: a.tab }); return R(a.t + ':\n' + a.r); }
+      if (a) { out.ajuda = true; out.acoes.push({ texto: 'Abrir ' + TELA[a.tab], tab: a.tab }); return R(a.t + ':\n' + a.r); }
       return R('Não achei uma explicação para isso. Eu explico estes assuntos:\n' + AJ.AJUDA.map((x) => '• ' + x.t).join('\n') + '\n\nPergunte, por exemplo: "como cadastro um cliente?".');
     }
     // abrir telas
@@ -122,8 +126,9 @@ class Robo {
     if (has(/\b(busca\w*|pesquis\w*|procur\w*|encontr\w*)\b/) && (imovelDe(s) || has(/\bimove(l|is)\b/)) && !has(/\b(carteira|cadastrad)/)) {
       const tipo = tipoNeg(s) || (has(/\b(a venda|venda)\b/) ? 'quer_vender' : 'quer_comprar');
       const cidade = cidadeDe(orig); const r = await this._ler('links_de_busca', { tipo: has(/\b(a venda|venda|vendendo)\b/) ? 'quer_vender' : tipo, imovel: imovelDe(s) || 'qualquer', cidade });
+      out.acoes.push({ texto: 'Abrir a Busca', tab: 'scan', auto: true, busca: { tipo: has(/\b(a venda|venda|vendendo)\b/) ? 'quer_vender' : tipo, imovel: imovelDe(s) || '', cidade } });
       for (const l of r.links.slice(0, 8)) out.acoes.push({ texto: l.rede, url: l.url });
-      return R('Montei os links de busca: "' + r.consulta + '". Toque em cada rede para abrir. Achou um anúncio? Cole o texto na aba Busca e eu preencho o cadastro.');
+      return R('Abri a tela Busca e montei os links de busca: "' + r.consulta + '". Toque em cada rede para abrir. Achou um anúncio? Cole o texto na aba Busca e eu preencho o cadastro.');
     }
 
     // agenda: ver
@@ -246,6 +251,6 @@ class Robo {
     out.resposta = 'Eu sou o robozinho do programa, sem IA. Entendo comandos assim:\n• "pesquisa sítio à venda em Guaxupé no Google" (ou OLX, Marketplace, YouTube…)\n• "marca visita amanhã às 9h com o João"\n• "o que tenho na agenda esta semana?"\n• "recebi 3 mil de comissão" / "gastei 180 de gasolina ontem"\n• "quanto entrou este mês?"\n• "cadastra João Silva, quer comprar sítio em Guaxupé, 35 99999-1111, até 500 mil"\n• "cadastra imóvel sítio de 3 alqueires em Guaxupé por 700 mil"\n• "quais compradores de sítio eu tenho?"\n• "cruzar compradores e vendedores"\n• "mensagem de visita para o João"\n• "gera contrato de locação"\n• "resumo do meu dia"';
     return out;
   }
-  _naoEntendi(out) { const a = AJ.buscar(out._orig || ''); if (a) { out.acoes.push({ texto: 'Abrir ' + TELA[a.tab], tab: a.tab }); out.resposta = 'Não tenho certeza do que você quer fazer, mas talvez isto ajude:\n\n' + a.t + ':\n' + a.r + '\n\nSe não era isso, tente de outro jeito (digite "ajuda" para ver os comandos).'; return out; } out.resposta = 'Não entendi esse comando. Tente de outro jeito, por exemplo: "marca visita amanhã às 9h", "recebi 3 mil de comissão" ou "pesquisa casa em Guaxupé no Google". Digite "ajuda" para ver tudo o que eu sei fazer. Se quiser conversar sem regras, conecte uma IA.'; return out; }
+  _naoEntendi(out) { const a = AJ.buscar(out._orig || ''); if (a) { out.ajuda = true; out.acoes.push({ texto: 'Abrir ' + TELA[a.tab], tab: a.tab }); out.resposta = 'Não tenho certeza do que você quer fazer, mas talvez isto ajude:\n\n' + a.t + ':\n' + a.r + '\n\nSe não era isso, tente de outro jeito (digite "ajuda" para ver os comandos).'; return out; } out.resposta = 'Não entendi esse comando. Tente de outro jeito, por exemplo: "marca visita amanhã às 9h", "recebi 3 mil de comissão" ou "pesquisa casa em Guaxupé no Google". Digite "ajuda" para ver tudo o que eu sei fazer. Se quiser conversar sem regras, conecte uma IA.'; return out; }
 }
 module.exports = { Robo, _util: { valor, dataDe, horaDe } };

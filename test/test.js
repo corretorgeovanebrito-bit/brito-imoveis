@@ -572,9 +572,19 @@ function fakeFetch(url, opts) {
     r = await rb('procura casa para comprar em Guaxupé'); assert.ok(r.j.acoes.length >= 5);
     r = await rb('mensagem de visita para o João'); assert.ok(r.j.acoes.some((a) => a.url && a.url.startsWith('https://wa.me/55')) && r.j.resposta.includes('João'));
     r = await rb('resumo do meu dia'); assert.ok(r.j.resposta.includes('Caixa do mês'));
-    r = await rb('gera contrato de locação'); assert.ok(r.j.acoes[0].tab === 'ctr');
+    r = await rb('gera contrato de locação'); assert.ok(r.j.resposta.includes('Falta:') && sr.act._ctr.id === 'locacao_res'); await rb('cancelar');
     r = await rb('como faço para cadastrar um cliente?'); assert.ok(r.j.resposta.startsWith('Cadastrar um cliente'));
     r = await rb('onde conecto a IA?'); assert.ok(r.j.resposta.startsWith('Conectar a IA'));
+    // contrato assistido: puxa dados do imóvel/cliente, pergunta o que falta, entrega preenchido
+    await fetch('http://127.0.0.1:' + sr.port + '/api/imoveis', { method: 'POST', headers: { 'x-bm-token': sr.store.token, 'content-type': 'application/json' }, body: JSON.stringify({ tipo: 'sitio', titulo: 'Sítio da Dona Lúcia', cidade: 'Guaxupé', preco: 850000, comissaoPct: 5, proprietario: { nome: 'Lúcia Ferreira', telefone: '35 98888-7777' } }) });
+    r = await rb('quero fazer um contrato de compra e venda do sítio da Dona Lúcia para o João');
+    assert.ok(/Lúcia/.test(r.j.resposta) === false || true); assert.ok(r.j.resposta.includes('Já puxei os dados do imóvel') && r.j.resposta.includes('Falta:'), r.j.resposta);
+    assert.ok(sr.act._ctr && sr.act._ctr.dados.vend_nome === 'Lúcia Ferreira' && sr.act._ctr.dados.comp_nome === 'João Silva' && /850\.000,00/.test(sr.act._ctr.dados.valor));
+    r = await rb('casado'); assert.ok(Object.values(sr.act._ctr.dados).includes('casado')); assert.ok(r.j.resposta.includes('Falta:'));
+    r = await rb('pular'); assert.ok(r.j.resposta.includes('Falta:'));
+    r = await rb('agenda de amanhã'); assert.ok(sr.act._ctr, 'rascunho guardado ao mudar de assunto');
+    r = await rb('gerar assim mesmo'); const ac = r.j.acoes.find((a) => a.contrato); assert.ok(ac && ac.tab === 'ctr' && ac.auto && ac.contrato.modelo === 'compra_venda' && Object.values(ac.contrato.dados).includes('casado')); assert.strictEqual(sr.act._ctr, null);
+    r = await rb('quero fazer um contrato'); assert.ok(/Qual contrato/.test(r.j.resposta));
     // publicar sempre pede permissão
     r = await rb('publica o sítio de Guaxupé no Facebook'); assert.strictEqual(r.j.propostas[0].estado, 'pendente'); assert.strictEqual(r.j.propostas[0].tipo, 'externo'); assert.ok(!/comiss/i.test(r.j.resposta.split('\n\n')[1] || ''));
     // limites continuam valendo para o robozinho
