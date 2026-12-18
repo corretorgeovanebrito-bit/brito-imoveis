@@ -155,10 +155,10 @@ select option{background:var(--card);color:var(--tx)}
 </style>
 </head>
 <body>
-<div id="splash"><div class="sp-logo"><img src="/logo.png" alt="GBI IMOB"></div><p>Gestão imobiliária completa.</p></div>
+<div id="splash"><div class="sp-logo"><img src="/logo.png?v=3" alt="GBI IMOB"></div><p>Gestão imobiliária completa.</p></div>
 <div class="app">
 <aside class="side">
- <div class="brand"><img id="hd-img" src="/logo.png" alt="GBI IMOB"></div>
+ <div class="brand"><img id="hd-img" src="/logo.png?v=3" alt="GBI IMOB"></div>
  <nav id="tabs"></nav>
  <div class="sidefoot"><span id="ver"></span><br><button class="b sm" id="ver-up" style="margin:6px 0">Verificar atualização</button><br>Desenvolvido por GBI Solutions</div>
 </aside>
@@ -566,13 +566,13 @@ select option{background:var(--card);color:var(--tx)}
   <div class="row" style="margin-top:6px"><button class="b" id="c-mcpcopy">Copiar</button></div>
  </div>
 <div class="card sobre">
-  <div class="sb-logo"><img src="/logo.png" alt="GBI IMOB"></div>
+  <div class="sb-logo"><img src="/logo.png?v=3" alt="GBI IMOB"></div>
   <b>Sobre o GBI IMOB</b>
   <p class="sb-lema">Gestão imobiliária completa. Um produto da GBI Solutions.</p>
   <p>O GBI IMOB é um software de gestão para corretores e imobiliárias. Ele reúne em um só lugar o atendimento de clientes, a carteira de imóveis, contratos, agenda, divulgação nas redes sociais e controle financeiro, com uma IA que trabalha junto com você.</p>
   <p>O objetivo é tornar o dia a dia mais prático, intuitivo e organizado, para você gastar menos tempo com burocracia e mais tempo fechando negócio.</p>
   <hr class="sep">
-  <div class="sb-logo" style="max-width:340px"><img src="/gbi.png" alt="GBI"></div>
+  <div class="sb-logo" style="max-width:340px"><img src="/gbi.png?v=3" alt="GBI"></div>
   <b>Desenvolvido por GBI Solutions</b>
   <p>A GBI Solutions é uma empresa de tecnologia dedicada ao desenvolvimento de softwares e soluções digitais. Nosso propósito é transformar ideias em ferramentas práticas e inovadoras, criando tecnologias que facilitem tarefas e melhorem o dia a dia das pessoas e dos negócios.</p>
   <p class="sb-lema">GBI Solutions — Tecnologia que transforma ideias em soluções.</p>
@@ -780,7 +780,7 @@ function apBind(){if($("ap-save").onclick)return;
 function bkMostrar(j){$("bk-pasta").value=j.pasta||"";$("bk-on").checked=!!j.ativo;
  $("bk-sug").replaceChildren(...(j.sugestoes||[]).map(s=>h("button",{class:"b sm",onclick:()=>{$("bk-pasta").value=s.pasta}},"Usar "+s.nome+" ("+s.pasta+")")));
  $("bk-st").textContent=j.erro?"⚠️ "+j.erro:(j.ultimo?"Último backup: "+new Date(j.ultimo).toLocaleString("pt-BR")+(j.destino?" em "+j.destino:""):(j.pasta?"Ainda não foi feito nenhum backup.":"Escolha a pasta da nuvem."))}
-async function cfgExtras(){licCfg();apBind();const a=CFG.aparencia||{};$("ap-cor").value=a.cor||"#2f8a4a";$("ap-cor2").value=a.cor2||"#d4a64a";$("ap-nome").value=a.nome||"";$("ap-func").value=a.funcao||"";$("ap-tema").value=temaAtual();$("ap-prev").src=a.foto?"/perfil.jpg?v="+a.foto:"/logo.png";try{bkMostrar(await api("GET","/api/backup"))}catch(e){}}
+async function cfgExtras(){licCfg();apBind();const a=CFG.aparencia||{};$("ap-cor").value=a.cor||"#2f8a4a";$("ap-cor2").value=a.cor2||"#d4a64a";$("ap-nome").value=a.nome||"";$("ap-func").value=a.funcao||"";$("ap-tema").value=temaAtual();$("ap-prev").src=a.foto?"/perfil.jpg?v="+a.foto:"/logo.png?v=3";try{bkMostrar(await api("GET","/api/backup"))}catch(e){}}
 let AG={eventos:[],config:{lembretes:[1440,60],avisarContato:true,telefones:[]}},AGedit=null;
 const AGT={visita:"Visita",assinatura:"Assinatura",reuniao:"Reunião",avaliacao:"Avaliação",outro:"Outro"};
 const AGOP=["1440","60","30","10080"];
@@ -860,7 +860,7 @@ async function rdRender(){pbBind();$("pb-im").replaceChildren(...(await (async()
  $("rd-lista").replaceChildren(...(L.length?L.map(rdItem):[h("div",{class:"mu"},"Nada para responder agora. Use os botões acima para ler os comentários.")]))}
 let LIC={};
 function travar(st){let o=document.getElementById("lic-lock");if(!o){o=document.createElement("div");o.id="lic-lock";o.style.cssText="position:fixed;inset:0;z-index:99;background:var(--bg);display:grid;place-items:center;padding:20px";
- o.innerHTML='<div class="card" style="max-width:460px;width:100%"><div style="background:#06130c;border-radius:14px;padding:12px;margin-bottom:12px"><img src="/logo.png" alt="GBI IMOB" style="width:100%;display:block"></div><b style="font-size:18px">Ativar o programa</b><div class="mu" id="lk-msg" style="margin:6px 0"></div><label>Código deste computador (envie ao administrador)</label><div class="row"><input id="lk-maq" readonly style="flex:1;font-family:monospace"><button class="b sm" id="lk-cp">Copiar</button></div><label style="margin-top:8px" for="lk-em">Seu e-mail</label><input id="lk-em" type="email"><label style="margin-top:8px" for="lk-ch">Chave que o administrador enviou</label><textarea id="lk-ch" rows="4"></textarea><div class="row" style="margin-top:10px"><button class="b p" id="lk-go">Ativar</button></div><div class="mu" id="lk-err" style="margin-top:6px"></div></div>';
+ o.innerHTML='<div class="card" style="max-width:460px;width:100%"><div style="background:#06130c;border-radius:14px;padding:12px;margin-bottom:12px"><img src="/logo.png?v=3" alt="GBI IMOB" style="width:100%;display:block"></div><b style="font-size:18px">Ativar o programa</b><div class="mu" id="lk-msg" style="margin:6px 0"></div><label>Código deste computador (envie ao administrador)</label><div class="row"><input id="lk-maq" readonly style="flex:1;font-family:monospace"><button class="b sm" id="lk-cp">Copiar</button></div><label style="margin-top:8px" for="lk-em">Seu e-mail</label><input id="lk-em" type="email"><label style="margin-top:8px" for="lk-ch">Chave que o administrador enviou</label><textarea id="lk-ch" rows="4"></textarea><div class="row" style="margin-top:10px"><button class="b p" id="lk-go">Ativar</button></div><div class="mu" id="lk-err" style="margin-top:6px"></div></div>';
  document.body.append(o);
  $("lk-cp").onclick=async()=>{try{await navigator.clipboard.writeText($("lk-maq").value);toast("Código copiado")}catch(e){}};
  $("lk-go").onclick=async()=>{try{const r=await fetch("/api/licenca/ativar",{method:"POST",headers:{"x-bm-token":TOKEN,"content-type":"application/json"},body:JSON.stringify({email:$("lk-em").value,chave:$("lk-ch").value})});const j=await r.json();if(!r.ok)throw new Error(j.erro);location.reload()}catch(e){$("lk-err").textContent="⚠️ "+e.message}}}

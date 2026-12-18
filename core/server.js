@@ -70,11 +70,11 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         return res.end(html);
       }
       if (req.method === 'GET' && url.pathname === '/gbi.png') {
-        res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=86400' });
+        res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-cache' });
         return res.end(fs.readFileSync(path.join(uiDir, 'gbi.png')));
       }
       if (req.method === 'GET' && url.pathname === '/logo.png') {
-        res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=86400' });
+        res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-cache' });
         return res.end(fs.readFileSync(path.join(uiDir, 'logo.png')));
       }
       const mf = /^\/api\/foto\/([\w-]+)\/([\w.]+)$/.exec(url.pathname);
