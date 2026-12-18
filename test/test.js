@@ -508,11 +508,20 @@ function fakeFetch(url, opts) {
     const r = await fetch('http://127.0.0.1:' + port + '/gbi-imob.mcpb?t=' + store.token);
     assert.strictEqual(r.status, 200); const buf = Buffer.from(await r.arrayBuffer());
     assert.strictEqual((await fetch('http://127.0.0.1:' + port + '/gbi-imob.mcpb?t=errado')).status, 401);
-    const fz = path.join(os.tmpdir(), 'gbi-t.mcpb'); fs.writeFileSync(fz, buf);
-    const x = require('child_process').spawnSync('unzip', ['-t', fz]); assert.ok(/No errors/.test(String(x.stdout)), 'zip válido');
-    const man = JSON.parse(require('child_process').execFileSync('unzip', ['-p', fz, 'manifest.json']));
+    // leitor de zip em JS (o Windows do CI não tem "unzip"): confere nomes, CRC e conteúdo
+    const zlib = require('zlib'); const { crc32 } = require('../core/mcpb'); const arq = {};
+    const fim = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06])); const n = buf.readUInt16LE(fim + 10); let o = buf.readUInt32LE(fim + 16);
+    for (let k = 0; k < n; k++) {
+      assert.strictEqual(buf.readUInt32LE(o), 0x02014b50);
+      const cs = buf.readUInt32LE(o + 20), us = buf.readUInt32LE(o + 24), nl = buf.readUInt16LE(o + 28), crc = buf.readUInt32LE(o + 16), lo = buf.readUInt32LE(o + 42);
+      const nome = buf.toString('utf8', o + 46, o + 46 + nl); const ln = buf.readUInt16LE(lo + 26), le = buf.readUInt16LE(lo + 28);
+      const dados = zlib.inflateRawSync(buf.subarray(lo + 30 + ln + le, lo + 30 + ln + le + cs));
+      assert.strictEqual(dados.length, us); assert.strictEqual(crc32(dados), crc, 'CRC ' + nome); arq[nome] = dados; o += 46 + nl;
+    }
+    assert.deepStrictEqual(Object.keys(arq).sort(), ['manifest.json', 'server/index.js']);
+    const man = JSON.parse(arq['manifest.json']);
     assert.strictEqual(man.server.entry_point, 'server/index.js'); assert.strictEqual(man.display_name, 'GBI IMOB');
-    const src = require('child_process').execFileSync('unzip', ['-p', fz, 'server/index.js']);
+    const src = arq['server/index.js'];
     assert.ok(src.equals(fs.readFileSync(path.join(__dirname, '..', 'mcp', 'brito-mcp.js'))), 'servidor idêntico');
   }
 
