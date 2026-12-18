@@ -14,9 +14,9 @@ function criarNavegador(criarJanela, opts = {}) {
     const w = janela(); const wc = w.webContents;
     return new Promise((ok, falha) => {
       let fim = false; const t = setTimeout(() => { if (!fim) { fim = true; try { wc.stop(); } catch (e) {} ok(); } }, tempo); // segue com o que carregou
-      const done = (fn, v) => { if (fim) return; fim = true; clearTimeout(t); fn(v); };
-      wc.once('did-finish-load', () => done(ok));
-      wc.once('did-fail-load', (e, code, desc) => done(falha, new Error('Falha ao abrir a página (' + desc + ')')));
+      const okL = () => done(ok), falL = (e, code, desc) => { if (code === -3) return; done(falha, new Error('Falha ao abrir a página (' + desc + ')')); };
+      const done = (fn, v) => { if (fim) return; fim = true; clearTimeout(t); wc.removeListener('did-finish-load', okL); wc.removeListener('did-fail-load', falL); fn(v); };
+      wc.on('did-finish-load', okL); wc.on('did-fail-load', falL);
       wc.loadURL(url, { userAgent: UA }).catch((e) => { if (!fim && !/ERR_ABORTED/.test(e.message)) done(falha, e); });
     });
   }

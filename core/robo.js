@@ -177,13 +177,13 @@ class Robo {
     if (has(/\b(busca\w*|pesquis\w*|procur\w*|encontr\w*)\b/) && (imovelDe(s) || has(/\bimove(l|is)\b/)) && !has(/\b(carteira|cadastrad)/)) {
       const tipo = tipoNeg(s) || (has(/\b(a venda|venda)\b/) ? 'quer_vender' : 'quer_comprar');
       const cidade = cidadeDe(orig); const r = await this._ler('links_de_busca', { tipo: has(/\b(a venda|venda|vendendo)\b/) ? 'quer_vender' : tipo, imovel: imovelDe(s) || 'qualquer', cidade });
-      let web = [], webErro = '';
-      { const w = await this._web(consultaWeb(orig, s, tipo, imovelDe(s) || '', cidade), 6); web = w.web; webErro = w.erro; }
-      for (const w of web) out.acoes.push({ texto: '🔎 ' + w.titulo.slice(0, 60), url: w.url }), out.acoes.push({ texto: '📥 Ler e cadastrar', ler: w.url });
-      out.web = web;
-      out.acoes.push({ texto: 'Abrir a Busca', tab: 'scan', auto: true, busca: { tipo: has(/\b(a venda|venda|vendendo)\b/) ? 'quer_vender' : tipo, imovel: imovelDe(s) || '', cidade } });
-      for (const l of r.links.slice(0, 8)) out.acoes.push({ texto: l.rede, url: l.url });
-      return R((web.length ? 'Pesquisei na internet e achei:\n' + web.map((w, i) => (i + 1) + '. ' + w.titulo + (w.resumo ? ' — ' + w.resumo.slice(0, 120) : '')).join('\n') + '\n\nToque em "Ler e cadastrar" para eu ler o anúncio e montar o cadastro. ' : (webErro ? 'Não consegui pesquisar na internet agora (' + webErro + ') — o resto do programa funciona normal. ' : '')) + 'Abri a tela Busca com os links de cada rede.');
+      const tp = has(/\b(a venda|venda|vendendo)\b/) ? 'quer_vender' : tipo; const im = imovelDe(s) || 'qualquer';
+      const rm = /(?:raio|ate|até|uns|cerca de|perto)\D{0,12}(\d{2,3})\s*(?:km|quil[oô]metros?)/i.exec(orig) || /(\d{2,3})\s*(?:km|quil[oô]metros?)/i.exec(orig); const raio = rm ? Number(rm[1]) : 40;
+      const extra = (/\b(represa|rio|riacho|nascente|pasto|curral|mata|caf[eé]|gado|alqueires?)\b/i.exec(orig) || [''])[0];
+      const job = this.act.buscaAuto.iniciar({ tipo: tp, imovel: im === 'qualquer' ? '' : im, cidade, raio, extra, parceiros: false, alvo: (tp === 'quer_comprar' || tp === 'quer_alugar') ? 'clientes' : 'imoveis' });
+      out.acoes.push({ texto: '📋 Ver a busca andando', buscaAuto: job.id });
+      out.acoes.push({ texto: 'Abrir a Busca', tab: 'scan', busca: { tipo: tp, imovel: im === 'qualquer' ? '' : im, cidade, raio, extra } });
+      return R('Comecei a pesquisar sozinho no Google, Facebook, Instagram e OLX' + (cidade ? ' (' + cidade + ' e cidades até ' + raio + ' km)' : '') + '. Toque em "Ver a busca andando": o relatório aparece em Busca › Busca sem IA, com preço, telefone e cidade de cada anúncio.');
     }
 
     // agenda: ver

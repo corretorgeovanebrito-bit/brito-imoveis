@@ -569,7 +569,7 @@ function fakeFetch(url, opts) {
     r = await rb('quanto entrou este mês?'); assert.ok(/3\.000,00/.test(r.j.resposta));
     r = await rb('quais compradores de sítio eu tenho?'); assert.ok(r.j.resposta.includes('João Silva'));
     r = await rb('pesquisa sítio à venda em Guaxupé no Google'); assert.ok(r.j.acoes[0].url.startsWith('https://www.google.com/search?q='));
-    r = await rb('procura casa para comprar em Guaxupé'); assert.ok(r.j.acoes.length >= 5);
+    r = await rb('procura casa para comprar em Guaxupé'); assert.ok(r.j.acoes.some((a) => a.buscaAuto) && r.j.acoes.some((a) => a.tab === 'scan'));
     r = await rb('mensagem de visita para o João'); assert.ok(r.j.acoes.some((a) => a.url && a.url.startsWith('https://wa.me/55')) && r.j.resposta.includes('João'));
     r = await rb('resumo do meu dia'); assert.ok(r.j.resposta.includes('Caixa do mês'));
     r = await rb('gera contrato de locação'); assert.ok(r.j.resposta.includes('Falta:') && sr.act._ctr.id === 'locacao_res'); await rb('cancelar');
@@ -618,8 +618,12 @@ function fakeFetch(url, opts) {
       const rs = await require('../core/web').buscar(null, 'sitio guaxupe', 5, nav); assert.strictEqual(rs[0].url, 'https://olx.com.br/s1');
       sr.act.navegador = nav; r = await rb('pesquisa sítio à venda em Guaxupé no Google');
       assert.ok(r.j.resposta.includes('Sítio em Guaxupé') && r.j.acoes.some((a) => a.ler === 'https://olx.com.br/s1'), JSON.stringify(r.j));
-      r = await rb('procura casa barata em Passos na internet'); assert.ok(r.j.resposta.includes('Pesquisei na internet'), r.j.resposta);
+      r = await rb('procura casa barata em Passos na internet'); assert.ok(r.j.resposta.includes('Comecei a pesquisar'), r.j.resposta);
       const pg = await require('../core/web').lerPagina(null, 'https://olx.com.br/s1', nav); assert.ok(pg.texto.includes('represa'));
+      // busca automática com relatório
+      r = await rb('procura sítio em Guaranésia raio de 50 km'); const jid = r.j.acoes.find((a) => a.buscaAuto).buscaAuto;
+      let est; for (let i = 0; i < 100; i++) { est = await (await fetch('http://127.0.0.1:' + sr.port + '/api/busca/auto/' + jid, { headers: { 'x-bm-token': sr.store.token } })).json(); if (est.fim) break; await new Promise((ok) => setTimeout(ok, 50)); }
+      assert.ok(est.fim && est.pct === 100 && est.relatorio.total >= 1 && est.relatorio.itens[0].preco === 900000 && est.relatorio.resumo[0].includes('Encontrei'), JSON.stringify(est).slice(0, 500));
       sr.act.navegador = null;
     }
     // IA só aparece como ativa depois de funcionar

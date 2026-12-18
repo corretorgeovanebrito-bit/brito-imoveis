@@ -283,12 +283,13 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
   <label style="margin-top:10px">Onde buscar</label><div class="chk" id="s-redes"></div>
   <label style="margin-top:10px">Idiomas</label><div class="chk" id="s-lang"></div>
   <div class="chk" style="margin-top:10px"><label><input id="s-parc" type="checkbox" checked> Incluir possíveis parceiros (corretores)</label><label><input id="s-tel" type="checkbox"> Só com telefone</label></div>
-  <div class="row" style="margin-top:12px"><button class="b p" id="s-go">Buscar com IA</button><button class="b p" id="s-links" type="button">Buscar sem IA (gerar links)</button><button class="b" id="s-save">Salvar esta busca</button></div>
+  <div class="row" style="margin-top:12px"><button class="b p" id="s-go">Buscar com IA</button><button class="b p" id="s-links" type="button">Buscar sem IA (automático)</button><button class="b" id="s-save">Salvar esta busca</button></div>
   <div class="warn">Só publicações públicas achadas pela internet. Não entra em perfis nem grupos fechados. Fale com cada pessoa individualmente sobre o que ela mesma publicou (LGPD; sem mensagens em massa). Cada busca gasta créditos da sua chave de API.</div>
  </div>
  <div id="s-log"></div>
   <div class="card"><b style="font-size:17px">2. Busca sem IA</b>
-  <div class="mu">Usa os campos de cima. Eu monto os links e você abre no navegador. Achou um anúncio? Cole o texto abaixo e eu preencho o cadastro, sem gastar nada.</div>
+  <div class="mu">Toque em "Buscar sem IA" lá em cima: eu pesquiso sozinho no Google, Facebook, Instagram e OLX, leio os anúncios e monto o relatório aqui, sem gastar nada. Achou um anúncio por fora? Cole o texto abaixo e eu preencho o cadastro.</div>
+  <div id="ba-box" style="margin:8px 0"></div>
   <button class="b" id="mb-links" hidden>Gerar links de busca</button>
   <div class="row" id="mb-out" style="margin-top:8px"></div>
   <label for="mb-txt" style="margin-top:10px">Colar anúncio ou post</label>
@@ -1028,7 +1029,7 @@ const brl=n=>n==null?"—":Number(n).toLocaleString("pt-BR",{style:"currency",cu
 
 /* ===== Busca manual (sem IA) ===== */
 function mbBind(){if($("mb-links").onclick)return;
- $("s-links").onclick=()=>{$("mb-links").click();$("mb-out").scrollIntoView({behavior:"smooth",block:"center"})};
+ $("s-links").onclick=()=>{$("mb-links").click();baIniciar();$("ba-box").scrollIntoView({behavior:"smooth",block:"center"})};
  $("mb-links").onclick=async()=>{try{const j=await api("POST","/api/busca/links",{tipo:$("s-tipo").value,imovel:$("s-imovel").value,cidade:$("s-regiao").value,extra:$("s-extra").value});$("mb-out").replaceChildren(h("div",{class:"mu",style:"width:100%"},"Busca: "+j.consulta),...j.links.map(l=>h("a",{class:"b sm",href:l.url,target:"_blank",rel:"noopener"},l.rede)))}catch(e){toast(e.message)}};
  $("mb-ler").onclick=async()=>{const t=$("mb-txt").value.trim();if(!t){toast("Cole o texto do anúncio");return}
   try{const r=(await api("POST","/api/busca/colar",{texto:t})).rascunho;sel("mb-tipo",Object.entries(TIPOS),r.tipo);sel("mb-imv",IMOVEIS,r.imovel);$("mb-nome").value="";$("mb-tel").value=r.contato;$("mb-cid").value=r.cidade;$("mb-preco").value=r.preco||"";$("mb-obs").value=r.obs;$("mb-av").textContent=r.avisos.length?"Confira: "+r.avisos.join("; ")+".":"Confira os dados antes de cadastrar.";$("mb-form").hidden=false;MBD=r}catch(e){toast(e.message)}};
@@ -1344,11 +1345,33 @@ EDGE.onclick=()=>{modo="normal";LS.s("imz-modo","normal");abrir()};
 $q("imz-limpar").onclick=()=>{hist=[];gravar();MS.replaceChildren();saudar()};
 addEventListener("resize",()=>{mostrar()});
 // ações do programa (telas reais)
-function preencherBusca(b){if(!b)return;const t=$q("s-tipo"),i=$q("s-imovel"),r=$q("s-regiao");if(t&&b.tipo&&[...t.options].some(o=>o.value===b.tipo))t.value=b.tipo;if(i&&b.imovel&&[...i.options].some(o=>o.value===b.imovel))i.value=b.imovel;if(r&&b.cidade)r.value=b.cidade;const l=$q("s-links");if(l)l.click()}
+let BAT=null;
+async function baIniciar(){const tipo=$("s-tipo").value;const b={tipo,imovel:$("s-imovel").value,cidade:$("s-regiao").value,raio:Number($("s-raio").value)||0,extra:$("s-extra").value,parceiros:$("s-parc")?$("s-parc").checked:false,alvo:(tipo==="quer_comprar"||tipo==="quer_alugar")?"clientes":"imoveis"};
+ try{const j=await api("POST","/api/busca/auto",b);baMostrar(j.id)}catch(e){toast(e.message)}}
+function baMostrar(id){clearInterval(BAT);const box=$("ba-box");if(!box)return;if(typeof tab!=="undefined"&&tab!=="scan"&&window.irTela)irTela({tab:"scan"});
+ const barra=h("div",{style:"height:14px;border-radius:8px;background:#0b1a0f;border:1px solid rgba(125,255,42,.4);overflow:hidden"},h("div",{id:"ba-fill",style:"height:100%;width:0;background:linear-gradient(90deg,#3ddc4a,#b6ff3d);transition:width .4s"}));
+ const et=h("div",{id:"ba-et",class:"mu",style:"margin:6px 0"},"Começando…");const canc=h("button",{class:"b sm",type:"button",onclick:async()=>{try{await api("DELETE","/api/busca/auto/"+id)}catch(e){}}},"Cancelar");
+ const rel=h("div",{id:"ba-rel"});box.replaceChildren(h("div",{class:"card",style:"background:#0f1f14"},h("b",{id:"ba-pct"},"Buscando… 0%"),barra,et,canc),rel);
+ const tick=async()=>{let e;try{e=await api("GET","/api/busca/auto/"+id)}catch(x){clearInterval(BAT);et.textContent="Perdi a busca: "+x.message;return}
+  $("ba-fill").style.width=e.pct+"%";$("ba-pct").textContent=(e.fim?"Concluída ":"Buscando… ")+e.pct+"%";et.textContent=e.etapa+(e.parcial?" ("+e.parcial+" achados)":"");
+  if(e.fim){clearInterval(BAT);canc.remove();if(e.erro){et.textContent="❌ "+e.erro;return}baRelatorio(rel,e)}};
+ tick();BAT=setInterval(tick,900)}
+function baRelatorio(rel,e){const r=e.relatorio||{};const kids=[h("b",{style:"font-size:16px"},"📋 Relatório da busca"),...(r.resumo||[]).map(t=>h("div",{style:"margin:4px 0"},t))];
+ if(r.porFonte&&Object.keys(r.porFonte).length)kids.push(h("div",{class:"mu"},"Onde achei: "+Object.entries(r.porFonte).map(([k,v])=>k+" ("+v+")").join(" · ")));
+ if((e.avisos||[]).length)kids.push(h("div",{class:"mu"},"Avisos: "+e.avisos.join(" | ")));
+ for(const it of (r.itens||[])){const linha=[it.preco?"💰 R$ "+Number(it.preco).toLocaleString("pt-BR"):"",it.telefone?"📞 "+it.telefone:"",it.cidade?"📍 "+it.cidade+(it.km!=null?" ("+it.km+" km)":""):""].filter(Boolean).join("  ·  ");
+  const bt=[h("a",{class:"b sm",href:it.url,target:"_blank",rel:"noopener"},"Abrir")];
+  bt.push(h("button",{class:"b sm p",type:"button",onclick:()=>baCadastrar(it)},"Cadastrar"));
+  if(it.telefone){const d=String(it.telefone).replace(/\D/g,"");bt.push(h("a",{class:"b sm",href:"https://wa.me/"+(d.length<=11?"55":"")+d,target:"_blank",rel:"noopener"},"WhatsApp"))}
+  kids.push(h("div",{class:"card",style:"margin-top:8px"},h("div",{class:"mu"},it.fonte),h("b",{},it.titulo||it.url),it.resumo?h("div",{class:"mu"},it.resumo):"",linha?h("div",{style:"margin:4px 0"},linha):"",h("div",{class:"row"},...bt)))}
+ rel.replaceChildren(h("div",{class:"card"},...kids))}
+function baCadastrar(it){const r=it.rascunho;if(!r)return;sel("mb-tipo",Object.entries(TIPOS),r.tipo);sel("mb-imv",IMOVEIS,r.imovel);$("mb-nome").value=(it.titulo||"").slice(0,70);$("mb-tel").value=r.contato||"";$("mb-cid").value=r.cidade||"";$("mb-preco").value=r.preco||"";$("mb-obs").value=(r.obs||"")+(it.url?"\nFonte: "+it.url:"");$("mb-av").textContent="Confira os dados antes de cadastrar.";$("mb-form").hidden=false;MBD=r;$("mb-form").scrollIntoView({behavior:"smooth",block:"center"})}
+window.baMostrar=baMostrar;
+function preencherBusca(b){if(!b)return;const rr=$q("s-raio");if(rr&&b.raio)rr.value=b.raio;const ex=$q("s-extra");if(ex&&b.extra!=null)ex.value=b.extra;const t=$q("s-tipo"),i=$q("s-imovel"),r=$q("s-regiao");if(t&&b.tipo&&[...t.options].some(o=>o.value===b.tipo))t.value=b.tipo;if(i&&b.imovel&&[...i.options].some(o=>o.value===b.imovel))i.value=b.imovel;if(r&&b.cidade)r.value=b.cidade;const l=$q("s-links");if(l)l.click()}
 async function contratoNaTela(c){for(let i=0;i<40;i++){const m=$q("ct-mod");if(m&&m.options.length&&CT.modelos.length)break;await new Promise(r=>setTimeout(r,100))}
  const m=$q("ct-mod");if(!m||![...m.options].some(o=>o.value===c.modelo))return;m.value=c.modelo;ctrCampos();ctrPreencher(c.dados||{});await ctrVer()}
 function irTela(a){tab=a.tab;render();scrollTo(0,0);if(a.busca)setTimeout(()=>preencherBusca(a.busca),80);if(a.contrato)contratoNaTela(a.contrato).catch(e=>toast(e.message))}
-function rodarAcao(a){if(a.ler){lerWeb(a.ler)}else if(a.url){window.open(a.url,"_blank","noopener")}else if(a.tab){irTela(a)}else if(a.copiar){copy(a.copiar);toast("Copiado")}else if(a.whatsapp){abrirWpp()}}
+function rodarAcao(a){if(a.ler){lerWeb(a.ler)}else if(a.url){window.open(a.url,"_blank","noopener")}else if(a.buscaAuto){irTela({tab:"scan"});setTimeout(()=>baMostrar(a.buscaAuto),250)}else if(a.tab){irTela(a)}else if(a.copiar){copy(a.copiar);toast("Copiado")}else if(a.whatsapp){abrirWpp()}}
 function acaoBtn(a,p){const b=document.createElement("button");b.type="button";b.className="b"+(p?" p":"");b.textContent=a.texto;b.onclick=()=>rodarAcao(a);return b}
 // propostas (Permitir / Ignorar) usando as mesmas rotas do assistente
 function propostaBox(p){const box=document.createElement("div");box.style.cssText="margin-top:8px;padding:8px;border:1px solid rgba(125,255,42,.35);border-radius:10px;background:#0b1a0f";
