@@ -102,3 +102,9 @@ Em Configurações → "Conectar ao Claude" há o botão **Baixar extensão**. O
 - Em Finanças: **Recibo e comprovante** (valor por extenso, dados da imobiliária, imprimir ou salvar em PDF). Não é nota fiscal, que só a prefeitura/SEFAZ emite. O comprovante sai marcado "sem valor fiscal".
 - Em Configurações: **Ensinar outra IA a usar o programa**. Copie o comando e cole nas instruções do ChatGPT, Muse ou outra IA.
 - O conector do Claude agora também lança e consulta o caixa (`bm_caixa_lancar`, `bm_caixa_fluxo`).
+
+## Redes: logos, WhatsApp e site
+
+- Cada rede (Facebook, Instagram, YouTube, TikTok, Kwai, LinkedIn, WhatsApp) e o seu site aparecem com o ícone na aba Redes.
+- **Botão verde do WhatsApp** no canto da tela: abre o WhatsApp Web dentro do programa (janela própria, a sessão fica salva; você entra uma vez com o QR code). O programa escreve as mensagens e você aperta enviar. Não há envio nem leitura automática: o WhatsApp bloqueia números que usam robô.
+- Ícones das marcas: Font Awesome Free (licença CC BY 4.0, https://fontawesome.com/license/free). O ícone do Kwai é um desenho próprio.

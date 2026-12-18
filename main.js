@@ -30,11 +30,20 @@ app.setPath('userData', path.join(app.getPath('appData'), 'brito-imoveis'));
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
-let win;
+let win, wpp;
 async function createWindow() {
   const { port } = await start({
     dataDir: app.getPath('userData'), agendador: true, updater,
     escolherPasta: async () => { const r = await dialog.showOpenDialog(win, { title: 'Escolha a pasta do Google Drive, OneDrive ou Dropbox', properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? '' : r.filePaths[0]; },
+    abrirWhatsapp: () => {
+      if (wpp && !wpp.isDestroyed()) { if (wpp.isMinimized()) wpp.restore(); return wpp.focus(); }
+      const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';
+      wpp = new BrowserWindow({ width: 1100, height: 800, title: 'WhatsApp · GBI IMOB', icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
+        webPreferences: { partition: 'persist:whatsapp', contextIsolation: true, nodeIntegration: false, sandbox: true } });
+      wpp.webContents.setUserAgent(ua);
+      wpp.webContents.setWindowOpenHandler(({ url }) => { if (/^https:/.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+      wpp.loadURL('https://web.whatsapp.com/');
+    },
     // Como o Claude Desktop deve iniciar o conector: o próprio programa roda o script (não precisa instalar o Node.js).
     mcp: app.isPackaged
       ? { command: process.execPath, args: [path.join(process.resourcesPath, 'app.asar.unpacked', 'mcp', 'brito-mcp.js')], env: { ELECTRON_RUN_AS_NODE: '1' } }

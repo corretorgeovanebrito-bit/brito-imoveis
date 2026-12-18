@@ -32,7 +32,7 @@ function publicConfig(store) {
   };
 }
 
-function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui'), fetchImpl, agendador = false, onAviso, updater, mcp, escolherPasta, licenca: licOpts } = {}) {
+function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui'), fetchImpl, agendador = false, onAviso, updater, mcp, escolherPasta, abrirWhatsapp, licenca: licOpts } = {}) {
   const store = new Store(dataDir);
   const ai = new AI(store, fetchImpl);
   const act = new Actions(store, ai, fetchImpl);
@@ -239,6 +239,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'POST' && p === '/api/financas/guardar') return json(res, 200, { resumo: fin.guardar(await body(req)) });
       if (m === 'POST' && p === '/api/financas/meta') return json(res, 200, { meta: fin.metaSalvar(await body(req)) });
       if (m === 'POST' && p === '/api/financas/ia') { const b = await body(req); return json(res, 200, await act.financasIA(b.pergunta, fin.contextoIA(b.de, b.ate))); }
+      if (m === 'POST' && p === '/api/whatsapp/abrir') { if (typeof abrirWhatsapp === 'function') { abrirWhatsapp(); return json(res, 200, { aberto: true }); } return json(res, 200, { aberto: false }); }
       if (m === 'GET' && p === '/api/manual-ia') return json(res, 200, { texto: require('./manualia').manualIA(store.config) });
       if (m === 'POST' && p === '/api/financas/anotar') return json(res, 200, await act.financasAnotar((await body(req)).texto, fin));
       if (m === 'GET' && p === '/api/financas/fluxo') return json(res, 200, fin.fluxo(url.searchParams.get('de'), url.searchParams.get('ate'), url.searchParams.get('conta')));

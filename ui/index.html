@@ -137,6 +137,8 @@ select option{background:var(--card);color:var(--tx)}
 .seg button,.chk label{background:var(--card2)}
 .sobre p{margin:8px 0;color:var(--tx)}.sobre .sb-lema{color:var(--gold);font-weight:600}
 .sb-logo{background:#06130c;border-radius:16px;padding:14px;max-width:420px;margin:0 0 14px}.sb-logo img{width:100%;display:block}
+#wpp-fab{position:fixed;right:20px;bottom:20px;z-index:90;width:56px;height:56px;border-radius:50%;border:0;background:#25D366;display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45);transition:transform .15s}
+#wpp-fab:hover{transform:scale(1.08)}#wpp-fab svg{width:30px;height:30px}
 #intro{position:fixed;inset:0;z-index:300;background:#000;display:flex;align-items:center;justify-content:center;transition:opacity .5s}
 #intro video{width:100%;height:100%;object-fit:contain}
 #intro-p{position:absolute;right:18px;bottom:18px;background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:7px 16px;cursor:pointer;font:inherit}
@@ -158,6 +160,7 @@ select option{background:var(--card);color:var(--tx)}
 </style>
 </head>
 <body>
+<button id="wpp-fab" type="button" title="Abrir o WhatsApp" aria-label="Abrir o WhatsApp"></button>
 <div id="intro"><video id="intro-v" src="/intro.mp4" autoplay playsinline></video><button id="intro-p" type="button">Pular ›</button></div>
 <div id="splash"><div class="sp-logo"><img src="/logo.png?v=3" alt="GBI IMOB"></div><p>Gestão imobiliária completa.</p></div>
 <div class="app">
@@ -634,6 +637,7 @@ select option{background:var(--card);color:var(--tx)}
 <datalist id="cidades"></datalist>
 <div id="toast"></div>
 <script>
+document.addEventListener("DOMContentLoaded",()=>{const f=document.getElementById("wpp-fab");if(f){const i=icone("whatsapp",30);i.querySelector("path").setAttribute("fill","#fff");f.append(i);f.onclick=abrirWpp}});
 (function(){const iv=document.getElementById("intro"),v=document.getElementById("intro-v");let f=0;function fim(){if(f)return;f=1;iv.style.opacity=0;setTimeout(()=>iv.remove(),500)}
 v.addEventListener("ended",fim);v.addEventListener("error",fim);document.getElementById("intro-p").onclick=fim;
 v.play().catch(()=>{v.muted=true;v.play().catch(fim)});setTimeout(fim,9000)})();
@@ -870,24 +874,31 @@ async function agRender(){agBind();try{window.IVLIST=(await api("GET","/api/imov
  const g={};for(const e of AG.eventos)(g[agDia(e.quando)]=g[agDia(e.quando)]||[]).push(e);
  const ordem=["Hoje","Amanhã","Próximos dias","Passados"],nodes=[];for(const k of ordem)if(g[k])nodes.push(h("div",{style:"font-weight:700;margin:10px 0 4px"},k),...g[k].map(agCard));
  $("ag-lista").replaceChildren(...(nodes.length?nodes:[h("div",{class:"card mu"},"Nenhum compromisso. Toque em “+ Novo compromisso”, ou peça pelo assistente: “visita ao sítio X amanhã às 9h com o João”.")]))}
+const MARCAS={"facebook":{"vb":"0 0 512 512","d":"M512 256C512 114.6 397.4 0 256 0S0 114.6 0 256C0 376 82.7 476.8 194.2 504.5l0-170.3-52.8 0 0-78.2 52.8 0 0-33.7c0-87.1 39.4-127.5 125-127.5 16.2 0 44.2 3.2 55.7 6.4l0 70.8c-6-.6-16.5-1-29.6-1-42 0-58.2 15.9-58.2 57.2l0 27.8 83.6 0-14.4 78.2-69.3 0 0 175.9C413.8 494.8 512 386.9 512 256z","c":"#1877F2"},"instagram":{"vb":"0 0 448 512","d":"M224.3 141a115 115 0 1 0 -.6 230 115 115 0 1 0 .6-230zm-.6 40.4a74.6 74.6 0 1 1 .6 149.2 74.6 74.6 0 1 1 -.6-149.2zm93.4-45.1a26.8 26.8 0 1 1 53.6 0 26.8 26.8 0 1 1 -53.6 0zm129.7 27.2c-1.7-35.9-9.9-67.7-36.2-93.9-26.2-26.2-58-34.4-93.9-36.2-37-2.1-147.9-2.1-184.9 0-35.8 1.7-67.6 9.9-93.9 36.1s-34.4 58-36.2 93.9c-2.1 37-2.1 147.9 0 184.9 1.7 35.9 9.9 67.7 36.2 93.9s58 34.4 93.9 36.2c37 2.1 147.9 2.1 184.9 0 35.9-1.7 67.7-9.9 93.9-36.2 26.2-26.2 34.4-58 36.2-93.9 2.1-37 2.1-147.8 0-184.8zM399 388c-7.8 19.6-22.9 34.7-42.6 42.6-29.5 11.7-99.5 9-132.1 9s-102.7 2.6-132.1-9c-19.6-7.8-34.7-22.9-42.6-42.6-11.7-29.5-9-99.5-9-132.1s-2.6-102.7 9-132.1c7.8-19.6 22.9-34.7 42.6-42.6 29.5-11.7 99.5-9 132.1-9s102.7-2.6 132.1 9c19.6 7.8 34.7 22.9 42.6 42.6 11.7 29.5 9 99.5 9 132.1s2.7 102.7-9 132.1z","c":"#E4405F"},"youtube":{"vb":"0 0 576 512","d":"M549.7 124.1C543.5 100.4 524.9 81.8 501.4 75.5 458.9 64 288.1 64 288.1 64S117.3 64 74.7 75.5C51.2 81.8 32.7 100.4 26.4 124.1 15 167 15 256.4 15 256.4s0 89.4 11.4 132.3c6.3 23.6 24.8 41.5 48.3 47.8 42.6 11.5 213.4 11.5 213.4 11.5s170.8 0 213.4-11.5c23.5-6.3 42-24.2 48.3-47.8 11.4-42.9 11.4-132.3 11.4-132.3s0-89.4-11.4-132.3zM232.2 337.6l0-162.4 142.7 81.2-142.7 81.2z","c":"#FF0000"},"tiktok":{"vb":"0 0 448 512","d":"M448.5 209.9c-44 .1-87-13.6-122.8-39.2l0 178.7c0 33.1-10.1 65.4-29 92.6s-45.6 48-76.6 59.6-64.8 13.5-96.9 5.3-60.9-25.9-82.7-50.8-35.3-56-39-88.9 2.9-66.1 18.6-95.2 40-52.7 69.6-67.7 62.9-20.5 95.7-16l0 89.9c-15-4.7-31.1-4.6-46 .4s-27.9 14.6-37 27.3-14 28.1-13.9 43.9 5.2 31 14.5 43.7 22.4 22.1 37.4 26.9 31.1 4.8 46-.1 28-14.4 37.2-27.1 14.2-28.1 14.2-43.8l0-349.4 88 0c-.1 7.4 .6 14.9 1.9 22.2 3.1 16.3 9.4 31.9 18.7 45.7s21.3 25.6 35.2 34.6c19.9 13.1 43.2 20.1 67 20.1l0 87.4z","c":"#FFFFFF"},"whatsapp":{"vb":"0 0 448 512","d":"M380.9 97.1c-41.9-42-97.7-65.1-157-65.1-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480 117.7 449.1c32.4 17.7 68.9 27 106.1 27l.1 0c122.3 0 224.1-99.6 224.1-222 0-59.3-25.2-115-67.1-157zm-157 341.6c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3 18.6-68.1-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1s56.2 81.2 56.1 130.5c0 101.8-84.9 184.6-186.6 184.6zM325.1 300.5c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8s-14.3 18-17.6 21.8c-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7 .9-6.9-.5-9.7s-12.5-30.1-17.1-41.2c-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2s-9.7 1.4-14.8 6.9c-5.1 5.6-19.4 19-19.4 46.3s19.9 53.7 22.6 57.4c2.8 3.7 39.1 59.7 94.8 83.8 35.2 15.2 49 16.5 66.6 13.9 10.7-1.6 32.8-13.4 37.4-26.4s4.6-24.1 3.2-26.4c-1.3-2.5-5-3.9-10.5-6.6z","c":"#25D366"},"linkedin":{"vb":"0 0 448 512","d":"M416 32L31.9 32C14.3 32 0 46.5 0 64.3L0 447.7C0 465.5 14.3 480 31.9 480L416 480c17.6 0 32-14.5 32-32.3l0-383.4C448 46.5 433.6 32 416 32zM135.4 416l-66.4 0 0-213.8 66.5 0 0 213.8-.1 0zM102.2 96a38.5 38.5 0 1 1 0 77 38.5 38.5 0 1 1 0-77zM384.3 416l-66.4 0 0-104c0-24.8-.5-56.7-34.5-56.7-34.6 0-39.9 27-39.9 54.9l0 105.8-66.4 0 0-213.8 63.7 0 0 29.2 .9 0c8.9-16.8 30.6-34.5 62.9-34.5 67.2 0 79.7 44.3 79.7 101.9l0 117.2z","c":"#3B8FE0"},"site":{"vb":"0 0 512 512","d":"M351.9 280l-190.9 0c2.9 64.5 17.2 123.9 37.5 167.4 11.4 24.5 23.7 41.8 35.1 52.4 11.2 10.5 18.9 12.2 22.9 12.2s11.7-1.7 22.9-12.2c11.4-10.6 23.7-28 35.1-52.4 20.3-43.5 34.6-102.9 37.5-167.4zM160.9 232l190.9 0C349 167.5 334.7 108.1 314.4 64.6 303 40.2 290.7 22.8 279.3 12.2 268.1 1.7 260.4 0 256.4 0s-11.7 1.7-22.9 12.2c-11.4 10.6-23.7 28-35.1 52.4-20.3 43.5-34.6 102.9-37.5 167.4zm-48 0C116.4 146.4 138.5 66.9 170.8 14.7 78.7 47.3 10.9 131.2 1.5 232l111.4 0zM1.5 280c9.4 100.8 77.2 184.7 169.3 217.3-32.3-52.2-54.4-131.7-57.9-217.3L1.5 280zm398.4 0c-3.5 85.6-25.6 165.1-57.9 217.3 92.1-32.7 159.9-116.5 169.3-217.3l-111.4 0zm111.4-48C501.9 131.2 434.1 47.3 342 14.7 374.3 66.9 396.4 146.4 399.9 232l111.4 0z","c":"#3FD07F"},"kwai":{"vb":"0 0 24 24","d":"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-3.2 6.2a1.6 1.6 0 0 1 1.6 0l5.6 3.2a1.6 1.6 0 0 1 0 2.8l-5.6 3.2a1.6 1.6 0 0 1-2.4-1.4V9.6c0-.6.3-1.1.8-1.4z","c":"#FF6A00"}};
+function icone(k,px){const i=MARCAS[k];if(!i)return document.createTextNode("");const e=document.createElementNS("http://www.w3.org/2000/svg","svg");e.setAttribute("viewBox",i.vb);e.setAttribute("width",px||20);e.setAttribute("height",px||20);e.style.cssText="vertical-align:-4px;flex:none";const p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",i.d);p.setAttribute("fill",i.c);e.append(p);return e}
 const REDES_UI=[
- {k:"facebook",n:"Facebook",ic:"📘",modo:"meta"},{k:"instagram",n:"Instagram",ic:"📷",modo:"meta"},
- {k:"youtube",n:"YouTube",ic:"▶️",modo:"yt"},{k:"tiktok",n:"TikTok",ic:"🎵",modo:"print"},{k:"kwai",n:"Kwai",ic:"🎬",modo:"print"}];
+ {k:"facebook",n:"Facebook",modo:"meta"},{k:"instagram",n:"Instagram",modo:"meta"},
+ {k:"youtube",n:"YouTube",modo:"yt"},{k:"tiktok",n:"TikTok",modo:"print"},{k:"kwai",n:"Kwai",modo:"print"},
+ {k:"linkedin",n:"LinkedIn",modo:"print"},{k:"whatsapp",n:"WhatsApp",modo:"wpp"},{k:"site",n:"Meu site",modo:"site"}];
 let RDrascunho={};
-function rdStatus(r,cf){const meta=cf.metaPerfil||{},yt=cf.youtube||{};
+function rdStatus(r,cf){const url=(cf.redes||{})[r.k]||"";const meta=cf.metaPerfil||{},yt=cf.youtube||{};
  if(r.modo==="meta"){const ok=meta.token&&(r.k==="facebook"?meta.pageId:meta.igId);return ok?["ok","Conectado: lê comentários e responde com a sua aprovação."]:["no","Falta conectar. Veja “Como conectar” abaixo e cole em Configurações."]}
  if(r.modo==="yt")return yt.apiKey?["ok","Conectado: lê os comentários dos seus canais. Para responder, o programa abre o comentário no YouTube (a resposta direta ainda não está ligada)."]:["no","Falta a chave do YouTube em Configurações."];
+ if(r.modo==="wpp")return["ok","Abre o WhatsApp Web aqui dentro (botão verde no canto da tela). Você entra uma vez com o QR code. O programa escreve as mensagens e você aperta enviar."];
+ if(r.modo==="site")return[url?"ok":"no",url?"Seu site está registrado. Abra por aqui e divulgue o link nas mensagens.":"Cole o endereço do seu site abaixo."];
  return["mid","Sem leitura automática: essa rede não libera os comentários de perfis comuns. Tire um print dos comentários e envie em Assistente → Enviar um print; o programa acha os interessados."]}
 function rdCards(){const cf=(window.CFG||{});$("rd-cards").replaceChildren(...REDES_UI.map(r=>{const[st,tx]=rdStatus(r,cf),url=(cf.redes||{})[r.k]||"";
- const inp=h("input",{value:url,placeholder:"Link do seu perfil (opcional)",style:"flex:1"});
+ const inp=h("input",{value:url,placeholder:r.k==="whatsapp"?"Seu número com DDD (opcional)":r.k==="site"?"https://www.seusite.com.br":"Link do seu perfil (opcional)",style:"flex:1"});
  inp.onchange=async()=>{try{await api("POST","/api/config",{redes:{[r.k]:inp.value}});window.CFG.redes[r.k]=inp.value.trim();toast("Salvo")}catch(e){toast(e.message)}};
  const bt=[];
  if(r.modo==="meta")bt.push(h("button",{class:"b p sm",onclick:rdLerMeta},"Ler comentários sem resposta"));
  if(r.modo==="yt")bt.push(h("button",{class:"b p sm",onclick:rdLerYt},"Ler comentários"));
  if(r.modo==="print")bt.push(h("button",{class:"b p sm",onclick:()=>{tab="ia";render();$("t-ia").scrollIntoView()}},"Enviar print"));
- if(url)bt.push(h("a",{class:"b sm",href:url,target:"_blank",rel:"noopener"},"Abrir meu perfil"));
- return h("div",{class:"card"},h("div",{class:"row",style:"justify-content:space-between;align-items:center"},h("b",null,r.ic+" "+r.n),h("span",{class:"tag "+(st==="ok"?"Carteira":st==="mid"?"Morno":"Incerto")},st==="ok"?"Conectado":st==="mid"?"Por print":"Falta conectar")),
+ if(r.modo==="wpp")bt.push(h("button",{class:"b p sm",onclick:abrirWpp},"Abrir WhatsApp"));
+ if(url&&r.modo!=="wpp")bt.push(h("a",{class:"b sm",href:/^https?:/i.test(url)?url:"https://"+url,target:"_blank",rel:"noopener"},r.modo==="site"?"Abrir meu site":"Abrir meu perfil"));
+ return h("div",{class:"card"},h("div",{class:"row",style:"justify-content:space-between;align-items:center"},h("b",{style:"display:flex;align-items:center;gap:8px"},icone(r.k,22),r.n),h("span",{class:"tag "+(st==="ok"?"Carteira":st==="mid"?"Morno":"Incerto")},st==="ok"?"Conectado":st==="mid"?"Por print":"Falta conectar")),
   h("div",{class:"mu",style:"margin:4px 0"},tx),h("div",{class:"row",style:"gap:6px;flex-wrap:wrap"},inp),h("div",{class:"row",style:"margin-top:6px;gap:6px;flex-wrap:wrap"},...bt))}))}
+async function abrirWpp(){try{const j=await api("POST","/api/whatsapp/abrir",{});if(!j.aberto)window.open("https://web.whatsapp.com","_blank")}catch(e){toast(e.message)}}
 async function rdLerMeta(){toast("Lendo comentários...");try{const j=await api("POST","/api/meta-comentarios");toast(j.semResposta+" sem resposta; "+j.novo+" interessados novos"+(j.erros&&j.erros.length?" · "+j.erros[0]:""));await load();rdRender()}catch(e){toast(e.message)}}
 async function rdLerYt(){toast("Lendo comentários...");try{const j=await api("POST","/api/youtube",{});toast(j.lidos+" lidos; "+j.novo+" interessados novos"+(j.erros&&j.erros.length?" · "+j.erros[0]:""));await load();rdRender()}catch(e){toast(e.message)}}
 function rdItem(r){const d=RDrascunho[r.id],box=h("div",null);

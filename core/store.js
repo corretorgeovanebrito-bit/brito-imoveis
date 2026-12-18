@@ -26,7 +26,7 @@ const DEFAULT_CONFIG = {
   aparencia: { cor: '', cor2: '', nome: '', funcao: '', foto: 0 },
   backup: { pasta: '', ativo: true, ultimo: '', erro: '', fotosCopiadas: 0 },
   agenda: { lembretes: [1440, 60], avisarContato: true, telefones: [] },
-  redes: { facebook: '', instagram: '', youtube: '', tiktok: '', kwai: '' },
+  redes: { facebook: '', instagram: '', youtube: '', tiktok: '', kwai: '', linkedin: '', whatsapp: '', site: '' },
   youtube: { apiKey: '', canais: [], videosPorCanal: 5 },
   metaPerfil: { token: '', pageId: '', igId: '' }, // comentários dos SEUS perfis (Meta Graph API)
 };

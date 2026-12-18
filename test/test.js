@@ -530,6 +530,13 @@ function fakeFetch(url, opts) {
     const ctx = (await call('POST', '/api/financas/ia', { pergunta: 'resumo do período', de: '2026-03-01', ate: '2026-03-31' })).status; assert.strictEqual(ctx, 200);
   }
 
+  // ---- novas redes e WhatsApp ----
+  {
+    assert.strictEqual((await call('POST', '/api/config', { redes: { linkedin: 'https://linkedin.com/in/x', whatsapp: '35999990000', site: 'https://exemplo.com.br' } })).status, 200);
+    const rd = (await call('GET', '/api/estado')).j.config.redes; assert.strictEqual(rd.site, 'https://exemplo.com.br'); assert.strictEqual(rd.whatsapp, '35999990000'); assert.ok('linkedin' in rd);
+    assert.deepStrictEqual((await call('POST', '/api/whatsapp/abrir', {})).j, { aberto: false }, 'sem o app Electron cai no navegador');
+  }
+
   // ---- recibo, comando de estudo para IAs ----
   {
     const { porExtenso } = require('../core/recibo');
