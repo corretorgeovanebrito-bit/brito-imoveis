@@ -182,6 +182,16 @@ select option{background:var(--card);color:var(--tx)}
   <div class="row" style="margin-top:6px"><input id="lc-tk" type="password" autocomplete="off" placeholder="token do GitHub" style="flex:1"><button class="b" id="lc-tk-s">Salvar</button></div></div>
 </section>
 <section id="t-ia" hidden>
+ <div class="card" id="ai-card">
+  <div class="row" style="justify-content:space-between;align-items:center"><b>Conectar a IA</b><span id="ai-st" class="tag" style="background:var(--q)">Não conectada</span></div>
+  <div class="mu" id="ai-msg" style="margin:6px 0">Para o assistente funcionar, cole aqui a chave da IA que você quer usar. A chave fica só neste computador. Você pega a chave no site da empresa da IA (console.anthropic.com para o Claude, platform.openai.com para o ChatGPT).</div>
+  <div class="grid">
+   <div><label for="ai-prov">Qual IA</label><select id="ai-prov"><option value="claude">Claude (Anthropic)</option><option value="openai">ChatGPT (OpenAI)</option><option value="meta">Muse (Meta)</option></select></div>
+   <div><label for="ai-key">Chave da IA</label><input id="ai-key" type="password" autocomplete="off" placeholder="cole a chave aqui"></div>
+  </div>
+  <div class="row" style="margin-top:8px"><button class="b p" id="ai-save">Conectar</button><button class="b" id="ai-test">Testar</button></div>
+  <div class="mu" id="ai-res" style="margin-top:6px"></div>
+ </div>
  <div class="card" id="as-card">
   <div class="row" style="justify-content:space-between;align-items:center"><b>Assistente</b>
    <label class="row" style="gap:6px;margin:0;font-size:12px">Ações do programa:<select id="as-modo"><option value="perguntar">Perguntar antes de tudo</option><option value="interno">Fazer sozinho o que é interno</option></select></label></div>
@@ -690,7 +700,16 @@ function asProposta(p){const box=h("div",{style:"margin-top:8px;padding:10px;bor
   h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/assistente/ignorar",{id:p.id});box.replaceChildren(h("div",{class:"mu"},"Ignorado."))}},"Ignorar")));return box}
 async function asEnviar(t){t=(t||$("as-txt").value).trim();if(!t)return;$("as-txt").value="";$("as-sug").hidden=true;const chat=$("as-chat");chat.append(asBolha("eu",t));const esp=asBolha("ia","Pensando...");chat.append(esp);chat.scrollTop=1e9;$("as-go").disabled=true;
  try{const j=await api("POST","/api/assistente",{mensagem:t,historico:ASH});ASH.push({papel:"eu",texto:t},{papel:"ia",texto:j.resposta});esp.replaceWith(asBolha("ia",j.resposta,...j.propostas.map(asProposta)))}catch(e){esp.replaceWith(asBolha("ia","⚠️ "+e.message))}$("as-go").disabled=false;chat.scrollTop=1e9}
-function asInit(){if($("as-go").onclick)return;$("as-go").onclick=()=>asEnviar();$("as-txt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();asEnviar()}});
+
+const AIK={claude:"claudeKey",openai:"openaiKey",meta:"metaKey"},AINOME={claude:"Claude",openai:"ChatGPT",meta:"Muse"};
+function aiStatus(){const a=(window.CFG||{}).ai||{},p=$("ai-prov").value,ok=!!a[AIK[p]];const t=$("ai-st");t.textContent=ok?AINOME[p]+" conectado":"Não conectada";t.style.background=ok?"var(--ac)":"var(--q)";$("ai-key").placeholder=ok?"já tem uma chave salva (cole outra para trocar)":"cole a chave aqui"}
+function aiBind(){if($("ai-save").onclick){aiStatus();return}
+ const a=(window.CFG||{}).ai||{};$("ai-prov").value=a.provider||"claude";aiStatus();
+ $("ai-prov").onchange=aiStatus;
+ $("ai-save").onclick=async()=>{const p=$("ai-prov").value,k=$("ai-key").value.trim();if(!k&&!CFG.ai[AIK[p]]){toast("Cole a chave primeiro");return}
+  try{const ai={provider:p};if(k)ai[AIK[p]]=k;await api("POST","/api/config",{ai});$("ai-key").value="";await load();$("ai-prov").value=p;aiStatus();$("ai-res").textContent="Conectado. Clique em Testar para confirmar que a chave funciona."}catch(e){toast(e.message)}};
+ $("ai-test").onclick=async()=>{$("ai-res").textContent="Testando…";$("ai-test").disabled=true;try{await api("POST","/api/assistente",{mensagem:"responda apenas: ok"});$("ai-res").textContent="✓ A IA respondeu. Está funcionando."}catch(e){$("ai-res").textContent="Não funcionou: "+e.message}$("ai-test").disabled=false}}
+function asInit(){aiBind();if($("as-go").onclick)return;$("as-go").onclick=()=>asEnviar();$("as-txt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();asEnviar()}});
  $("as-sug").replaceChildren(...ASSUG.map(s=>h("button",{class:"b sm",onclick:()=>asEnviar(s)},s)));
  $("as-modo").onchange=async()=>{try{await api("POST","/api/config",{assistente:{modo:$("as-modo").value}});CFG.assistente={modo:$("as-modo").value};toast("Salvo")}catch(e){toast(e.message)}};
  if(!ASH.length)$("as-chat").append(asBolha("ia","Oi! Sou seu assistente. Posso consultar seus dados, cadastrar, agendar, montar contratos e preparar publicações. O que você precisa?"))}
