@@ -282,6 +282,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         const j2 = await r2.json().catch(() => ({})); if (!r2.ok) return json(res, 502, { erro: 'Não consegui transcrever: ' + ((j2.error && j2.error.message) || r2.status) });
         return json(res, 200, { texto: String(j2.text || '').trim() });
       }
+      if (m === 'POST' && p === '/api/robo/ler') return json(res, 200, await act.roboLer((await body(req)).url));
       if (m === 'POST' && p === '/api/robo') return json(res, 200, await act.robo((await body(req)).mensagem));
       if (m === 'GET' && p === '/api/manual-ia') return json(res, 200, { texto: require('./manualia').manualIA(store.config) });
       if (m === 'POST' && p === '/api/financas/anotar') return json(res, 200, await act.financasAnotar((await body(req)).texto, fin));

@@ -599,6 +599,20 @@ function fakeFetch(url, opts) {
     r = await rb('sim'); assert.strictEqual(r.j.propostas[0].tipo, 'externo'); assert.strictEqual(r.j.propostas[0].estado, 'pendente'); assert.ok(r.j.acoes.some((a) => a.copiar));
     r = await rb('o cliente Maria mandou: qual o valor do sitio de Guaxupe?'); assert.ok(r.j.resposta.includes('Sugestão de resposta') && r.j.acoes.some((a) => a.url && a.url.startsWith('https://wa.me/')), r.j.resposta);
     r = await rb('avisa o corretor 35 99999-1111 que chegou mensagem de Maria sobre o sitio de Guaxupe'); assert.ok(r.j.acoes.some((a) => a.url && a.url.startsWith('https://wa.me/5535999991111?text=')));
+    // pesquisa na internet sem IA (com internet falsa) e leitura de anúncio
+    {
+      const W = require('../core/web');
+      const ddgHtml = '<div class="result"><a rel="nofollow" class="result__a" href="//duckduckgo.com/l/?uddg=' + encodeURIComponent('https://exemplo.com.br/sitio-guaxupe') + '&rut=x">Sítio à venda em Guaxupé</a><a class="result__snippet" href="#">Sítio de 3 alqueires com represa</a></div>';
+      const rs = await W.buscar(async () => ({ ok: true, text: async () => ddgHtml }), 'sitio guaxupe');
+      assert.strictEqual(rs[0].url, 'https://exemplo.com.br/sitio-guaxupe'); assert.ok(rs[0].resumo.includes('represa'));
+      assert.ok(!W.seguro('http://127.0.0.1:47890/x') && !W.seguro('http://192.168.0.1/') && !W.seguro('file:///etc/passwd') && W.seguro('https://olx.com.br/a'));
+      await assert.rejects(() => W.buscar(async () => { throw new Error('offline'); }, 'x'), /Sem internet/);
+    }
+    // raciocínio: vários pedidos numa frase, "ele" = última pessoa, "e amanhã?" continua o assunto
+    r = await rb('cadastra Carlos Pereira quer comprar fazenda em Guaxupé 35 97777-1111, e marca visita amanhã às 11h com ele');
+    assert.strictEqual(r.j.propostas.length, 2, JSON.stringify(r.j)); assert.ok(r.j.resposta.includes('com Carlos Pereira'), r.j.resposta);
+    await rb('o que tenho na agenda hoje'); r = await rb('e amanhã?'); assert.ok(r.j.resposta.includes('Carlos Pereira'), r.j.resposta);
+    r = await rb('lança entrada de 2 mil de comissão; gastei 50 de gasolina'); assert.strictEqual(r.j.propostas.length, 2);
     // publicar sempre pede permissão
     r = await rb('publica o sítio de Guaxupé no Facebook'); assert.strictEqual(r.j.propostas[0].estado, 'pendente'); assert.strictEqual(r.j.propostas[0].tipo, 'externo'); assert.ok(!/comiss/i.test(r.j.resposta.split('\n\n')[1] || ''));
     // limites continuam valendo para o robozinho

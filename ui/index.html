@@ -1329,7 +1329,7 @@ function preencherBusca(b){if(!b)return;const t=$q("s-tipo"),i=$q("s-imovel"),r=
 async function contratoNaTela(c){for(let i=0;i<40;i++){const m=$q("ct-mod");if(m&&m.options.length&&CT.modelos.length)break;await new Promise(r=>setTimeout(r,100))}
  const m=$q("ct-mod");if(!m||![...m.options].some(o=>o.value===c.modelo))return;m.value=c.modelo;ctrCampos();ctrPreencher(c.dados||{});await ctrVer()}
 function irTela(a){tab=a.tab;render();scrollTo(0,0);if(a.busca)setTimeout(()=>preencherBusca(a.busca),80);if(a.contrato)contratoNaTela(a.contrato).catch(e=>toast(e.message))}
-function rodarAcao(a){if(a.url){window.open(a.url,"_blank","noopener")}else if(a.tab){irTela(a)}else if(a.copiar){copy(a.copiar);toast("Copiado")}else if(a.whatsapp){abrirWpp()}}
+function rodarAcao(a){if(a.ler){lerWeb(a.ler)}else if(a.url){window.open(a.url,"_blank","noopener")}else if(a.tab){irTela(a)}else if(a.copiar){copy(a.copiar);toast("Copiado")}else if(a.whatsapp){abrirWpp()}}
 function acaoBtn(a,p){const b=document.createElement("button");b.type="button";b.className="b"+(p?" p":"");b.textContent=a.texto;b.onclick=()=>rodarAcao(a);return b}
 // propostas (Permitir / Ignorar) usando as mesmas rotas do assistente
 function propostaBox(p){const box=document.createElement("div");box.style.cssText="margin-top:8px;padding:8px;border:1px solid rgba(125,255,42,.35);border-radius:10px;background:#0b1a0f";
@@ -1339,16 +1339,18 @@ function propostaBox(p){const box=document.createElement("div");box.style.cssTex
  const ok=document.createElement("button");ok.type="button";ok.className="b p";ok.textContent="Permitir";ok.onclick=async e=>{e.target.disabled=true;estado("work");try{fim(await api("POST","/api/assistente/executar",{id:p.id}))}catch(x){box.textContent="⚠️ "+x.message;estado("err",3000)}};
  const ig=document.createElement("button");ig.type="button";ig.className="b";ig.textContent="Ignorar";ig.onclick=async()=>{await api("POST","/api/assistente/ignorar",{id:p.id});box.textContent="Ignorado."};
  box.append(r,d,ok,ig);return box}
-async function enviar(t){t=(t||TX.value).trim();if(!t||ocupado)return;cancelarEnvio();TX.value="";bolha("eu",t);hist.push({p:"eu",t});gravar();
- ocupado=true;estado("work");const esp=bolha("ia","Trabalhando nisso…");
- try{const m=await escopoMsg(t,"livre");if(m){esp.textContent=m;hist.push({p:"ia",t:m});gravar();estado("err",3500);ocupado=false;return}
-  const j=await api("POST","/api/assistente",{mensagem:t,historico:hist.slice(-9,-1).map(x=>({papel:x.p,texto:x.t}))});
-  esp.textContent=j.resposta||"";hist.push({p:"ia",t:j.resposta||""});gravar();
+function renderResp(esp,j){esp.textContent=j.resposta||"";hist.push({p:"ia",t:j.resposta||""});gravar();
   (j.propostas||[]).forEach(p=>esp.append(propostaBox(p)));
   const ac=j.acoes||[];if(ac.length){const w=document.createElement("div");ac.forEach((a,i)=>w.append(acaoBtn(a,i===0&&a.tab)));esp.append(w);const au=ac.find(a=>a.auto);if(au)rodarAcao(au)}
   const pend=(j.propostas||[]).some(p=>p.estado==="pendente");estado(pend?"":"ok",2500);
   $q("imz-modo").textContent=j.modo==="robo"?"Modo simples (sem IA)":"Com inteligência artificial";
-  if(!painel)MINI.classList.add("novo");
+  if(!painel)MINI.classList.add("novo");MS.scrollTop=1e9}
+async function lerWeb(url){abrir();const esp=bolha("ia","Lendo o anúncio na internet…");estado("work");try{renderResp(esp,await api("POST","/api/robo/ler",{url}))}catch(e){esp.textContent="⚠️ "+e.message;estado("err",3000)}}
+async function enviar(t){t=(t||TX.value).trim();if(!t||ocupado)return;cancelarEnvio();TX.value="";bolha("eu",t);hist.push({p:"eu",t});gravar();
+ ocupado=true;estado("work");const esp=bolha("ia","Trabalhando nisso…");
+ try{const m=await escopoMsg(t,"livre");if(m){esp.textContent=m;hist.push({p:"ia",t:m});gravar();estado("err",3500);ocupado=false;return}
+  const j=await api("POST","/api/assistente",{mensagem:t,historico:hist.slice(-9,-1).map(x=>({papel:x.p,texto:x.t}))});
+  renderResp(esp,j);
  }catch(e){esp.textContent="⚠️ Encontrei uma dificuldade: "+e.message+" Toque em enviar para tentar de novo.";estado("err",3500)}
  ocupado=false;MS.scrollTop=1e9}
 $q("imz-go").onclick=()=>enviar();TX.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();enviar()}});TX.addEventListener("input",cancelarEnvio);

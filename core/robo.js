@@ -73,7 +73,29 @@ class Robo {
   }
   _ler(nome, args) { return this.act._rodarFerramenta(nome, args || {}); }
 
+  // Raciocínio simples: vários pedidos numa frase, "ele/ela" = última pessoa, "e amanhã?" continua o assunto anterior.
   async responder(msg) {
+    const act = this.act; let m = String(msg || '').trim(); const sn = n(m);
+    const ocupado = act._ctr || act._post;
+    if (!ocupado) {
+      const seg = /^e\s+(hoje|amanha|semana|esta semana|este mes|mes|ano|ontem|depois de amanha)\s*\??$/.exec(sn);
+      if (seg && act._ult) m = act._ult === 'agenda' ? 'o que tenho na agenda ' + (seg[1].includes('semana') ? 'esta semana' : seg[1]) : 'quanto entrou e saiu ' + (/mes|ano|ontem|hoje|semana/.test(seg[1]) ? (seg[1] === 'mes' ? 'este mes' : seg[1] === 'ano' ? 'este ano' : seg[1]) : 'este mes');
+      const partes = m.split(/\s*(?:;|\be depois\b|\bdepois\b|\be tamb[eé]m\b|,?\s+e(?=\s+(?:marca|cadastra|lan[cç]a|pesquisa|procura|manda|avisa|publica|abre|anota|agenda|gera|faz|mostra|me mostra)\b))\s*/i).map((x) => x.trim()).filter((x) => x.length >= 6);
+      if (partes.length > 1 && partes.length <= 4) {
+        const tudo = { resposta: '', propostas: [], acoes: [], modo: 'robo', _orig: m }; const tx = [];
+        for (const [i, pp] of partes.entries()) { const p = this._pron(pp); const r = await this._responder1(p); this._lembrar(p); tx.push((partes.length > 1 ? (i + 1) + ') ' : '') + r.resposta); tudo.propostas.push(...r.propostas); for (const a of r.acoes) { if (i > 0 && a.auto) delete a.auto; tudo.acoes.push(a); } if (act._ctr || act._post) { break; } }
+        tudo.resposta = tx.join('\n\n'); return tudo;
+      }
+    }
+    m = this._pron(m); const r = await this._responder1(m); this._lembrar(m);
+    return r;
+  }
+  _pron(m) { const a = this.act; return a._pessoa && /\b(com|para|pra|pro|de|do|da|a)\s+(ele|ela|esse cliente|essa pessoa|ele mesmo)\b/i.test(m) ? m.replace(/\b(ele mesmo|ele|ela|esse cliente|essa pessoa)\b/i, a._pessoa) : m; }
+  _lembrar(m) { const act = this.act; const k = n(m);
+    if (/\b(agenda|compromisso\w*|visitas?)\b/.test(k) && !/\b(marc|cri)/.test(k)) act._ult = 'agenda'; else if (/\b(entrou|saiu|saldo|caixa|fluxo|gastei|recebi)\b/.test(k)) act._ult = 'caixa';
+    const regs = (act.store.records || []).filter((x) => x.nome && n(x.nome).split(' ')[0].length >= 3 && k.includes(n(x.nome).split(' ')[0]));
+    if (regs.length) act._pessoa = regs[0].nome; else { const c = /cadastr\w+\s+(?:o |a |um |uma )?(?:cliente |comprador |vendedor )?([A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ÿ]+(?:\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ÿ]+)?)/.exec(m); if (c) act._pessoa = c[1]; } }
+  async _responder1(msg) {
     const orig = String(msg || '').trim(); const s = n(orig);
     const out = { resposta: '', propostas: [], acoes: [], modo: 'robo', _orig: orig };
     const R = (t) => { out.resposta = t; return out; };
@@ -133,9 +155,13 @@ class Robo {
     if (has(/\b(busca\w*|pesquis\w*|procur\w*|encontr\w*)\b/) && (imovelDe(s) || has(/\bimove(l|is)\b/)) && !has(/\b(carteira|cadastrad)/)) {
       const tipo = tipoNeg(s) || (has(/\b(a venda|venda)\b/) ? 'quer_vender' : 'quer_comprar');
       const cidade = cidadeDe(orig); const r = await this._ler('links_de_busca', { tipo: has(/\b(a venda|venda|vendendo)\b/) ? 'quer_vender' : tipo, imovel: imovelDe(s) || 'qualquer', cidade });
+      let web = [], webErro = '';
+      try { web = await require('./web').buscar(this.act.fetch, (r.consulta + ' imóvel'), 5); } catch (e) { webErro = e.message; }
+      for (const w of web) out.acoes.push({ texto: '🔎 ' + w.titulo.slice(0, 60), url: w.url }), out.acoes.push({ texto: '📥 Ler e cadastrar', ler: w.url });
+      out.web = web;
       out.acoes.push({ texto: 'Abrir a Busca', tab: 'scan', auto: true, busca: { tipo: has(/\b(a venda|venda|vendendo)\b/) ? 'quer_vender' : tipo, imovel: imovelDe(s) || '', cidade } });
       for (const l of r.links.slice(0, 8)) out.acoes.push({ texto: l.rede, url: l.url });
-      return R('Abri a tela Busca e montei os links de busca: "' + r.consulta + '". Toque em cada rede para abrir. Achou um anúncio? Cole o texto na aba Busca e eu preencho o cadastro.');
+      return R((web.length ? 'Pesquisei na internet e achei:\n' + web.map((w, i) => (i + 1) + '. ' + w.titulo + (w.resumo ? ' — ' + w.resumo.slice(0, 120) : '')).join('\n') + '\n\nToque em "Ler e cadastrar" para eu ler o anúncio e montar o cadastro. ' : (webErro ? 'Não consegui pesquisar na internet agora (' + webErro + ') — o resto do programa funciona normal. ' : '')) + 'Abri a tela Busca com os links de cada rede.');
     }
 
     // agenda: ver
@@ -168,8 +194,8 @@ class Robo {
       return R(`Fluxo ${rot}:\n• Entrou: ${brl(r.entrou)}\n• Saiu: ${brl(r.saiu)}\n• Saldo do período: ${brl(r.entrou - r.saiu)}\n• Saldo final em caixa: ${brl(r.saldoFinal)}`);
     }
     // finanças: lançar
-    if (has(/\b(recebi|ganhei|entrou|gastei|paguei|saiu|despesa|receita|comissao de|vendi)\b/) && valor(orig)) {
-      const v = valor(orig); const ent = has(/\b(recebi|ganhei|entrou|receita|comissao de|vendi)\b/) && !has(/\b(gastei|paguei|saiu|despesa)\b/);
+    if (has(/\b(recebi|ganhei|entrou|gastei|paguei|saiu|despesa|receita|comissao de|vendi|entrada|saida|lanc\w+ (uma )?(entrada|saida|despesa|receita))\b/) && valor(orig)) {
+      const v = valor(orig); const ent = has(/\b(recebi|ganhei|entrou|receita|comissao de|vendi|entrada)\b/) && !has(/\b(gastei|paguei|saiu|despesa|saida)\b/);
       const d = dataDe(orig, hoje) || hoje;
       let cat = ent ? (has(/aluguel/) ? 'aluguel_recebido' : has(/salario/) ? 'salario' : 'comissao') : ((CAT_SAIDA.find(([re]) => re.test(s)) || [0, 'outros'])[1]);
       const conta = ent ? (cat === 'salario' ? 'pessoal' : 'empresa') : (pessoalSaida(s) ? 'pessoal' : 'empresa');

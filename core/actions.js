@@ -467,6 +467,19 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
   }
 
   temIA() { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey' }[a.provider]; return !!(k && a[k]); }
+  async roboLer(url) { // lê um anúncio da internet e prepara o cadastro (sem IA)
+    const W = require('./web'); const { Robo } = require('./robo'); const { lerAnuncio } = require('./manual');
+    const pg = await W.lerPagina(this.fetch, String(url || ''));
+    const a = lerAnuncio(pg.texto); const out = { resposta: '', propostas: [], acoes: [], modo: 'robo' }; const rb = new Robo(this);
+    if (a.imovel === 'qualquer' && !a.preco) { out.resposta = 'Li a página, mas ela não parece um anúncio de imóvel (não achei tipo nem preço). Abra o link e, se for um anúncio, cole o texto na aba Busca.'; out.acoes.push({ texto: 'Abrir a página', url }); return out; }
+    const tipoNome = { quer_vender: 'quer vender', quer_comprar: 'quer comprar', quer_alugar: 'quer alugar', oferece_aluguel: 'oferece aluguel' }[a.tipo] || a.tipo;
+    const nome = (pg.titulo || 'Anúncio da internet').replace(/\s+/g, ' ').slice(0, 70);
+    rb._propor(out, 'cadastrar_pessoa', { nome, tipo: a.tipo, contato: a.contato, imovel: a.imovel, cidade: a.cidade, areaMin: a.areaMin, preco: a.preco, obs: (url + ' — ' + a.obs).slice(0, 400) }, 'Cadastrar "' + nome + '" (' + tipoNome + ')');
+    await rb._executarSePuder(out);
+    out.resposta = 'Li o anúncio:\n• ' + tipoNome + ' · ' + (a.imovel !== 'qualquer' ? a.imovel : 'imóvel não identificado') + '\n• Cidade: ' + (a.cidade || 'não achei') + '\n• Preço: ' + (a.preco ? 'R$ ' + a.preco.toLocaleString('pt-BR') : 'não achei') + '\n• Telefone: ' + (a.contato || 'não achei') + (a.avisos.length ? '\n\nAtenção: ' + a.avisos.join('; ') + '.' : '') + '\n\nPublicações públicas: fale com a pessoa individualmente sobre o que ela mesma publicou.';
+    out.acoes.push({ texto: 'Abrir a página', url });
+    return out;
+  }
   corrige(mensagem) { try { const nomes = (this.store.records || []).map((r) => r.nome).concat((this.store.data && this.store.data.imoveis || []).map((i) => (i.proprietario || {}).nome)); return require('./corrigir').corrigir(mensagem, nomes); } catch (e) { return String(mensagem || ''); } }
   async robo(mensagem) { mensagem = this.corrige(mensagem); if (!((this._ctr || this._post) && !require('./robo_contrato').ehContrato(mensagem))) this.escopo.exigirComando(mensagem, 'robozinho'); const r = await new (require('./robo').Robo)(this).responder(String(mensagem || '').slice(0, 1500)); delete r._orig; if (!r.ajuda && r.acoes && r.acoes[0] && r.acoes[0].tab) r.acoes[0].auto = true; delete r.ajuda; return r; }
 
