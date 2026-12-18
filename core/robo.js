@@ -7,7 +7,7 @@ const AJ = require('./ajuda');
 const RC = require('./robo_contrato');
 const RP = require('./robo_post');
 const RW = require('./robo_wpp');
-const TELA = { ia: 'Assistente', leads: 'Interessados', parc: 'Parceiros', scan: 'Busca', cart: 'Carteira', imv: 'Imóveis', ag: 'Agenda', fin: 'Finanças', red: 'Redes', match: 'Combinações', ctr: 'Contratos', lic: 'Licenças', cfg: 'Configurações' };
+const TELA = { ia: 'Assistente', leads: 'Clientes achados na busca', parc: 'Parceiros', scan: 'Busca', cart: 'Carteira', imv: 'Imóveis', ag: 'Agenda', fin: 'Finanças', red: 'Redes', match: 'Combinações', ctr: 'Contratos', lic: 'Licenças', cfg: 'Configurações' };
 
 const n = (t) => L.norm(String(t || '')).replace(/[^a-z0-9$,.:/\s-]/g, ' ').replace(/\s+/g, ' ').trim();
 const p2 = (x) => String(x).padStart(2, '0');
@@ -274,7 +274,7 @@ class Robo {
       const tipo = has(/\bcompradores?\b|\bquer(em)? comprar\b/) ? 'quer_comprar' : has(/\bvendedores?\b|\bquer(em)? vender\b/) ? 'quer_vender' : has(/\binquilinos?\b|\bquer(em)? alugar\b/) ? 'quer_alugar' : '';
       if (cat || tipo) {
         let r = await this._ler('listar_pessoas', { categoria: cat || undefined, tipo: tipo || undefined }); const im = imovelDe(s); if (im) r = r.filter((x) => !x.imovel || x.imovel === im || x.imovel === 'qualquer');
-        out.acoes.push({ texto: 'Abrir ' + (cat === 'parceiro' ? 'Parceiros' : cat === 'carteira' ? 'Carteira' : 'Interessados'), tab: cat === 'parceiro' ? 'parc' : cat === 'carteira' ? 'cart' : 'leads' });
+        out.acoes.push({ texto: 'Abrir ' + (cat === 'parceiro' ? 'Parceiros' : cat === 'carteira' ? 'Carteira' : 'Clientes achados na busca'), tab: cat === 'parceiro' ? 'parc' : cat === 'carteira' ? 'cart' : 'leads' });
         return R(r.length ? r.length + ' encontrado(s):\n' + r.slice(0, 12).map((x) => '• ' + x.nome + ' — ' + (x.tipo || '') + (x.imovel && x.imovel !== 'qualquer' ? ', ' + x.imovel : '') + (x.cidade ? ' em ' + x.cidade : '') + (x.preco ? ', ' + brl(x.preco) : '') + (x.contato ? ' · ' + x.contato : '')).join('\n') : 'Não achei ninguém com esse filtro.');
       }
     }
