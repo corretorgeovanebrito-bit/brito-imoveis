@@ -73,6 +73,17 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-cache' });
         return res.end(fs.readFileSync(path.join(uiDir, 'gbi.png')));
       }
+      if (req.method === 'GET' && url.pathname === '/intro.mp4') {
+        const fp = path.join(uiDir, 'intro.mp4'); const tam = fs.statSync(fp).size;
+        const rg = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+        if (rg) {
+          const a = rg[1] ? Number(rg[1]) : 0, b = rg[2] ? Math.min(Number(rg[2]), tam - 1) : tam - 1;
+          res.writeHead(206, { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${b}/${tam}`, 'content-length': b - a + 1 });
+          return fs.createReadStream(fp, { start: a, end: b }).pipe(res);
+        }
+        res.writeHead(200, { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-length': tam });
+        return fs.createReadStream(fp).pipe(res);
+      }
       if (req.method === 'GET' && url.pathname === '/logo.png') {
         res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-cache' });
         return res.end(fs.readFileSync(path.join(uiDir, 'logo.png')));

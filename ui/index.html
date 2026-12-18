@@ -137,6 +137,9 @@ select option{background:var(--card);color:var(--tx)}
 .seg button,.chk label{background:var(--card2)}
 .sobre p{margin:8px 0;color:var(--tx)}.sobre .sb-lema{color:var(--gold);font-weight:600}
 .sb-logo{background:#06130c;border-radius:16px;padding:14px;max-width:420px;margin:0 0 14px}.sb-logo img{width:100%;display:block}
+#intro{position:fixed;inset:0;z-index:300;background:#000;display:flex;align-items:center;justify-content:center;transition:opacity .5s}
+#intro video{width:100%;height:100%;object-fit:contain}
+#intro-p{position:absolute;right:18px;bottom:18px;background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:7px 16px;cursor:pointer;font:inherit}
 #splash{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;animation:spOut .6s ease 1.3s forwards}
 #splash .sp-logo{background:none;padding:0;width:min(620px,86vw);animation:spIn .7s ease both;filter:drop-shadow(0 12px 30px rgba(0,0,0,.55))}
 #splash .sp-logo img{width:100%;display:block}
@@ -155,6 +158,7 @@ select option{background:var(--card);color:var(--tx)}
 </style>
 </head>
 <body>
+<div id="intro"><video id="intro-v" src="/intro.mp4" autoplay playsinline></video><button id="intro-p" type="button">Pular ›</button></div>
 <div id="splash"><div class="sp-logo"><img src="/logo.png?v=3" alt="GBI IMOB"></div><p>Gestão imobiliária completa.</p></div>
 <div class="app">
 <aside class="side">
@@ -588,6 +592,9 @@ select option{background:var(--card);color:var(--tx)}
 <datalist id="cidades"></datalist>
 <div id="toast"></div>
 <script>
+(function(){const iv=document.getElementById("intro"),v=document.getElementById("intro-v");let f=0;function fim(){if(f)return;f=1;iv.style.opacity=0;setTimeout(()=>iv.remove(),500)}
+v.addEventListener("ended",fim);v.addEventListener("error",fim);document.getElementById("intro-p").onclick=fim;
+v.play().catch(()=>{v.muted=true;v.play().catch(fim)});setTimeout(fim,9000)})();
 const TOKEN=document.querySelector('meta[name=bm-token]').content;
 const IMOVEIS=[["qualquer","Qualquer"],["sitio","Sítio"],["fazenda","Fazenda"],["chacara","Chácara"],["casa","Casa"],["apartamento","Apartamento"],["terreno","Terreno"],["comercial","Comercial"]];
 const IM={sitio:"sítio",fazenda:"fazenda",chacara:"chácara",casa:"casa",apartamento:"apartamento",terreno:"terreno",comercial:"comercial",qualquer:"qualquer"};const im=v=>IM[v]||v||"";
