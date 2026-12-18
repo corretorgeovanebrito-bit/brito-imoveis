@@ -361,7 +361,7 @@ const fsRead = (f, e) => require('fs').readFileSync(require('path').join(__dirna
     assert.ok(!fsx.existsSync(pth.join(dir, 'fotos', imM.id, fnome))); const fr = await fetch(`http://127.0.0.1:${port}/api/foto/${imM.id}/${fnome}?t=${store.token}`); assert.strictEqual(fr.status, 200, 'foto só na nuvem ainda abre');
     store.setConfig({ backup: { pasta: '', externo: '' } });
   }
-  { const S = require('../core/sinonimos'); for (const t of ['Gbizinho, marca visita amanhã', 'ia gbizinho marca visita amanhã', 'GBI marca visita amanhã', 'gi bi zinho marca visita amanhã']) assert.strictEqual(S.simplificar(t), 'marca visita amanhã', t); assert.ok(fsRead('ui/gbizinho.png') && !/Imobzinho/.test(fsRead('ui/index.html', 'utf8')), 'nome novo em todas as telas'); }
+  { const S = require('../core/sinonimos'); for (const t of ['Gbizinho, marca visita amanhã', 'ia gbizinho marca visita amanhã', 'GBI marca visita amanhã', 'gi bi zinho marca visita amanhã']) assert.strictEqual(S.simplificar(t), 'marca visita amanhã', t); assert.ok(fsRead('ui/index.html', 'utf8').includes('VOZ AUTOMÁTICA: '), 'controle de voz na interface'); assert.ok(fsRead('ui/gbizinho.png') && !/Imobzinho/.test(fsRead('ui/index.html', 'utf8')), 'nome novo em todas as telas'); }
   // ---------- Gbizinho: conhecimento amplo, ação restrita ----------
   {
     const memAntes = actT.mem.buscar('').length;

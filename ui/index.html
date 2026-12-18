@@ -882,7 +882,7 @@ function asProposta(p){const box=h("div",{style:"margin-top:8px;padding:10px;bor
   h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/assistente/ignorar",{id:p.id});box.replaceChildren(h("div",{class:"mu"},"Ignorado."))}},"Ignorar")));return box}
 async function escopoMsg(t,ctx){try{const j=await api("POST","/api/escopo/verificar",{texto:t,contexto:ctx||"livre"});return j.ok?"":j.mensagem}catch(e){return""}}
 async function asEnviar(t){t=(t||$("as-txt").value).trim();if(!t)return;$("as-txt").value="";$("as-sug").hidden=true;const chat=$("as-chat");chat.append(asBolha("eu",t));{const m=await escopoMsg(t,"livre");if(m){chat.append(asBolha("ia",m));chat.scrollTop=1e9;return}}const esp=asBolha("ia","Pensando...");chat.append(esp);chat.scrollTop=1e9;$("as-go").disabled=true;
- try{const j=await api("POST","/api/assistente",{mensagem:t,historico:ASH});ASH.push({papel:"eu",texto:t},{papel:"ia",texto:j.resposta});esp.replaceWith(asBolha("ia",j.resposta,...(j.propostas||[]).map(asProposta),...((j.acoes||[]).length?[h("div",null,...j.acoes.map(asAcao))]:[]),...(j.modo==="robo"?[h("div",{class:"mu",style:"font-size:12px;margin-top:6px"},"🤖 Gbizinho · modo simples (sem IA)")]:[])))}catch(e){esp.replaceWith(asBolha("ia","⚠️ "+e.message))}$("as-go").disabled=false;chat.scrollTop=1e9}
+ try{const j=await api("POST","/api/assistente",{mensagem:t,historico:ASH});ASH.push({papel:"eu",texto:t},{papel:"ia",texto:j.resposta});window.imobzinho&&window.imobzinho.falar&&window.imobzinho.falar(j.resposta);esp.replaceWith(asBolha("ia",j.resposta,...(j.propostas||[]).map(asProposta),...((j.acoes||[]).length?[h("div",null,...j.acoes.map(asAcao))]:[]),...(j.modo==="robo"?[h("div",{class:"mu",style:"font-size:12px;margin-top:6px"},"🤖 Gbizinho · modo simples (sem IA)")]:[])))}catch(e){esp.replaceWith(asBolha("ia","⚠️ "+e.message))}$("as-go").disabled=false;chat.scrollTop=1e9}
 
 const AIK={claude:"claudeKey",openai:"openaiKey",meta:"metaKey"},AINOME={claude:"Claude",openai:"ChatGPT",meta:"Muse"};
 async function verificarIAUi(quieto){const r=$("ai-res");if(r&&!quieto)r.textContent="Testando a chave…";window.IAVER=1;let j;try{j=await api("POST","/api/ia/verificar",{})}catch(e){j={ok:false,erro:e.message}}
@@ -1341,6 +1341,17 @@ init();
 #imz-chips{display:flex;gap:6px;padding:0 10px 8px;flex-wrap:wrap}
 #imz-chips button{border:1px solid rgba(125,255,42,.35);background:transparent;color:#bff5a0;border-radius:14px;padding:4px 9px;font-size:12px;cursor:pointer}
 #imz-chips button:hover{background:rgba(125,255,42,.15)}
+#imz-vbar{display:flex;align-items:center;gap:5px;padding:5px 8px;border-top:1px solid rgba(125,255,42,.18);background:#0b1a0f;flex-wrap:wrap}
+#imz-vbar .chip{border:1px solid #7dff2a;background:transparent;color:#7dff2a;border-radius:12px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;letter-spacing:.2px}
+#imz-vbar .chip.off{border-color:#6b7a6e;color:#9aa89d}
+#imz-vbar .ib{width:26px;height:26px;font-size:13px}
+#imz-vext{display:none;padding:6px 10px 8px;font-size:12px;background:#0b1a0f;color:#cfe8d3;gap:6px;flex-direction:column}
+#imz-vext.on{display:flex}#imz-vext label{display:flex;align-items:center;gap:6px}#imz-vext input[type=range]{flex:1}
+#imz-vext input[type=checkbox]{flex:none;width:auto}#imz-vext select{width:100%;background:#13261a;color:#e8f5ea;border:1px solid rgba(125,255,42,.3);border-radius:8px;padding:4px}
+#imz.talking:not(.s-listen):not(.s-work) .head{animation:imzTalk .55s ease-in-out infinite}
+#imz.talking .fig{animation:imzBob 4.2s ease-in-out infinite,imzGlow 1.1s ease-in-out infinite}
+@keyframes imzTalk{0%,100%{transform:rotate(0) translateY(0)}25%{transform:rotate(-1.4deg) translateY(1.2%)}50%{transform:rotate(.8deg) translateY(-.4%)}75%{transform:rotate(1.4deg) translateY(1%)}}
+@keyframes imzGlow{0%,100%{filter:drop-shadow(0 8px 14px rgba(0,0,0,.45))}50%{filter:drop-shadow(0 0 16px rgba(125,255,42,.75))}}
 #imz-prev{display:none;padding:6px 10px;font-size:12px;background:#13261a;border-top:1px solid rgba(125,255,42,.25);color:#bff5a0;align-items:center;gap:8px}
 #imz-prev.on{display:flex}#imz-prev span{flex:1}
 #imz-panel footer{display:flex;gap:6px;padding:9px;border-top:1px solid rgba(125,255,42,.25);background:#0a160d}
@@ -1364,6 +1375,8 @@ init();
   <button class="ib" id="imz-limpar" type="button" title="Limpar a conversa">🗑</button><button class="ib" id="imz-ocultar" type="button" title="Esconder o Gbizinho">👁</button><button class="ib" id="imz-rest" type="button" title="Voltar ao mascote grande" hidden>⤢</button><button class="ib" id="imz-min" type="button" title="Minimizar">–</button></header>
  <div id="imz-msgs"></div><div id="imz-chips"></div>
  <div id="imz-prev"><span id="imz-prev-t"></span><button class="ib" id="imz-prev-x" type="button" title="Cancelar o envio">✕</button></div>
+ <div id="imz-vbar"><button class="chip" id="imz-vchip" type="button" title="Liga ou desliga a resposta falada"></button><button class="ib" id="imz-vpause" type="button" title="Pausar / continuar a fala">⏸</button><button class="ib" id="imz-vstop" type="button" title="Interromper a fala">⏹</button><button class="ib" id="imz-vrep" type="button" title="Repetir a última resposta">🔁</button><button class="ib" id="imz-vcfg" type="button" title="Ajustes da voz" style="margin-left:auto">⚙</button></div>
+ <div id="imz-vext"><label>🔈 Volume <input type="range" id="imz-vvol" min="0" max="1" step="0.05"></label><label>⏩ Velocidade <input type="range" id="imz-vrate" min="0.7" max="1.4" step="0.05"></label><label>🌐 Idioma<select id="imz-vlang"><option value="auto">Automático (pelo texto)</option><option value="pt-BR">Português (Brasil)</option><option value="en-US">English</option><option value="es-ES">Español</option><option value="fr-FR">Français</option></select></label><label>🗣 Voz<select id="imz-vvoice"></select></label><label><input type="checkbox" id="imz-vmicoff"> Desligar o microfone por completo</label><div id="imz-vinfo" style="opacity:.7;font-size:11px;line-height:1.4"></div></div>
  <footer><input id="imz-txt" placeholder="Fale ou escreva o que precisa…" autocomplete="off"><button class="ib" id="imz-mic" type="button" title="Falar" style="width:38px;height:38px">🎤</button><button class="ib" id="imz-go" type="button" title="Enviar" style="width:38px;height:38px">➤</button></footer>
 </div>
 <script>
@@ -1480,10 +1493,10 @@ function renderResp(esp,j){esp.textContent=j.resposta||"";
   const ET={concluida:"✅ Concluída",concluida_parcialmente:"⚠️ Concluída em parte",nao_concluida:"❌ Não concluída",necessita_autorizacao:"🔐 Precisa da sua autorização"};
   if(j.estado&&ET[j.estado]){const e=document.createElement("div");e.className="mu";e.style.cssText="font-size:12px;margin-top:6px";e.textContent=ET[j.estado]+((j.passos||[]).length?" · "+j.passos.map(x=>(x.ok?"✓ ":"✗ ")+x.ferramenta.replace(/_/g," ")).join(", "):"");esp.append(e)}
   const pend=(j.propostas||[]).some(p=>p.estado==="pendente");estado(pend?"":"ok",2500);
-  imzIA();
+  imzIA();falar(j.resposta);
   if(!painel)MINI.classList.add("novo");MS.scrollTop=1e9}
 async function lerWeb(url){abrir();const esp=bolha("ia","Lendo o anúncio na internet…");estado("work");try{renderResp(esp,await api("POST","/api/robo/ler",{url}))}catch(e){esp.textContent="⚠️ "+e.message;estado("err",3000)}}
-async function enviar(t){t=(t||TX.value).trim();if(!t||ocupado)return;cancelarEnvio();TX.value="";bolha("eu",t);hist.push({p:"eu",t});gravar();
+async function enviar(t){t=(t||TX.value).trim();if(!t||ocupado)return;cancelarEnvio();pararFala();TX.value="";if(vzComando(t))return;bolha("eu",t);hist.push({p:"eu",t});gravar();
  ocupado=true;estado("work");const esp=bolha("ia","Trabalhando nisso…");
  try{const m=await escopoMsg(t,"livre");if(m){esp.textContent=m;hist.push({p:"ia",t:m});gravar();estado("err",3500);ocupado=false;return}
   const j=await api("POST","/api/assistente",{mensagem:t,historico:hist.slice(-9,-1).map(x=>({papel:x.p,texto:x.t}))});
@@ -1491,6 +1504,43 @@ async function enviar(t){t=(t||TX.value).trim();if(!t||ocupado)return;cancelarEn
  }catch(e){esp.textContent="⚠️ Encontrei uma dificuldade: "+e.message+" Toque em enviar para tentar de novo.";estado("err",3500)}
  ocupado=false;MS.scrollTop=1e9}
 $q("imz-go").onclick=()=>enviar();TX.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();enviar()}});TX.addEventListener("input",cancelarEnvio);
+
+// ---------- voz do Gbizinho: resposta falada automática (Web Speech / SpeechSynthesis) ----------
+const VZ={on:LS.g("imz-voz",true),vol:LS.g("imz-vol",1),rate:LS.g("imz-rate",1),voice:LS.g("imz-voice",""),lang:LS.g("imz-vlang","auto"),micOff:LS.g("imz-micoff",false),ultimo:"",falando:false,pausado:false,sup:"speechSynthesis" in window&&"SpeechSynthesisUtterance" in window};
+function vzLimpar(t){return String(t||"").replace(/https?:\/\/\S+/g," link ").replace(/R\$\s?([\d.,]+)/g,"$1 reais").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{2B50}]/gu,"").replace(/[*_#`>|]+/g,"").replace(/^[\s•\-–]+/gm,"").replace(/\n+/g,". ").replace(/\.\s*\./g,".").replace(/\s+/g," ").trim()}
+function vzLang(t){if(VZ.lang!=="auto")return VZ.lang;const w=" "+String(t).toLowerCase().replace(/[^a-záéíóúâêôãõçñüà\s]/g," ")+" ",c=l=>l.reduce((n,x)=>n+(w.includes(" "+x+" ")?1:0),0);
+ const en=c(["the","and","you","is","are","with","for","what","this","your","hello","how"]),es=c(["que","los","las","una","con","para","por","hola","gracias","cómo","qué","está"]),fr=c(["le","les","des","est","vous","pour","avec","bonjour","merci","une","que"]),pt=c(["que","não","uma","com","para","você","olá","está","isso","seu","sua","por"]);
+ const m=Math.max(en,es,fr);return m>=2&&m>pt?(m===en?"en-US":m===es?"es-ES":"fr-FR"):"pt-BR"}
+function vzVoz(lang){const vs=(speechSynthesis.getVoices()||[]);if(VZ.voice){const v=vs.find(x=>x.name===VZ.voice);if(v&&v.lang.slice(0,2)===lang.slice(0,2))return v}
+ const ok=vs.filter(v=>v.lang.replace("_","-").slice(0,2).toLowerCase()===lang.slice(0,2).toLowerCase());return ok.find(v=>v.lang.replace("_","-")===lang&&/natural|online|francisca|antonio|thalita|maria|google/i.test(v.name))||ok.find(v=>v.lang.replace("_","-")===lang)||ok[0]||null}
+function vzPartes(t){const fr=t.split(/(?<=[.!?…])\s+/),out=[];let cur="";for(const f of fr){if((cur+" "+f).length>190&&cur){out.push(cur);cur=f}else cur=(cur+" "+f).trim()}if(cur)out.push(cur);return out}
+function vzSetTalk(on){const m=$q("imz");if(m)m.classList.toggle("talking",!!on);VZ.falando=!!on;vzUI2()}
+function pararFala(){if(!VZ.sup)return;try{speechSynthesis.cancel()}catch(e){}VZ.pausado=false;vzSetTalk(false)}
+function falar(texto,forcar){if(!VZ.sup)return false;const orig=String(texto||"");if(orig)VZ.ultimo=orig;if(!(VZ.on||forcar)||VOZ.ativo)return false;const t=vzLimpar(orig);if(!t)return false;
+ try{speechSynthesis.cancel()}catch(e){}const lang=vzLang(t),partes=vzPartes(t),voz=vzVoz(lang);VZ.pausado=false;
+ partes.forEach((p,i)=>{const u=new SpeechSynthesisUtterance(p);u.lang=lang;if(voz)u.voice=voz;u.volume=VZ.vol;u.rate=VZ.rate;u.pitch=1.05;if(i===0)u.onstart=()=>vzSetTalk(true);if(i===partes.length-1){u.onend=()=>vzSetTalk(false)}u.onerror=()=>{if(i===partes.length-1||speechSynthesis.speaking===false)vzSetTalk(false)};speechSynthesis.speak(u)});return true}
+function vzUI2(){const c=$q("imz-vchip");if(!c)return;if(!VZ.sup){c.textContent="VOZ: INDISPONÍVEL";c.className="chip off";c.title="Este computador não tem voz de resposta. A conversa por texto funciona normalmente.";return}
+ c.textContent="🔊 VOZ AUTOMÁTICA: "+(VZ.on?"ATIVADA":"DESATIVADA");c.className="chip"+(VZ.on?"":" off");$q("imz-vpause").textContent=VZ.pausado?"▶":"⏸"}
+function vzAtivar(on){VZ.on=!!on;LS.s("imz-voz",VZ.on);if(!VZ.on)pararFala();vzUI2()}
+function vzPreencherVozes(){const sel=$q("imz-vvoice");if(!sel||!VZ.sup)return;const vs=speechSynthesis.getVoices()||[];sel.replaceChildren(new Option("Automática (melhor para o idioma)",""),...vs.map(v=>new Option(v.name+" ("+v.lang+")",v.name)));sel.value=VZ.voice}
+function vzIniciar(){vzUI2();const inf=$q("imz-vinfo");if(inf)inf.textContent=VZ.sup?"A fala usa as vozes do seu computador (não envia o texto para fora). O microfone é só ligado quando você toca no 🎤; o reconhecimento pode usar um serviço online do Windows ou do navegador, e nenhum áudio fica gravado.":"Este computador não oferece resposta por voz. A conversa por texto continua normal.";
+ if(!VZ.sup)return;vzPreencherVozes();speechSynthesis.onvoiceschanged=vzPreencherVozes;
+ $q("imz-vchip").onclick=()=>{vzAtivar(!VZ.on);toast("Voz automática "+(VZ.on?"ativada":"desativada"))};
+ $q("imz-vstop").onclick=pararFala;$q("imz-vrep").onclick=()=>{if(!VZ.ultimo)return toast("Ainda não tenho uma resposta para repetir.");falar(VZ.ultimo,true)};
+ $q("imz-vpause").onclick=()=>{if(!VZ.falando&&!VZ.pausado)return;if(VZ.pausado){speechSynthesis.resume();VZ.pausado=false}else{speechSynthesis.pause();VZ.pausado=true}vzUI2()};
+ $q("imz-vcfg").onclick=()=>$q("imz-vext").classList.toggle("on");
+ $q("imz-vvol").value=VZ.vol;$q("imz-vvol").oninput=e=>{VZ.vol=+e.target.value;LS.s("imz-vol",VZ.vol)};
+ $q("imz-vrate").value=VZ.rate;$q("imz-vrate").oninput=e=>{VZ.rate=+e.target.value;LS.s("imz-rate",VZ.rate)};
+ $q("imz-vlang").value=VZ.lang;$q("imz-vlang").onchange=e=>{VZ.lang=e.target.value;LS.s("imz-vlang",VZ.lang)};
+ $q("imz-vvoice").onchange=e=>{VZ.voice=e.target.value;LS.s("imz-voice",VZ.voice);falar("Olá! Eu sou o Gbizinho.",true)};
+ $q("imz-vmicoff").checked=VZ.micOff;$q("imz-vmicoff").onchange=e=>{VZ.micOff=e.target.checked;LS.s("imz-micoff",VZ.micOff);if(VZ.micOff&&VOZ.ativo)vozParar(true);$q("imz-mic").style.opacity=VZ.micOff?.4:1;toast(VZ.micOff?"Microfone desligado":"Microfone liberado")};
+ $q("imz-mic").style.opacity=VZ.micOff?.4:1}
+function vzComando(t){const n=t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[.,!?]/g,"").trim();
+ if(/^(repete|repita|repetir|fala de novo|diz de novo|pode repetir|fale de novo)\b/.test(n)){bolha("eu",t);falar(VZ.ultimo||"Ainda não falei nada.",true);bolha("ia","🔁 Repetindo a última resposta.");return true}
+ if(/^(para de falar|pare de falar|silencio|cala a boca|chega|fica quieto)$/.test(n)){bolha("eu",t);pararFala();return true}
+ if(/^(desativa|desliga|tira|desative|desligue) (a )?voz( automatica)?$/.test(n)){bolha("eu",t);vzAtivar(false);bolha("ia","Voz automática desativada. Continuo respondendo por escrito.");return true}
+ if(/^(ativa|liga|ative|ligue|volta com) (a )?voz( automatica)?$/.test(n)){bolha("eu",t);vzAtivar(true);const r="Voz automática ativada.";bolha("ia",r);falar(r);return true}
+ return false}
 function cancelarEnvio(){clearTimeout(timerEnvio);timerEnvio=0;if(!VOZ.ativo)$q("imz-prev").classList.remove("on")}
 // voz: toque uma vez para começar (fica ouvindo), toque de novo para parar e enviar
 const VOZ={ativo:false,sr:null,mr:null,fluxo:null,texto:"",querParar:false};
@@ -1510,7 +1560,7 @@ async function vozGravar(){ // gravação de áudio + transcrição (precisa de 
   $q("imz-prev-t").textContent="Transcrevendo o áudio…";
   try{VOZ.texto=await vozTranscrever(new Blob(pedacos,{type:mr.mimeType||"audio/webm"}))}catch(e){VOZ.texto="";vozMsg(e.message)}vozFim(false)};
  mr.start();setTimeout(()=>{if(mr.state==="recording")mr.stop()},120000);return true}
-function vozSR(SR){const r=new SR();VOZ.sr=r;r.lang="pt-BR";r.continuous=true;r.interimResults=true;let base="",fatal="";
+function vozSR(SR){const r=new SR();VOZ.sr=r;r.lang=VZ.lang!=="auto"?VZ.lang:"pt-BR";r.continuous=true;r.interimResults=true;let base="",fatal="";
  r.onresult=e=>{let t="";for(const x of e.results)t+=x[0].transcript+" ";VOZ.texto=(base+" "+t).trim();TX.value=VOZ.texto};
  r.onerror=e=>{if(e.error==="no-speech"||e.error==="aborted")return;fatal=e.error};
  r.onend=async()=>{if(!VOZ.ativo)return;
@@ -1529,7 +1579,7 @@ async function vozNativa(){let j;try{j=await api("POST","/api/voz/iniciar",{})}c
   if(e.pronto&&esperou>=0){esperou=-1;$q("imz-prev-t").textContent="🔴 Ouvindo… fale com calma. Toque no ⏹ para parar e enviar."}
   if(e.texto){VOZ.texto=e.texto;TX.value=e.texto}}catch(x){}},400);return true}
 async function vozPararNativo(cancelar){clearInterval(vozPoll);VOZ.nativo=false;let t="";try{const j=await api("POST","/api/voz/parar",{});t=j.texto||""}catch(e){}VOZ.texto=cancelar?"":t||VOZ.texto;vozFim(!!cancelar)}
-async function vozLigar(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;cancelarEnvio();VOZ.texto="";VOZ.querParar=false;VOZ.ativo=true;vozUI(true);TX.value="";
+async function vozLigar(){if(VZ.micOff){toast("O microfone está desligado. Ligue em ⚙ (ajustes da voz).");return}pararFala();const SR=window.SpeechRecognition||window.webkitSpeechRecognition;cancelarEnvio();VOZ.texto="";VOZ.querParar=false;VOZ.ativo=true;vozUI(true);TX.value="";
  if(await vozNativa())return;
  const falhou=localStorage.getItem("voz-sr-falhou")==="1";
  if(SR&&!falhou&&vozSR(SR))return;
@@ -1539,7 +1589,8 @@ function vozParar(cancelar){if(VOZ.nativo){vozPararNativo(cancelar);return}VOZ.q
 $q("imz-mic").onclick=()=>VOZ.ativo?vozParar(false):vozLigar();
 
 // ligar/desligar pelas telas do programa
-window.imobzinho={atualizarIA:imzIA,acao:rodarAcao,abrir,mostrar:()=>{if(modo==="oculto")setModo("normal");else mostrar()},ocultar:()=>setModo("oculto"),modo:()=>modo,enviar};
+vzIniciar();
+window.imobzinho={falar,pararFala,vzAtivar,atualizarIA:imzIA,acao:rodarAcao,abrir,mostrar:()=>{if(modo==="oculto")setModo("normal");else mostrar()},ocultar:()=>setModo("oculto"),modo:()=>modo,enviar};
 document.addEventListener("keydown",e=>{if(e.altKey&&(e.key==="i"||e.key==="I")){e.preventDefault();painel&&!P.hidden?fechar():abrir()}if(e.key==="Escape"&&!P.hidden)fechar()});
 function iniciar(){if(!document.getElementById("app")&&!$q("as-card")){}setTimeout(mostrar,300);let n=0;const iv=setInterval(()=>{const it=document.getElementById("intro"),sp=document.getElementById("splash");const livre=(!it||it.hidden||getComputedStyle(it).display==="none")&&(!sp||getComputedStyle(sp).display==="none"||getComputedStyle(sp).opacity==="0");if(livre||++n>90){clearInterval(iv);if(livre&&modo!=="oculto"&&!LS.g("imz-visto",0)){LS.s("imz-visto",1);setTimeout(abrir,600)}}},1000)}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",iniciar);else iniciar();
