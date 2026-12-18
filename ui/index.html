@@ -1385,12 +1385,20 @@ function vozSR(SR){const r=new SR();VOZ.sr=r;r.lang="pt-BR";r.continuous=true;r.
   if(VOZ.querParar){vozFim(VOZ.querParar==="cancelar");return}
   base=VOZ.texto;try{r.start()}catch(x){vozFim(false)}}; // acabou por silêncio: volta a ouvir
  try{r.start();return true}catch(e){return false}}
+let vozPoll=0;
+async function vozNativa(){let j;try{j=await api("POST","/api/voz/iniciar",{})}catch(e){return false}if(!j.ok)return false;
+ VOZ.nativo=true;let esperou=0;
+ vozPoll=setInterval(async()=>{try{const e=await api("GET","/api/voz/estado");if(e.erro){clearInterval(vozPoll);VOZ.nativo=false;vozMsg(e.erro);VOZ.ativo=false;vozUI(false);return}
+  if(e.pronto&&esperou>=0){esperou=-1;$q("imz-prev-t").textContent="🔴 Ouvindo… fale com calma. Toque no ⏹ para parar e enviar."}
+  if(e.texto){VOZ.texto=e.texto;TX.value=e.texto}}catch(x){}},400);return true}
+async function vozPararNativo(cancelar){clearInterval(vozPoll);VOZ.nativo=false;let t="";try{const j=await api("POST","/api/voz/parar",{});t=j.texto||""}catch(e){}VOZ.texto=cancelar?"":t||VOZ.texto;vozFim(!!cancelar)}
 async function vozLigar(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;cancelarEnvio();VOZ.texto="";VOZ.querParar=false;VOZ.ativo=true;vozUI(true);TX.value="";
+ if(await vozNativa())return;
  const falhou=localStorage.getItem("voz-sr-falhou")==="1";
  if(SR&&!falhou&&vozSR(SR))return;
  if(temOpenai()){if(await vozGravar())return;VOZ.ativo=false;vozUI(false);return}
- VOZ.ativo=false;vozUI(false);vozMsg("O microfone não funciona neste computador. Aperte Windows + H e fale: o Windows escreve no campo (ou conecte uma chave do ChatGPT em Configurações para eu transcrever).");TX.focus()}
-function vozParar(cancelar){VOZ.querParar=cancelar?"cancelar":"enviar";if(VOZ.sr){try{VOZ.sr.stop()}catch(e){vozFim(!!cancelar)}}else if(VOZ.mr&&VOZ.mr.state==="recording")VOZ.mr.stop();else vozFim(!!cancelar)}
+ VOZ.ativo=false;vozUI(false);vozMsg("Não consegui ligar o microfone aqui. Se quiser, aperte Windows + H e fale no campo de texto.");TX.focus()}
+function vozParar(cancelar){if(VOZ.nativo){vozPararNativo(cancelar);return}VOZ.querParar=cancelar?"cancelar":"enviar";if(VOZ.sr){try{VOZ.sr.stop()}catch(e){vozFim(!!cancelar)}}else if(VOZ.mr&&VOZ.mr.state==="recording")VOZ.mr.stop();else vozFim(!!cancelar)}
 $q("imz-mic").onclick=()=>VOZ.ativo?vozParar(false):vozLigar();
 
 // ligar/desligar pelas telas do programa

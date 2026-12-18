@@ -61,5 +61,8 @@ async function createWindow() {
 
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  try { require('electron').session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['media', 'audioCapture', 'clipboard-sanitized-write'].includes(perm))); } catch (e) {}
+  createWindow();
+});
 app.on('window-all-closed', () => app.quit());

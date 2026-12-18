@@ -613,6 +613,17 @@ function fakeFetch(url, opts) {
     assert.strictEqual(r.j.propostas.length, 2, JSON.stringify(r.j)); assert.ok(r.j.resposta.includes('com Carlos Pereira'), r.j.resposta);
     await rb('o que tenho na agenda hoje'); r = await rb('e amanhã?'); assert.ok(r.j.resposta.includes('Carlos Pereira'), r.j.resposta);
     r = await rb('lança entrada de 2 mil de comissão; gastei 50 de gasolina'); assert.strictEqual(r.j.propostas.length, 2);
+    // ditado do Windows (com PowerShell de mentira)
+    {
+      const { Voz } = require('../core/voz'); const EventEmitter = require('events');
+      assert.strictEqual(new Voz({ plataforma: 'linux' }).iniciar().ok, false);
+      const proc = new EventEmitter(); proc.stdout = new EventEmitter(); proc.pid = 1; proc.kill = () => {};
+      const vz = new Voz({ plataforma: 'win32', spawnImpl: (cmd, args) => { assert.strictEqual(cmd, 'powershell.exe'); assert.ok(args.includes('-EncodedCommand')); return proc; } });
+      assert.strictEqual(vz.iniciar().ok, true);
+      proc.stdout.emit('data', Buffer.from('OK\nPARC|marca vis\nFINAL|marca visita amanhã\nPARC|com o jo')); proc.stdout.emit('data', Buffer.from('\nFINAL|com o João\n'));
+      assert.strictEqual(vz.estado().pronto, true); assert.strictEqual(vz.texto(), 'marca visita amanhã com o João');
+      const pr = new EventEmitter(); pr.stdout = new EventEmitter(); const vz2 = new Voz({ plataforma: 'win32', spawnImpl: () => pr }); vz2.iniciar(); pr.stdout.emit('data', Buffer.from('ERR|SEMMIC|Sem microfone\n')); assert.strictEqual(vz2.estado().erro, 'Sem microfone');
+    }
     // publicar sempre pede permissão
     r = await rb('publica o sítio de Guaxupé no Facebook'); assert.strictEqual(r.j.propostas[0].estado, 'pendente'); assert.strictEqual(r.j.propostas[0].tipo, 'externo'); assert.ok(!/comiss/i.test(r.j.resposta.split('\n\n')[1] || ''));
     // limites continuam valendo para o robozinho

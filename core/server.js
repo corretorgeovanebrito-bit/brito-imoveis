@@ -32,7 +32,7 @@ function publicConfig(store) {
   };
 }
 
-function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui'), fetchImpl, agendador = false, onAviso, updater, mcp, escolherPasta, abrirWhatsapp, claudeConfigPath, licenca: licOpts } = {}) {
+function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui'), fetchImpl, agendador = false, onAviso, updater, mcp, escolherPasta, abrirWhatsapp, claudeConfigPath, licenca: licOpts, voz: voxOpts } = {}) {
   const store = new Store(dataDir);
   const ai = new AI(store, fetchImpl);
   const act = new Actions(store, ai, fetchImpl);
@@ -50,6 +50,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
     req.on('end', () => { try { resolve(d ? JSON.parse(d) : {}); } catch (e) { reject(new Error('JSON inválido')); } });
   });
 
+  const voz = new (require('./voz').Voz)(voxOpts || {});
   const imv = new Imoveis(store, dataDir);
   const agenda = new Agenda(store);
   const fin = new Financas(store);
@@ -282,6 +283,9 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         const j2 = await r2.json().catch(() => ({})); if (!r2.ok) return json(res, 502, { erro: 'Não consegui transcrever: ' + ((j2.error && j2.error.message) || r2.status) });
         return json(res, 200, { texto: String(j2.text || '').trim() });
       }
+      if (m === 'POST' && p === '/api/voz/iniciar') return json(res, 200, voz.iniciar());
+      if (m === 'GET' && p === '/api/voz/estado') return json(res, 200, voz.estado());
+      if (m === 'POST' && p === '/api/voz/parar') { const t = voz.parar(); return json(res, 200, { texto: t, erro: voz.erro }); }
       if (m === 'POST' && p === '/api/robo/ler') return json(res, 200, await act.roboLer((await body(req)).url));
       if (m === 'POST' && p === '/api/robo') return json(res, 200, await act.robo((await body(req)).mensagem));
       if (m === 'GET' && p === '/api/manual-ia') return json(res, 200, { texto: require('./manualia').manualIA(store.config) });
