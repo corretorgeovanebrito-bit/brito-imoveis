@@ -608,6 +608,27 @@ function fakeFetch(url, opts) {
       assert.ok(!W.seguro('http://127.0.0.1:47890/x') && !W.seguro('http://192.168.0.1/') && !W.seguro('file:///etc/passwd') && W.seguro('https://olx.com.br/a'));
       await assert.rejects(() => W.buscar(async () => { throw new Error('offline'); }, 'x'), /Sem internet/);
     }
+    // navegador de verdade (falso): pesquisa no Google e lê página; robô obedece "pesquisa ... no google"
+    {
+      const { criarNavegador } = require('../core/navegador'); const EventEmitter = require('events');
+      const fake = () => { const wc = new EventEmitter(); wc.setUserAgent = () => {}; wc.stop = () => {}; wc.loadURL = async (u) => { wc.url = u; setImmediate(() => wc.emit('did-finish-load')); };
+        wc.executeJavaScript = async (js) => /li\.b_algo/.test(js) ? { r: [{ titulo: 'Bing A', url: 'https://www.bing.com/ck/a?u=a1' + Buffer.from('https://b.com/x').toString('base64'), resumo: '' }] } : /a h3/.test(js) ? (wc.url.includes('google') && wc.semGoogle ? { r: [], captcha: true } : { r: [{ titulo: 'Sítio em Guaxupé', url: 'https://olx.com.br/s1', resumo: 'represa' }], captcha: false }) : { titulo: 'Anúncio', texto: 'Sítio com 5 alqueires em Guaxupé, represa, R$ 900.000. '.repeat(5) };
+        return { webContents: wc, isDestroyed: () => false }; };
+      const nav = criarNavegador(fake, { espera: 0 });
+      const rs = await require('../core/web').buscar(null, 'sitio guaxupe', 5, nav); assert.strictEqual(rs[0].url, 'https://olx.com.br/s1');
+      sr.act.navegador = nav; r = await rb('pesquisa sítio à venda em Guaxupé no Google');
+      assert.ok(r.j.resposta.includes('Sítio em Guaxupé') && r.j.acoes.some((a) => a.ler === 'https://olx.com.br/s1'), JSON.stringify(r.j));
+      r = await rb('procura casa barata em Passos na internet'); assert.ok(r.j.resposta.includes('Pesquisei na internet'), r.j.resposta);
+      const pg = await require('../core/web').lerPagina(null, 'https://olx.com.br/s1', nav); assert.ok(pg.texto.includes('represa'));
+      sr.act.navegador = null;
+    }
+    // IA só aparece como ativa depois de funcionar
+    {
+      sr.store.setConfig({ ai: { provider: 'meta', metaKey: 'ruim' } });
+      let es = await (await fetch('http://127.0.0.1:' + sr.port + '/api/estado', { headers: { 'x-bm-token': sr.store.token } })).json(); assert.strictEqual(es.iaAtiva, false); assert.strictEqual(es.iaTemChave, true);
+      sr.act._iaRuim = 'meta:ruim'; assert.strictEqual(sr.act.temIA(), false);
+      sr.store.setConfig({ ai: { provider: 'meta', metaKey: '', claudeKey: '', openaiKey: '' } });
+    }
     // raciocínio: vários pedidos numa frase, "ele" = última pessoa, "e amanhã?" continua o assunto
     r = await rb('cadastra Carlos Pereira quer comprar fazenda em Guaxupé 35 97777-1111, e marca visita amanhã às 11h com ele');
     assert.strictEqual(r.j.propostas.length, 2, JSON.stringify(r.j)); assert.ok(r.j.resposta.includes('com Carlos Pereira'), r.j.resposta);

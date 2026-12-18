@@ -32,10 +32,11 @@ function publicConfig(store) {
   };
 }
 
-function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui'), fetchImpl, agendador = false, onAviso, updater, mcp, escolherPasta, abrirWhatsapp, claudeConfigPath, licenca: licOpts, voz: voxOpts } = {}) {
+function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui'), fetchImpl, agendador = false, onAviso, updater, mcp, escolherPasta, abrirWhatsapp, claudeConfigPath, licenca: licOpts, voz: voxOpts, navegador } = {}) {
   const store = new Store(dataDir);
   const ai = new AI(store, fetchImpl);
   const act = new Actions(store, ai, fetchImpl);
+  act.navegador = navegador || null;
   if (onAviso) { const orig = store.addAviso.bind(store); store.addAviso = (t, k, a) => { orig(t, k, a); try { onAviso(t, k); } catch (e) {} }; }
   let listenPort = port;
 
@@ -172,7 +173,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       }
       if (!p.startsWith('/api/atualizacao')) { const st = lic.status(); if (!st.ok) return json(res, 402, { erro: st.msg || 'Licença necessária.', licenca: st }); }
       if (m === 'GET' && p === '/api/estado') {
-        return json(res, 200, { mcp: mcp || null, versao: require('../package.json').version, registros: act.list(), config: publicConfig(store), uso: store.usage(), etapas: L.ETAPAS, tipos: L.TIPOS, cidades: L.CITIES.map((c) => c[0] + ' ' + c[1]) });
+        return json(res, 200, { mcp: mcp || null, versao: require('../package.json').version, registros: act.list(), config: publicConfig(store), ...act.iaEstado(), uso: store.usage(), etapas: L.ETAPAS, tipos: L.TIPOS, cidades: L.CITIES.map((c) => c[0] + ' ' + c[1]) });
       }
       if (m === 'GET' && p === '/api/registros') {
         const q = Object.fromEntries(url.searchParams);
@@ -292,7 +293,9 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         const j2 = await r2.json().catch(() => ({})); if (!r2.ok) return json(res, 502, { erro: 'Não consegui transcrever: ' + ((j2.error && j2.error.message) || r2.status) });
         return json(res, 200, { texto: String(j2.text || '').trim() });
       }
+      if (m === 'POST' && p === '/api/ia/verificar') return json(res, 200, await act.verificarIA());
       if (m === 'POST' && p === '/api/voz/iniciar') return json(res, 200, voz.iniciar());
+      if (m === 'POST' && p === '/api/voz/winh') return json(res, 200, voz.winH());
       if (m === 'GET' && p === '/api/voz/estado') return json(res, 200, voz.estado());
       if (m === 'POST' && p === '/api/voz/parar') { const t = voz.parar(); return json(res, 200, { texto: t, erro: voz.erro }); }
       if (m === 'POST' && p === '/api/robo/ler') return json(res, 200, await act.roboLer((await body(req)).url));

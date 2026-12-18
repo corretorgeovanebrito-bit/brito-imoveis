@@ -692,7 +692,7 @@ async function load(){
  recs=(await api("GET","/api/registros?descartados=1")).registros;
  buscas=(await api("GET","/api/buscas")).buscas;avisos=(await api("GET","/api/avisos")).avisos;
  $("cidades").replaceChildren(...s.cidades.map(c=>h("option",{value:c})));
- const cf=s.config;window.CFG=cf;try{window.imobzinho&&window.imobzinho.atualizarIA()}catch(e){}aplicarAparencia(cf.aparencia,cf.nomeImobiliaria);$("c-prov").value=cf.ai.provider;$("c-cmodel").value=cf.ai.claudeModel;$("c-cquick").value=cf.ai.claudeQuickModel;$("c-omodel").value=cf.ai.openaiModel;$("c-oquick").value=cf.ai.openaiQuickModel;$("c-mmodel").value=cf.ai.metaModel;$("c-mquick").value=cf.ai.metaQuickModel;$("c-limite").value=cf.limiteMensalUSD;$("c-base").value=cf.baseCidade;$("c-raiop").value=cf.raioPadrao;$("c-nome").value=cf.nomeImobiliaria;$("c-wa").value=cf.whatsappImobiliaria;$("c-yvid").value=cf.youtube.videosPorCanal;$("c-ycan").value=(cf.youtube.canais||[]).join("\n");$("c-mpage").value=cf.metaPerfil.pageId;$("c-mig").value=cf.metaPerfil.igId;
+ const cf=s.config;window.CFG=cf;window.IAATIVA=!!s.iaAtiva;window.IARUIM=!!s.iaRuim;window.IATEM=!!s.iaTemChave;if(window.IATEM&&!window.IAATIVA&&!window.IARUIM&&!window.IAVER){window.IAVER=1;setTimeout(()=>verificarIAUi(true),800)}try{window.imobzinho&&window.imobzinho.atualizarIA()}catch(e){}aplicarAparencia(cf.aparencia,cf.nomeImobiliaria);$("c-prov").value=cf.ai.provider;$("c-cmodel").value=cf.ai.claudeModel;$("c-cquick").value=cf.ai.claudeQuickModel;$("c-omodel").value=cf.ai.openaiModel;$("c-oquick").value=cf.ai.openaiQuickModel;$("c-mmodel").value=cf.ai.metaModel;$("c-mquick").value=cf.ai.metaQuickModel;$("c-limite").value=cf.limiteMensalUSD;$("c-base").value=cf.baseCidade;$("c-raiop").value=cf.raioPadrao;$("c-nome").value=cf.nomeImobiliaria;$("c-wa").value=cf.whatsappImobiliaria;$("c-yvid").value=cf.youtube.videosPorCanal;$("c-ycan").value=(cf.youtube.canais||[]).join("\n");$("c-mpage").value=cf.metaPerfil.pageId;$("c-mig").value=cf.metaPerfil.igId;
  $("c-ckey").placeholder=cf.ai.claudeKey||"cole a chave";$("c-okey").placeholder=cf.ai.openaiKey||"cole a chave";$("c-mkey").placeholder=cf.ai.metaKey||"cole a chave";$("c-ykey").placeholder=cf.youtube.apiKey||"cole a chave";$("c-mtok").placeholder=cf.metaPerfil.token||"cole o token";
  $("c-uso").textContent="Gasto estimado no mês: US$ "+s.uso.usd.toFixed(2)+" · "+s.uso.calls+" chamadas · "+s.uso.searches+" buscas na web";
  if(!$("m-base").dataset.set){$("m-base").value=cf.baseCidade;$("m-raio").value=cf.raioPadrao;$("s-regiao").value=cf.baseCidade;$("f-cidade").value=cf.baseCidade;$("m-base").dataset.set=1}
@@ -842,13 +842,16 @@ async function asEnviar(t){t=(t||$("as-txt").value).trim();if(!t)return;$("as-tx
  try{const j=await api("POST","/api/assistente",{mensagem:t,historico:ASH});ASH.push({papel:"eu",texto:t},{papel:"ia",texto:j.resposta});esp.replaceWith(asBolha("ia",j.resposta,...(j.propostas||[]).map(asProposta),...((j.acoes||[]).length?[h("div",null,...j.acoes.map(asAcao))]:[]),...(j.modo==="robo"?[h("div",{class:"mu",style:"font-size:12px;margin-top:6px"},"🤖 Robozinho (sem IA)")]:[])))}catch(e){esp.replaceWith(asBolha("ia","⚠️ "+e.message))}$("as-go").disabled=false;chat.scrollTop=1e9}
 
 const AIK={claude:"claudeKey",openai:"openaiKey",meta:"metaKey"},AINOME={claude:"Claude",openai:"ChatGPT",meta:"Muse"};
-function aiStatus(){const a=(window.CFG||{}).ai||{},p=$("ai-prov").value,ok=!!a[AIK[p]];const t=$("ai-st");t.textContent=ok?AINOME[p]+" conectado":"Não conectada";t.style.background=ok?"var(--ac)":"var(--q)";$("ai-key").placeholder=ok?"já tem uma chave salva (cole outra para trocar)":"cole a chave aqui"}
+async function verificarIAUi(quieto){const r=$("ai-res");if(r&&!quieto)r.textContent="Testando a chave…";window.IAVER=1;let j;try{j=await api("POST","/api/ia/verificar",{})}catch(e){j={ok:false,erro:e.message}}
+ if(r)r.textContent=j.ok?"✓ A IA respondeu. Está funcionando.":"❌ "+(j.recusada?"A chave foi recusada. Confira se copiou inteira e se é a chave certa para esta IA.":(j.erro||"Não funcionou."));
+ await load();if(window.imobzinho)window.imobzinho.atualizarIA();try{aiStatus()}catch(e){}}
+function aiStatus(){const a=(window.CFG||{}).ai||{},p=$("ai-prov").value,ok=!!a[AIK[p]];const t=$("ai-st");const prov=(a.provider===p);const bom=ok&&prov&&window.IAATIVA,ruim=ok&&prov&&window.IARUIM;t.textContent=bom?AINOME[p]+" conectado ✓":ruim?"Chave recusada":ok?(prov?"Verificando…":"Chave salva"):"Não conectada";t.style.background=bom?"var(--ac)":"var(--q)";$("ai-key").placeholder=ok?"já tem uma chave salva (cole outra para trocar)":"cole a chave aqui"}
 function aiBind(){if($("ai-save").onclick){aiStatus();return}
  const a=(window.CFG||{}).ai||{};$("ai-prov").value=a.provider||"claude";aiStatus();
  $("ai-prov").onchange=aiStatus;
  $("ai-save").onclick=async()=>{const p=$("ai-prov").value,k=$("ai-key").value.trim();if(!k&&!CFG.ai[AIK[p]]){toast("Cole a chave primeiro");return}
-  try{const ai={provider:p};if(k)ai[AIK[p]]=k;await api("POST","/api/config",{ai});$("ai-key").value="";await load();$("ai-prov").value=p;aiStatus();$("ai-res").textContent="Conectado. Clique em Testar para confirmar que a chave funciona."}catch(e){toast(e.message)}};
- $("ai-test").onclick=async()=>{$("ai-res").textContent="Testando…";$("ai-test").disabled=true;try{await api("POST","/api/assistente",{mensagem:"responda apenas: ok"});$("ai-res").textContent="✓ A IA respondeu. Está funcionando."}catch(e){$("ai-res").textContent="Não funcionou: "+e.message}$("ai-test").disabled=false}}
+  try{const ai={provider:p};if(k)ai[AIK[p]]=k;await api("POST","/api/config",{ai});$("ai-key").value="";await load();$("ai-prov").value=p;aiStatus();await verificarIAUi()}catch(e){toast(e.message)}};
+ $("ai-test").onclick=async()=>{$("ai-test").disabled=true;await verificarIAUi();$("ai-test").disabled=false}}
 function asInit(){aiBind();if($("as-go").onclick)return;$("as-go").onclick=()=>asEnviar();$("as-txt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();asEnviar()}});
  $("as-mic").onclick=asMic;{const ab=$("imz-abrir2");if(ab)ab.onclick=()=>window.imobzinho.abrir();const t=$("imz-toggle");const at=()=>{t.textContent=window.imobzinho.modo()==="oculto"?"Mostrar o Imobzinho":"Esconder o Imobzinho"};at();window.imobzinhoModo=at;t.onclick=()=>{window.imobzinho.modo()==="oculto"?window.imobzinho.mostrar():window.imobzinho.ocultar();at()}}
  $("as-sug").replaceChildren(...ASSUG.map(s=>h("button",{class:"b sm",onclick:()=>asEnviar(s)},s)));
@@ -1228,8 +1231,6 @@ init();
 #imz .dots{position:absolute;left:50%;top:-6px;transform:translateX(-50%);display:none;gap:5px;background:rgba(5,10,6,.85);padding:6px 9px;border-radius:12px;border:1px solid #7dff2a}
 #imz .dots i{width:6px;height:6px;border-radius:50%;background:#7dff2a;box-shadow:0 0 6px #7dff2a;animation:imzDot 1s infinite}
 #imz .dots i:nth-child(2){animation-delay:.2s}#imz .dots i:nth-child(3){animation-delay:.4s}
-#imz .tabia{position:absolute;left:67.5%;top:62%;width:22%;text-align:center;transform:rotate(11deg);font:800 clamp(14px,2.2vw,22px)/1 Arial,sans-serif;color:#06130a;background:#7dff2a;border-radius:8px;padding:.18em 0;box-shadow:0 0 12px #7dff2a,0 0 24px rgba(125,255,42,.6);animation:imzGlow 2s ease-in-out infinite}
-@keyframes imzGlow{50%{box-shadow:0 0 5px #7dff2a}}
 #imz .iachip{position:absolute;left:4px;top:2px;background:linear-gradient(135deg,#7dff2a,#2fd17a);color:#06130a;font-weight:800;font-size:11px;padding:3px 8px;border-radius:10px;box-shadow:0 0 10px rgba(125,255,42,.7)}
 #imz .badge{position:absolute;right:6px;top:2px;width:30px;height:30px;border-radius:50%;display:none;place-items:center;font-weight:800;color:#06130a;font-size:17px}
 #imz.s-ok .badge{display:grid;background:#7dff2a;animation:imzPop .4s ease-out}
@@ -1286,7 +1287,7 @@ init();
 </style>
 <div id="imz" hidden aria-label="Imobzinho, assistente virtual"><div class="fig" id="imz-fig">
  <img src="/imobzinho.png" alt="Imobzinho" draggable="false">
- <div class="tab"><img src="/imobzinho.png" alt="" draggable="false"><span class="tabia" id="imz-ia" hidden>IA</span></div>
+ <div class="tab"><img src="/imobzinho.png" alt="" draggable="false"><span id="imz-ia" hidden></span></div>
  <div class="head blink"><img src="/imobzinho.png" alt="" draggable="false"><span class="eye l"></span><span class="eye r"></span></div>
  <div class="scr"></div><div class="ring"></div>
 </div><div class="bars"><i></i><i></i><i></i><i></i><i></i></div><div class="dots"><i></i><i></i><i></i></div><div class="badge" id="imz-badge">✓</div></div>
@@ -1309,7 +1310,7 @@ const SUG=["Quais compradores de sítio eu tenho?","O que tenho na agenda amanh�
 function clamp(el,x,y){const w=el.offsetWidth||150,hh=el.offsetHeight||150;return[Math.max(6,Math.min(innerWidth-w-6,x)),Math.max(6,Math.min(innerHeight-hh-6,y))]}
 function pôr(el,p,def){let x,y;if(p){x=p.x;y=p.y}else{const w=el.offsetWidth||150,hh=el.offsetHeight||150;x=innerWidth-w-def[0];y=innerHeight-hh-def[1]}[x,y]=clamp(el,x,y);el.style.left=x+"px";el.style.top=y+"px"}
 function estado(s,ms){M.classList.remove("s-listen","s-work","s-ok","s-err");clearTimeout(estT);if(s){M.classList.add("s-"+s);if(s==="ok"){$q("imz-badge").textContent="✓"}if(s==="err"){$q("imz-badge").textContent="!"}if(ms)estT=setTimeout(()=>estado(""),ms)}}
-function imzIA(){const a=(window.CFG||{}).ai||{},k=AIK[a.provider],on=!!(k&&a[k]);$q("imz-ia").hidden=!on;$q("imz-nome").textContent=on?"Imobzinho IA":"Imobzinho";$q("imz-modo").textContent=on?"Com IA · "+AINOME[a.provider]+" conectada":"Modo simples (sem IA)";return on}
+function imzIA(){const a=(window.CFG||{}).ai||{},on=!!window.IAATIVA;$q("imz-ia").hidden=!on;$q("imz-nome").textContent=on?"Imobzinho IA":"Imobzinho";$q("imz-modo").textContent=on?"Com IA · "+AINOME[a.provider]+" conectada":"Modo simples (sem IA)";return on}
 function mostrar(){imzIA();$q("imz-rest").hidden=modo!=="mini";$q("imz-min").hidden=modo==="mini";M.hidden=modo!=="normal";MINI.hidden=modo!=="mini";EDGE.hidden=modo!=="oculto";P.hidden=!(painel&&modo!=="oculto");
  if(modo==="normal")pôr(M,pos,[16,92]);if(modo==="mini")pôr(MINI,posMini,[18,92]);if(!P.hidden)posPainel()}
 function posPainel(){const r=(modo==="normal"?M:MINI).getBoundingClientRect(),w=P.offsetWidth;let x,yb;
@@ -1408,7 +1409,7 @@ function vozSR(SR){const r=new SR();VOZ.sr=r;r.lang="pt-BR";r.continuous=true;r.
 let vozPoll=0;
 async function vozNativa(){let j;try{j=await api("POST","/api/voz/iniciar",{})}catch(e){return false}if(!j.ok)return false;
  VOZ.nativo=true;let esperou=0;
- vozPoll=setInterval(async()=>{try{const e=await api("GET","/api/voz/estado");if(e.erro){clearInterval(vozPoll);VOZ.nativo=false;vozMsg(e.erro);VOZ.ativo=false;vozUI(false);return}
+ vozPoll=setInterval(async()=>{try{const e=await api("GET","/api/voz/estado");if(e.erro){clearInterval(vozPoll);VOZ.nativo=false;VOZ.ativo=false;vozUI(false);if(/português|reconhecimento/i.test(e.erro)){TX.focus();try{await api("POST","/api/voz/winh",{})}catch(x){}vozMsg("Abri a digitação por voz do Windows. Fale, e depois toque em Enviar. (Para o botão 🎤 funcionar direto: Configurações do Windows › Hora e idioma › Idioma › Português (Brasil) › Opções › Fala.)")}else vozMsg(e.erro);return}
   if(e.pronto&&esperou>=0){esperou=-1;$q("imz-prev-t").textContent="🔴 Ouvindo… fale com calma. Toque no ⏹ para parar e enviar."}
   if(e.texto){VOZ.texto=e.texto;TX.value=e.texto}}catch(x){}},400);return true}
 async function vozPararNativo(cancelar){clearInterval(vozPoll);VOZ.nativo=false;let t="";try{const j=await api("POST","/api/voz/parar",{});t=j.texto||""}catch(e){}VOZ.texto=cancelar?"":t||VOZ.texto;vozFim(!!cancelar)}

@@ -23,8 +23,20 @@ function bing(html) {
   while ((m = re.exec(html)) && out.length < 12) { const p = /<p[^>]*>([\s\S]*?)<\/p>/.exec(m[3]); if (/^https?:\/\//.test(m[1])) out.push({ titulo: dec(m[2]), url: m[1].replace(/&amp;/g, '&'), resumo: dec(p ? p[1] : '') }); }
   return out;
 }
-async function buscar(fetchImpl, consulta, max = 6) {
-  const q = encodeURIComponent(consulta); let ultimo = '';
+function limpaBing(u) { // links do Bing vêm embrulhados (ck/a?u=a1<base64>)
+  try { const x = new URL(u); if (/bing\.com$/.test(x.hostname) && x.pathname.startsWith('/ck/')) { const v = x.searchParams.get('u') || ''; if (/^a1/.test(v)) return Buffer.from(v.slice(2).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'); } } catch (e) {}
+  return u;
+}
+async function buscar(fetchImpl, consulta, max = 6, nav) {
+  let ultimo = '';
+  if (nav && typeof nav.buscar === 'function') { // navegador de verdade (o mesmo do programa): funciona como você pesquisando
+    try {
+      const r = (await nav.buscar(consulta)).map((x) => ({ titulo: dec(x.titulo), url: limpaBing(x.url), resumo: dec(x.resumo || '') })).filter((x) => /^https?:\/\//.test(x.url) && x.titulo);
+      const vistos = new Set(); const u = r.filter((x) => { const k = x.url.split('#')[0]; if (vistos.has(k)) return false; vistos.add(k); return true; }).slice(0, max);
+      if (u.length) return u; ultimo = 'A busca não devolveu resultados.';
+    } catch (e) { ultimo = e.message; }
+  }
+  const q = encodeURIComponent(consulta);
   for (const [url, fn] of [['https://html.duckduckgo.com/html/?q=' + q + '&kl=br-pt', ddg], ['https://www.bing.com/search?setlang=pt-BR&q=' + q, bing]]) {
     try { const r = fn(await get(fetchImpl, url)); if (r.length) { const vistos = new Set(); return r.filter((x) => { const h = new URL(x.url).hostname; const k = h + x.titulo; if (vistos.has(k)) return false; vistos.add(k); return true; }).slice(0, max); } ultimo = 'A busca não devolveu resultados.'; }
     catch (e) { ultimo = e.message; }
@@ -36,8 +48,9 @@ function seguro(u) { // só sites públicos (nada de rede interna do computador)
   if (!/^https?:$/.test(x.protocol)) return false; const h = x.hostname.toLowerCase();
   return !(h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || /^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || h.includes(':') || /^\d+$/.test(h));
 }
-async function lerPagina(fetchImpl, url) {
+async function lerPagina(fetchImpl, url, nav) {
   if (!seguro(url)) throw new Error('Endereço não permitido.');
+  if (nav && typeof nav.ler === 'function') { try { const r = await nav.ler(url); if (r && r.texto && r.texto.length > 80) return { titulo: dec(r.titulo || ''), texto: (dec(r.titulo || '') + '. ' + String(r.texto).replace(/\s+/g, ' ')).slice(0, 5000) }; } catch (e) { /* tenta o jeito simples */ } }
   const html = await get(fetchImpl, url, 12000);
   const titulo = dec((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) || [])[1] || '');
   const meta = dec((/<meta[^>]+(?:name|property)=["'](?:description|og:description)["'][^>]+content=["']([^"']+)/i.exec(html) || [])[1] || '');

@@ -35,6 +35,11 @@ class Voz {
     p.on('exit', () => { if (this.proc === p) { this.proc = null; if (!this.pronto && !this.erro) this.erro = 'O ditado do Windows não iniciou.'; } });
     return { ok: true };
   }
+  winH() { // abre a "Digitação por voz" do Windows (Win+H) no campo que está em foco
+    if (!this.disponivel()) return { ok: false };
+    const sc = "Add-Type -Namespace W -Name K -MemberDefinition '[System.Runtime.InteropServices.DllImport(\"user32.dll\")] public static extern void keybd_event(byte b, byte s, int f, int e);'; Start-Sleep -Milliseconds 300; [W.K]::keybd_event(0x5B,0,0,0); [W.K]::keybd_event(0x48,0,0,0); [W.K]::keybd_event(0x48,0,2,0); [W.K]::keybd_event(0x5B,0,2,0)";
+    try { this.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(sc, 'utf16le').toString('base64')], { windowsHide: true }); return { ok: true }; } catch (e) { return { ok: false }; }
+  }
   _linha(l) {
     if (l === 'OK') { this.pronto = true; return; }
     if (l.startsWith('FINAL|')) { const t = l.slice(6).trim(); if (t) this.finais.push(t); this.parcial = ''; return; }

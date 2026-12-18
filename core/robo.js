@@ -90,6 +90,8 @@ class Robo {
     m = this._pron(m); const r = await this._responder1(m); this._lembrar(m);
     return r;
   }
+  async _web(q, max) { try { return { web: await require('./web').buscar(this.act.fetch, q, max || 6, this.act.navegador) }; } catch (e) { return { web: [], erro: e.message }; } }
+  _textoWeb(web, out) { for (const w of web) { out.acoes.push({ texto: '🔎 ' + w.titulo.slice(0, 60), url: w.url }); out.acoes.push({ texto: '📥 Ler e cadastrar', ler: w.url }); } return 'Pesquisei na internet e achei:\n' + web.map((w, i) => (i + 1) + '. ' + w.titulo + (w.resumo ? ' — ' + w.resumo.slice(0, 120) : '')).join('\n') + '\n\nToque em "Ler e cadastrar" para eu ler o anúncio e montar o cadastro.'; }
   _pron(m) { const a = this.act; return a._pessoa && /\b(com|para|pra|pro|de|do|da|a)\s+(ele|ela|esse cliente|essa pessoa|ele mesmo)\b/i.test(m) ? m.replace(/\b(ele mesmo|ele|ela|esse cliente|essa pessoa)\b/i, a._pessoa) : m; }
   _lembrar(m) { const act = this.act; const k = n(m);
     if (/\b(agenda|compromisso\w*|visitas?)\b/.test(k) && !/\b(marc|cri)/.test(k)) act._ult = 'agenda'; else if (/\b(entrou|saiu|saldo|caixa|fluxo|gastei|recebi)\b/.test(k)) act._ult = 'caixa';
@@ -162,6 +164,7 @@ class Robo {
       if (!q) return R('O que você quer pesquisar? Diga, por exemplo: "pesquisa sítio à venda em Guaxupé no Google".');
       const url = site[1] + (site[0] === 'mercado livre' ? q.replace(/\s+/g, '-') : encodeURIComponent(q));
       out.acoes.push({ texto: 'Abrir ' + site[0].replace(/^./, (c) => c.toUpperCase()) + ': ' + q, url });
+      if (site[0] === 'google') { const w = await this._web(q, 6); if (w.web.length) return R(this._textoWeb(w.web, out) + '\nTambém deixei o botão para abrir a pesquisa no Google.'); return R('Montei a pesquisa "' + q + '".' + (w.erro ? ' Não consegui trazer os resultados aqui (' + w.erro + '), mas o botão abre no navegador.' : '') + ' Toque no botão para abrir.'); }
       return R('Montei a pesquisa "' + q + '". Toque no botão para abrir no navegador.');
     }
     // buscar imóveis/clientes na internet (sem IA): gera os links
@@ -169,7 +172,7 @@ class Robo {
       const tipo = tipoNeg(s) || (has(/\b(a venda|venda)\b/) ? 'quer_vender' : 'quer_comprar');
       const cidade = cidadeDe(orig); const r = await this._ler('links_de_busca', { tipo: has(/\b(a venda|venda|vendendo)\b/) ? 'quer_vender' : tipo, imovel: imovelDe(s) || 'qualquer', cidade });
       let web = [], webErro = '';
-      try { web = await require('./web').buscar(this.act.fetch, (r.consulta + ' imóvel'), 5); } catch (e) { webErro = e.message; }
+      { const w = await this._web(r.consulta + ' imóvel', 5); web = w.web; webErro = w.erro; }
       for (const w of web) out.acoes.push({ texto: '🔎 ' + w.titulo.slice(0, 60), url: w.url }), out.acoes.push({ texto: '📥 Ler e cadastrar', ler: w.url });
       out.web = web;
       out.acoes.push({ texto: 'Abrir a Busca', tab: 'scan', auto: true, busca: { tipo: has(/\b(a venda|venda|vendendo)\b/) ? 'quer_vender' : tipo, imovel: imovelDe(s) || '', cidade } });
@@ -282,6 +285,10 @@ class Robo {
     // backup
     if (has(/\b(backup|copia de seguranca)\b/)) { this._propor(out, 'backup_agora', {}, 'Fazer backup agora'); await this._executarSePuder(out); return R('Vou fazer o backup na pasta da nuvem.'); }
 
+    if (has(/\b(pesquis\w+|procur\w+|busc\w+|encontr\w+)\b/) || has(/\b(na internet|na web|online)\b/)) {
+      const q = orig.replace(/\b(pesquis\w+|procur\w+|busc\w+|encontr\w+)\b( para mim| pra mim)?/i, '').replace(/\b(na internet|na web|online|no google|pra mim|para mim)\b/ig, '').replace(/\s+/g, ' ').replace(/^(por|para|pra|o|a|um|uma|me|eu)\s+/i, '').trim();
+      if (q.length >= 3) { const w = await this._web(q, 6); out.acoes.push({ texto: 'Abrir no Google: ' + q.slice(0, 40), url: 'https://www.google.com/search?q=' + encodeURIComponent(q) }); if (w.web.length) return R(this._textoWeb(w.web, out)); return R('Não consegui trazer os resultados aqui' + (w.erro ? ' (' + w.erro + ')' : '') + '. O botão abaixo abre a pesquisa no navegador.'); }
+    }
     return this._naoEntendi(out);
   }
 

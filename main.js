@@ -35,6 +35,7 @@ async function createWindow() {
   const { port } = await start({
     dataDir: app.getPath('userData'), agendador: true, updater,
     escolherPasta: async () => { const r = await dialog.showOpenDialog(win, { title: 'Escolha a pasta do Google Drive, OneDrive ou Dropbox', properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? '' : r.filePaths[0]; },
+    navegador: require('./core/navegador').criarNavegador(() => new BrowserWindow({ show: false, width: 1200, height: 900, webPreferences: { partition: 'persist:busca', contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } })),
     abrirWhatsapp: () => {
       if (wpp && !wpp.isDestroyed()) { if (wpp.isMinimized()) wpp.restore(); return wpp.focus(); }
       const ua = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36';

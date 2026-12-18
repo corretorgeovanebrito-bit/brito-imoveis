@@ -498,10 +498,17 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
     const dados = i ? `${i.tipo} em ${i.cidade}${i.area ? ', ' + i.area + ' ' + i.areaUnidade : ''}${i.preco ? ', R$ ' + i.preco : ''}. ${i.descricao || ''}` : String(instrucao || '').slice(0, 400);
     return (await this.ai.ask(`Crie um roteiro de vídeo vertical de 30 a 40 segundos para divulgar um imóvel (Brasil, português, sem inventar dados). Liste cena por cena (o que filmar e a fala), termine com chamada para o WhatsApp e sugira 3 hashtags. NÃO cite o nome do dono nem comissão. Dados: ${dados}`, { quick: true, maxTokens: 700 })).trim();
   }
-  temIA() { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey' }[a.provider]; return !!(k && a[k]); }
+  _iaId() { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey' }[a.provider]; return k && a[k] ? a.provider + ':' + a[k] : ''; }
+  iaEstado() { const id = this._iaId(); return { iaAtiva: !!id && this._iaOk === id, iaRuim: !!id && this._iaRuim === id, iaTemChave: !!id }; }
+  async verificarIA() { // testa de verdade se a chave funciona
+    const id = this._iaId(); if (!id) return { ok: false, erro: 'Nenhuma chave salva.' };
+    try { const t = await this.ai.ask('Responda apenas: ok', { quick: true, maxTokens: 10 }); if (!String(t || '').trim()) throw new Error('A IA não respondeu.'); this._iaOk = id; if (this._iaRuim === id) this._iaRuim = ''; return { ok: true }; }
+    catch (e) { this._iaOk = ''; if (/unauthorized|401|403|invalid|api key|chave|permission/i.test(e.message)) this._iaRuim = id; return { ok: false, erro: e.message, recusada: this._iaRuim === id }; }
+  }
+  temIA() { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey' }[a.provider]; if (!(k && a[k])) return false; return !(this._iaRuim && this._iaRuim === a.provider + ':' + a[k]); }
   async roboLer(url) { // lê um anúncio da internet e prepara o cadastro (sem IA)
     const W = require('./web'); const { Robo } = require('./robo'); const { lerAnuncio } = require('./manual');
-    const pg = await W.lerPagina(this.fetch, String(url || ''));
+    const pg = await W.lerPagina(this.fetch, String(url || ''), this.navegador);
     const a = lerAnuncio(pg.texto); const out = { resposta: '', propostas: [], acoes: [], modo: 'robo' }; const rb = new Robo(this);
     if (a.imovel === 'qualquer' && !a.preco) { out.resposta = 'Li a página, mas ela não parece um anúncio de imóvel (não achei tipo nem preço). Abra o link e, se for um anúncio, cole o texto na aba Busca.'; out.acoes.push({ texto: 'Abrir a página', url }); return out; }
     const tipoNome = { quer_vender: 'quer vender', quer_comprar: 'quer comprar', quer_alugar: 'quer alugar', oferece_aluguel: 'oferece aluguel' }[a.tipo] || a.tipo;
@@ -516,11 +523,12 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
   async robo(mensagem) { mensagem = this.corrige(mensagem); if (!((this._ctr || this._post) && !require('./robo_contrato').ehContrato(mensagem))) this.escopo.exigirComando(mensagem, 'robozinho'); const r = await new (require('./robo').Robo)(this).responder(String(mensagem || '').slice(0, 1500)); delete r._orig; if (!r.ajuda && r.acoes && r.acoes[0] && r.acoes[0].tab) r.acoes[0].auto = true; delete r.ajuda; return r; }
 
   async assistente(args) { // se a IA falhar (chave errada, sem crédito, sem internet), o robozinho assume e avisa
-    try { return await this._assistenteBase(args); }
+    try { const r0 = await this._assistenteBase(args); if (r0 && r0.modo !== 'robo') this._iaOk = this._iaId(); return r0; }
     catch (e) {
       if (e && e.escopo) throw e;
       const msg = String((args && args.mensagem) || '').trim(); if (!msg) throw e;
       const r = await this.robo(msg);
+      if (/unauthorized|401|403|invalid.*key|api key/i.test(e.message)) { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey' }[a.provider]; this._iaRuim = a.provider + ':' + a[k]; }
       const motivo = /unauthorized|401|403|invalid.*key|api key|chave/i.test(e.message) ? 'a chave da IA foi recusada (confira em Configurações › Meus dados e chaves)' : /429|credit|cr[eé]dito|quota|billing/i.test(e.message) ? 'a IA está sem crédito ou no limite' : 'a IA não respondeu (' + String(e.message).slice(0, 80) + ')';
       r.resposta = '⚠️ Como ' + motivo + ', usei o robozinho do programa:\n\n' + r.resposta;
       return r;
