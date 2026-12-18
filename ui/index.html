@@ -210,7 +210,7 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
    <div><label for="ai-prov">Qual IA</label><select id="ai-prov"><option value="claude">Claude (Anthropic)</option><option value="openai">ChatGPT (OpenAI)</option><option value="meta">Muse (Meta)</option></select></div>
    <div><label for="ai-key">Chave da IA</label><input id="ai-key" type="password" autocomplete="off" placeholder="cole a chave aqui"></div>
   </div>
-  <div class="row" style="margin-top:8px"><button class="b p" id="ai-save">Conectar</button><button class="b" id="ai-test">Testar</button><button type="button" class="b" id="ai-ext" title="Sem chave de API: usa o seu plano do Claude no Claude Desktop">⬇ Baixar extensão do Claude (sem chave)</button></div>
+  <div class="row" style="margin-top:8px"><button class="b p" id="ai-save">Conectar</button><button class="b" id="ai-test">Testar</button><button type="button" class="b" id="ai-ext" title="Sem chave de API: usa o seu plano do Claude no Claude Desktop">Conectar ao Claude Desktop (sem chave)</button></div>
   <div class="mu" id="ai-res" style="margin-top:6px"></div>
  </div>
  <div class="card" id="as-card">
@@ -622,7 +622,8 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
   <b>Conectar ao Claude (sem chave de API)</b>
   <div class="mu" style="margin-top:6px">Use o seu plano do Claude para comandar o GBI IMOB: você conversa no Claude e ele usa o programa (clientes, carteira, busca, agenda, contratos). Funciona no Claude Desktop, com o GBI IMOB aberto.</div>
   <ol class="mu" style="margin:8px 0 0 18px;padding:0;line-height:1.6"><li>Clique em <b>Baixar extensão</b>.</li><li>Abra o arquivo <b>GBI-IMOB.mcpb</b> (duplo clique). O Claude Desktop abre a tela de instalação.</li><li>Clique em <b>Instalar</b>. Pronto: peça no Claude, por exemplo, “quais compradores de sítio eu tenho?”.</li></ol>
-  <div class="row" style="margin-top:8px"><button class="b" id="c-mcpb">Baixar extensão para o Claude</button></div>
+  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="b p" id="c-mcpi">Instalar no Claude Desktop (automático)</button><button class="b" id="c-mcpb">Baixar extensão (arquivo)</button></div>
+  <div class="mu" id="c-mcpi-r" style="margin-top:6px"></div>
   <details style="margin-top:10px"><summary class="mu" style="cursor:pointer">Instalação manual (avançado)</summary>
   <div class="mu" style="margin:6px 0">Se preferir, adicione no <code>claude_desktop_config.json</code>:</div>
   <textarea id="c-mcp" readonly style="min-height:110px;font-family:monospace;font-size:12px"></textarea>
@@ -738,6 +739,7 @@ const DICAS={ia:"Converse aqui. Peça o que precisa, em palavras simples, e o as
 const SUBS={"Inteligência artificial":"Nome e WhatsApp da imobiliária, chaves da IA, YouTube e Facebook. Aperte Salvar no fim.","Imobiliária":"Nome, WhatsApp e cidade-base.","YouTube (comentários)":"Para ler os comentários dos seus vídeos.","Meus perfis (comentários sem resposta)":"Para ler comentários do Facebook e do Instagram.","Licença deste computador":"Só para quem recebeu uma chave de acesso.","Aparência":"Cores, tema, seu nome e sua foto.","Backup na nuvem":"Guarda uma cópia dos seus dados no Google Drive.","Atualização do programa":"Veja se existe versão nova.","Página de captação":"Uma página para o cliente preencher e chamar você no WhatsApp.","Ensinar outra IA a usar o programa":"Para ChatGPT, Muse e outras.","Conectar ao Claude (sem chave de API)":"Comande o programa conversando no Claude.","Restrição ao setor imobiliário":"Veja o que foi bloqueado.","Sobre o GBI IMOB":"Quem somos."};
 const ORDEM=["Aparência","Inteligência artificial","Backup na nuvem","Conectar ao Claude (sem chave de API)","Ensinar outra IA a usar o programa","Atualização do programa","Página de captação","Inteligência artificial","Meus perfis (comentários sem resposta)","YouTube (comentários)","Licença deste computador","Restrição ao setor imobiliário","Sobre o GBI IMOB"];
 function baixarExtensao(){try{localStorage.setItem("pp-claude","1")}catch(e){}const a=document.createElement("a");a.href="/gbi-imob.mcpb?t="+encodeURIComponent(TOKEN);a.download="GBI-IMOB.mcpb";document.body.append(a);a.click();a.remove();toast("Baixando. Abra o arquivo GBI-IMOB.mcpb (duplo clique) com o Claude Desktop instalado.")}
+async function instalarClaude(){try{const j=await api("POST","/api/claude/instalar",{});const m="Pronto! Agora FECHE o Claude Desktop por completo (clique com o botão direito no ícone ao lado do relógio e escolha Sair) e abra de novo. Deixe o GBI IMOB aberto.";const r=$("c-mcpi-r");if(r)r.textContent=m;try{localStorage.setItem("pp-claude","1")}catch(e){}toast("Instalado no Claude Desktop")}catch(e){const r=$("c-mcpi-r");if(r)r.textContent=e.message;toast(e.message)}}
 let PPIM=null;
 function facilita(){
  // 1) uma frase simples no topo de cada tela
@@ -759,7 +761,7 @@ function ppDesenha(){const pp=$("pp-card");if(!pp)return;const cf=window.CFG||{}
  const itens=[
   [temIA,"Conectar uma IA","Opcional: contatos, agenda, finanças e contratos funcionam sem IA.",()=>{const c=$("ai-card");const d=c.closest("details");if(d)d.open=true;c.scrollIntoView({behavior:"smooth"})}],
   [!!((cf.aparencia||{}).nome||(cf.aparencia||{}).foto),"Colocar seu nome e sua foto","Aparece no canto de cima do programa.",()=>{tab="cfg";render();scrollTo(0,0);const d=[...document.querySelectorAll("#t-cfg details.sec")].find(x=>/Aparência/.test(x.textContent));if(d)d.open=true}],
-  [(()=>{try{return localStorage.getItem("pp-claude")==="1"}catch(e){return false}})(),"Conectar ao Claude, sem chave (opcional)","Baixe a extensão e comande o programa conversando no Claude Desktop.",baixarExtensao],
+  [(()=>{try{return localStorage.getItem("pp-claude")==="1"}catch(e){return false}})(),"Conectar ao Claude, sem chave (opcional)","Um clique instala no Claude Desktop e você comanda o programa conversando.",instalarClaude],
   [recs.length>0,"Cadastrar o primeiro cliente","Vá em Interessados e toque em Novo.",()=>{tab="leads";render();scrollTo(0,0)}],
   [PPIM.length>0,"Cadastrar um imóvel","Em Imóveis: com foto e valor, fica pronto para divulgar.",()=>{tab="imv";render();scrollTo(0,0)}],
   [!!(cf.backup&&cf.backup.pasta),"Ligar o backup","Para nunca perder seus dados.",()=>{tab="cfg";render();scrollTo(0,0);const d=[...document.querySelectorAll("#t-cfg details.sec")].find(x=>/Backup/.test(x.textContent));if(d)d.open=true}]];
@@ -1181,10 +1183,11 @@ function init(){
  $("c-test").onclick=async()=>{try{const j=await api("POST","/api/testar-ia");toast("IA respondeu: "+j.resposta)}catch(e){toast(e.message)}};
  $("c-mcp").value=JSON.stringify({mcpServers:{"brito-imoveis":{command:"node",args:["CAMINHO\\brito-imoveis\\mcp\\brito-mcp.js"]}}},null,2);
  $("c-mcpcopy").onclick=()=>copy($("c-mcp").value);
- if($("ai-ext"))$("ai-ext").onclick=baixarExtensao;
+ if($("ai-ext"))$("ai-ext").onclick=async()=>{await instalarClaude();const d=$("ai-ext").closest("div");toast("Se der erro, use Configurações › Conectar ao Claude.")};
  $("mi-copy").onclick=async()=>{try{copy((await api("GET","/api/manual-ia")).texto)}catch(e){toast(e.message)}};
  $("mi-down").onclick=async()=>{try{const t=(await api("GET","/api/manual-ia")).texto,a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/plain;charset=utf-8"}));a.download="GBI-IMOB-comando-de-estudo.txt";document.body.append(a);a.click();a.remove()}catch(e){toast(e.message)}};
  $("c-mcpb").onclick=baixarExtensao;
+ $("c-mcpi").onclick=instalarClaude;
  licCarregar().then(()=>api("GET","/api/estado")).then(s=>{TIPOS=s.tipos;const t=Object.entries(TIPOS);sel("s-tipo",t,"quer_comprar");sel("f-tipo",t,"quer_comprar");return load()}).catch(e=>toast(e.message));
  upRefresh();setInterval(upRefresh,60000);setInterval(()=>{api("GET","/api/avisos").then(j=>{if(j.avisos.filter(a=>!a.lido).length!==avisos.filter(a=>!a.lido).length)load()}).catch(()=>{})},60000)}
 init();

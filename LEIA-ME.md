@@ -114,3 +114,7 @@ Em Configurações → "Conectar ao Claude" há o botão **Baixar extensão**. O
 - Frase simples no topo de cada tela explicando para que ela serve.
 - "Primeiros passos" na tela do Assistente: lista com marcação automática e botão "Fazer agora".
 - Configurações em seções que abrem e fecham, com as mais usadas primeiro. Nenhuma ferramenta foi removida.
+
+## Instalar no Claude Desktop com um clique
+
+Em Configurações › Conectar ao Claude, o botão **Instalar no Claude Desktop (automático)** escreve o conector no arquivo `claude_desktop_config.json` (faz cópia de segurança `.gbi-backup` e não apaga o que já existe). Depois é fechar o Claude Desktop por completo e abrir de novo. O arquivo `.mcpb` continua disponível, mas só abre com duplo clique se o Claude Desktop estiver instalado.

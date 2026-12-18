@@ -551,6 +551,20 @@ function fakeFetch(url, opts) {
     const mi = (await call('GET', '/api/manual-ia')).j.texto; assert.ok(mi.includes('bm_caixa_lancar') && mi.includes('Esta plataforma é especializada exclusivamente'));
   }
 
+  // ---- instalar o conector direto no Claude Desktop ----
+  {
+    const cfgp = path.join(os.tmpdir(), 'gbi-claude-' + Date.now(), 'claude_desktop_config.json');
+    const sx = await start({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'gbi-cl-')), port: 48600, fetchImpl: fakeFetch, mcp: { command: 'C:\\\\GBI\\\\app.exe', args: ['mcp.js'], env: { ELECTRON_RUN_AS_NODE: '1' } }, claudeConfigPath: cfgp });
+    const cx = (m, p2, b) => fetch('http://127.0.0.1:' + sx.port + p2, { method: m, headers: { 'x-bm-token': sx.store.token, 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined });
+    fs.mkdirSync(path.dirname(cfgp), { recursive: true }); fs.writeFileSync(cfgp, JSON.stringify({ theme: 'dark', mcpServers: { outro: { command: 'x' } } }));
+    assert.strictEqual((await cx('POST', '/api/claude/instalar', {})).status, 200);
+    const out = JSON.parse(fs.readFileSync(cfgp, 'utf8'));
+    assert.strictEqual(out.theme, 'dark'); assert.ok(out.mcpServers.outro, 'não apaga o que já tinha'); assert.deepStrictEqual(out.mcpServers['gbi-imob'].args, ['mcp.js']);
+    assert.ok(fs.existsSync(cfgp + '.gbi-backup'), 'cópia de segurança');
+    fs.writeFileSync(cfgp, '{ quebrado'); assert.strictEqual((await cx('POST', '/api/claude/instalar', {})).status, 400); assert.strictEqual(fs.readFileSync(cfgp, 'utf8'), '{ quebrado', 'não mexe em arquivo com erro');
+    sx.server.close();
+  }
+
   // ---- extensão do Claude Desktop (.mcpb) ----
   {
     const r = await fetch('http://127.0.0.1:' + port + '/gbi-imob.mcpb?t=' + store.token);
