@@ -641,6 +641,17 @@ function fakeFetch(url, opts) {
       assert.strictEqual(ra.modo, 'robo'); assert.deepStrictEqual(ra.arte, { tipo: 'png', base64: 'UE5H' });
       sa.store.setConfig({ ai: { provider: 'claude', openaiKey: '' } });
     }
+    // vídeo do imóvel: envio de arquivo, reprodução com Range, exclusão
+    {
+      const im = (await (await fetch('http://127.0.0.1:' + sr.port + '/api/imoveis', { headers: { 'x-bm-token': sr.store.token } })).json()).imoveis[0];
+      const up = await fetch('http://127.0.0.1:' + sr.port + '/api/imoveis/' + im.id + '/video?nome=casa.mp4', { method: 'POST', headers: { 'x-bm-token': sr.store.token, 'content-type': 'application/octet-stream' }, body: Buffer.alloc(5000, 7) });
+      const uj = await up.json(); assert.ok(uj.imovel, up.status + JSON.stringify(uj)); assert.strictEqual(uj.imovel.videos.length, 1);
+      const nome = uj.imovel.videos[0];
+      const g = await fetch('http://127.0.0.1:' + sr.port + '/api/video/' + im.id + '/' + nome + '?t=' + sr.store.token, { headers: { range: 'bytes=0-99' } }); assert.strictEqual(g.status, 206); assert.strictEqual((await g.arrayBuffer()).byteLength, 100);
+      assert.strictEqual((await fetch('http://127.0.0.1:' + sr.port + '/api/video/' + im.id + '/' + nome + '?t=errado')).status, 401);
+      const bad = await fetch('http://127.0.0.1:' + sr.port + '/api/imoveis/' + im.id + '/video?nome=virus.exe', { method: 'POST', headers: { 'x-bm-token': sr.store.token }, body: Buffer.alloc(10) }); assert.ok(bad.status >= 400);
+      const dl = await (await fetch('http://127.0.0.1:' + sr.port + '/api/imoveis/' + im.id + '/video/' + nome, { method: 'DELETE', headers: { 'x-bm-token': sr.store.token } })).json(); assert.ok(dl.imovel, JSON.stringify(dl)); assert.strictEqual(dl.imovel.videos.length, 0);
+    }
     // publicar sempre pede permissão
     r = await rb('publica o sítio de Guaxupé no Facebook'); assert.strictEqual(r.j.propostas[0].estado, 'pendente'); assert.strictEqual(r.j.propostas[0].tipo, 'externo'); assert.ok(!/comiss/i.test(r.j.resposta.split('\n\n')[1] || ''));
     // limites continuam valendo para o robozinho

@@ -119,6 +119,15 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         if (url.pathname.endsWith('.csv')) { res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="fluxo-de-caixa.csv"' }); return res.end(F.csv(q.get('de'), q.get('ate'), q.get('conta'))); }
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(require('./financas').relatorioHtml(F.fluxo(q.get('de'), q.get('ate'), q.get('conta')), store.config));
       }
+      const mv = /^\/api\/video\/([\w-]+)\/([\w.]+)$/.exec(url.pathname);
+      if (req.method === 'GET' && mv) { // vídeo do imóvel, com suporte a avançar/voltar (Range)
+        if (url.searchParams.get('t') !== store.token) { res.writeHead(401); return res.end(); }
+        const fp = imv.videoPath(mv[1], mv[2]); if (!fp) { res.writeHead(404); return res.end(); }
+        const tam = fs.statSync(fp).size, tipo = fp.endsWith('.webm') ? 'video/webm' : fp.endsWith('.mov') ? 'video/quicktime' : 'video/mp4';
+        const rg = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+        if (rg) { const a = rg[1] ? Number(rg[1]) : 0, b = rg[2] ? Math.min(Number(rg[2]), tam - 1) : tam - 1; res.writeHead(206, { 'content-type': tipo, 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${b}/${tam}`, 'content-length': b - a + 1 }); return fs.createReadStream(fp, { start: a, end: b }).pipe(res); }
+        res.writeHead(200, { 'content-type': tipo, 'accept-ranges': 'bytes', 'content-length': tam }); return fs.createReadStream(fp).pipe(res);
+      }
       const mf = /^\/api\/foto\/([\w-]+)\/([\w.]+)$/.exec(url.pathname);
       if (req.method === 'GET' && mf) { // <img> não envia cabeçalho: o token vai na URL
         if (url.searchParams.get('t') !== store.token) { res.writeHead(401); return res.end(); }
@@ -313,9 +322,15 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'POST' && p === '/api/resposta/feito') return json(res, 200, { registro: act.marcarRespondido((await body(req)).id) });
       if (m === 'GET' && p === '/api/imoveis') return json(res, 200, { imoveis: imv.list(), tipos: TIPOS_IMOVEL, status: STATUS_IMOVEL });
       if (m === 'POST' && p === '/api/imoveis') return json(res, 200, { imovel: imv.save(await body(req)) });
-      if (m === 'DELETE' && p.startsWith('/api/imoveis/')) return json(res, 200, { ok: imv.remove(decodeURIComponent(p.split('/').pop())) });
+      if (m === 'DELETE' && /^\/api\/imoveis\/[\w-]+$/.test(p)) return json(res, 200, { ok: imv.remove(decodeURIComponent(p.split('/').pop())) });
       let mi;
       if (m === 'POST' && (mi = /^\/api\/imoveis\/([\w-]+)\/fotos$/.exec(p))) return json(res, 200, { imovel: imv.addFoto(mi[1], (await body(req, 9e6)).data) });
+      if (m === 'POST' && (mi = /^\/api\/imoveis\/([\w-]+)\/video$/.exec(p))) { // envio do arquivo de vídeo (até 300 MB), gravado direto no disco
+        const alvo = imv.novoVideo(mi[1], url.searchParams.get('nome')); const MAX = 3e8; let n = 0, falhou = false;
+        try { await new Promise((ok, no) => { const ws = fs.createWriteStream(alvo.caminho); req.on('data', (c) => { n += c.length; if (n > MAX && !falhou) { falhou = true; ws.destroy(); req.destroy(); no(new Error('Vídeo grande demais (máximo 300 MB).')); } }); req.pipe(ws); ws.on('finish', ok); ws.on('error', no); req.on('error', no); }); } catch (e) { try { fs.unlinkSync(alvo.caminho); } catch (x) {} throw e; }
+        return json(res, 200, { imovel: imv.addVideo(mi[1], alvo.nome) });
+      }
+      if (m === 'DELETE' && (mi = /^\/api\/imoveis\/([\w-]+)\/video\/([\w.]+)$/.exec(p))) return json(res, 200, { imovel: imv.delVideo(mi[1], mi[2]) });
       if (m === 'DELETE' && (mi = /^\/api\/imoveis\/([\w-]+)\/fotos\/([\w.]+)$/.exec(p))) return json(res, 200, { imovel: imv.delFoto(mi[1], mi[2]) });
       if (m === 'POST' && (mi = /^\/api\/imoveis\/([\w-]+)\/status$/.exec(p))) return json(res, 200, { imovel: imv.setStatus(mi[1], (await body(req)).status) });
       if (m === 'GET' && (mi = /^\/api\/imoveis\/([\w-]+)\/compradores$/.exec(p))) return json(res, 200, { compradores: imv.compradores(mi[1], Number(url.searchParams.get('raio')) || 0) });

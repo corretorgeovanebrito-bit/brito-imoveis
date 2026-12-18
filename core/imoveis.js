@@ -47,6 +47,8 @@ class Imoveis {
       proprietario: { nome: txt((d.proprietario || {}).nome, 120), telefone: txt((d.proprietario || {}).telefone, 40), email: txt((d.proprietario || {}).email, 120) },
       parceiro: { tem: !!parc.tem, nome: txt(parc.nome, 120), telefone: txt(parc.telefone, 40), creci: txt(parc.creci, 30), divisaoPct: num(parc.divisaoPct) ?? 50 },
       fotos: old ? old.fotos : [],
+      videos: old ? (old.videos || []) : [],
+      videoLink: txt(d.videoLink, 300),
     };
     if (old) this.all[this.all.indexOf(old)] = r; else this.all.push(r);
     this.store.save();
@@ -92,6 +94,29 @@ class Imoveis {
     const i = this.get(id); if (!i || !i.fotos.includes(nome)) return null;
     const p = path.join(this.dir, path.basename(id), nome);
     return fs.existsSync(p) ? p : null;
+  }
+
+  videoDir(id) { return path.join(this.dir, path.basename(id)); }
+  novoVideo(id, nomeOriginal) { // devolve {caminho, nome}; o servidor grava o arquivo por streaming
+    const i = this.get(id); if (!i) throw new Error('Imóvel não encontrado.');
+    const ext = (/\.(mp4|mov|webm|m4v)$/i.exec(nomeOriginal || '') || [])[1];
+    if (!ext) throw new Error('Use um vídeo .mp4, .mov, .webm ou .m4v.');
+    if ((i.videos || []).length >= 5) throw new Error('Máximo de 5 vídeos por imóvel.');
+    const nome = Date.now().toString(36) + Math.random().toString(36).slice(2, 4) + '.' + ext.toLowerCase();
+    fs.mkdirSync(this.videoDir(id), { recursive: true });
+    return { caminho: path.join(this.videoDir(id), nome), nome };
+  }
+  addVideo(id, nome) { const i = this.get(id); if (!i) throw new Error('Imóvel não encontrado.'); (i.videos = i.videos || []).push(nome); this.store.save(); return this.view(i); }
+  delVideo(id, nome) {
+    const i = this.get(id); if (!i) throw new Error('Imóvel não encontrado.');
+    i.videos = (i.videos || []).filter((v) => v !== nome);
+    try { fs.unlinkSync(path.join(this.videoDir(id), path.basename(nome))); } catch (e) {}
+    this.store.save(); return this.view(i);
+  }
+  videoPath(id, nome) {
+    if (!/^[a-z0-9]+\.(mp4|mov|webm|m4v)$/.test(nome || '')) return null;
+    const i = this.get(id); if (!i || !(i.videos || []).includes(nome)) return null;
+    const p = path.join(this.videoDir(id), nome); return fs.existsSync(p) ? p : null;
   }
 
   // Compradores da carteira/busca que combinam com o imóvel (tipo, preço e distância).
