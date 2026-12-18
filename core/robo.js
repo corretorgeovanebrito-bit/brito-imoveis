@@ -201,10 +201,10 @@ class Robo {
       const rm = /(?:raio|ate|até|uns|cerca de|perto)\D{0,12}(\d{2,3})\s*(?:km|quil[oô]metros?)/i.exec(orig) || /(\d{2,3})\s*(?:km|quil[oô]metros?)/i.exec(orig); const raio = rm ? Number(rm[1]) : 40;
       const extra = (/\b(represa|rio|riacho|nascente|pasto|curral|mata|caf[eé]|gado|alqueires?)\b/i.exec(orig) || [''])[0];
       const pv = precoDe(orig.replace(/\bBRL\b/i, '').replace(/(\d)\s*reais/i, '$1')) || (/(\d{4,})\s*(?:brl|reais)/i.exec(orig) ? Number(/(\d{4,})\s*(?:brl|reais)/i.exec(orig)[1]) : null); const cid2 = cidade || this.act.store.config.baseCidade || '';
-      const job = this.act.buscaAuto.iniciar({ tipo: tp, imovel: im === 'qualquer' ? '' : im, cidade: cid2, preco: /(^|\s)(ate|até|max\w*|no maximo|no máximo|abaixo de|menos de)(\s|$)/i.test(orig) ? pv : null, raio, extra, parceiros: false, alvo: (tp === 'quer_comprar' || tp === 'quer_alugar') ? 'clientes' : 'imoveis' });
+      const job = this.act.buscaAuto.iniciar({ tipo: tp, imovel: im === 'qualquer' ? '' : im, cidade: cid2, preco: /(^|\s)(ate|até|max\w*|no maximo|no máximo|abaixo de|menos de)(\s|$)/i.test(orig) ? pv : null, raio, extra, fino: !has(/\b(rapid\w*|por cima|rapidinho)\b/), evitar: '', parceiros: false, alvo: (tp === 'quer_comprar' || tp === 'quer_alugar') ? 'clientes' : 'imoveis' });
       out.acoes.push({ texto: '📋 Ver a busca andando', buscaAuto: job.id, auto: true });
       out.acoes.push({ texto: 'Abrir a Busca', tab: 'scan', busca: { tipo: tp, imovel: im === 'qualquer' ? '' : im, cidade: cid2, raio, extra } });
-      return R('Comecei a pesquisar sozinho no Google, redes sociais, portais (ZAP, VivaReal, OLX, Lugar Certo…) e imobiliárias' + (cid2 ? ' (' + cid2 + ' e cidades até ' + raio + ' km' + (pv ? ', até R$ ' + pv.toLocaleString('pt-BR') : '') + ')' : '') + '. Toque em "Ver a busca andando": o relatório aparece em Busca › Busca sem IA, com preço, telefone e cidade de cada anúncio.');
+      return R('Comecei o pente fino: pesquiso no Google, Facebook (Marketplace, grupos e comentários públicos), Instagram, portais (ZAP, VivaReal, OLX, Lugar Certo…) e imobiliárias' + (cid2 ? ' (' + cid2 + ' e cidades até ' + raio + ' km' + (pv ? ', até R$ ' + pv.toLocaleString('pt-BR') : '') + ')' : '') + '. Toque em "Ver a busca andando": o relatório aparece em Busca › Busca sem IA, com preço, telefone e cidade de cada anúncio.');
     }
 
     // agenda: ver

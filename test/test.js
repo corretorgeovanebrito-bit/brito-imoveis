@@ -618,7 +618,7 @@ function fakeFetch(url, opts) {
       const rs = await require('../core/web').buscar(null, 'sitio guaxupe', 5, nav); assert.strictEqual(rs[0].url, 'https://olx.com.br/s1');
       sr.act.navegador = nav; r = await rb('pesquisa sítio à venda em Guaxupé no Google');
       assert.ok(r.j.resposta.includes('Sítio em Guaxupé') && r.j.acoes.some((a) => a.ler === 'https://olx.com.br/s1'), JSON.stringify(r.j));
-      r = await rb('procura casa barata em Passos na internet'); assert.ok(r.j.resposta.includes('Comecei a pesquisar'), r.j.resposta);
+      r = await rb('procura casa barata em Passos na internet'); assert.ok(r.j.resposta.includes('Comecei o pente fino'), r.j.resposta);
       const pg = await require('../core/web').lerPagina(null, 'https://olx.com.br/s1', nav); assert.ok(pg.texto.includes('represa'));
       // busca automática com relatório
       r = await rb('procura sítio em Guaranésia raio de 50 km'); const jid = r.j.acoes.find((a) => a.buscaAuto).buscaAuto;

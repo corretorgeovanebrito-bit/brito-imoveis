@@ -277,9 +277,11 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
    <div><label for="s-imovel">Imóvel</label><select id="s-imovel"></select></div>
    <div><label for="s-regiao">Região</label><input id="s-regiao" list="cidades" value="Guaranésia MG"></div>
    <div><label for="s-raio">Buscar também nas cidades até (km)</label><input id="s-raio" type="number" min="0" value="60"></div>
+   <div><label for="s-precomax">Valor máximo (R$)</label><input id="s-precomax" inputmode="numeric" placeholder="ex.: 500000"></div>
    <div><label for="s-extra">Palavras extras</label><input id="s-extra" placeholder="ex.: alqueires, represa"></div>
    <div><label for="s-evitar">Ignorar quem tiver</label><input id="s-evitar" placeholder="ex.: temporada, não aceito corretor"></div>
   </div>
+  <div class="chk" style="margin-top:10px"><label><input id="s-fino" type="checkbox" checked> 🔍 Pente fino (mais lento: pesquisa em cada portal, cidade vizinha, Facebook e Instagram, e lê cada anúncio)</label></div>
   <label style="margin-top:10px">Onde buscar</label><div class="chk" id="s-redes"></div>
   <label style="margin-top:10px">Idiomas</label><div class="chk" id="s-lang"></div>
   <div class="chk" style="margin-top:10px"><label><input id="s-parc" type="checkbox" checked> Incluir possíveis parceiros (corretores)</label><label><input id="s-tel" type="checkbox"> Só com telefone</label></div>
@@ -1033,7 +1035,7 @@ const brl=n=>n==null?"—":Number(n).toLocaleString("pt-BR",{style:"currency",cu
 
 /* ===== Busca manual (sem IA) ===== */
 function mbBind(){if($("mb-links").onclick)return;
- $("ba-go").onclick=async()=>{const t=$("ba-livre").value.trim();if(!t){toast("Escreva o que quer pesquisar");return}try{const j=await api("POST","/api/busca/auto",{livre:t,raio:0});baMostrar(j.id)}catch(e){toast(e.message)}};
+ $("ba-go").onclick=async()=>{const t=$("ba-livre").value.trim();if(!t){toast("Escreva o que quer pesquisar");return}try{const j=await api("POST","/api/busca/auto",{livre:t,raio:0,fino:true});baMostrar(j.id)}catch(e){toast(e.message)}};
  $("ba-livre").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("ba-go").click()}});
  $("s-links").onclick=()=>{$("mb-links").click();window.baIniciar()};
  $("mb-links").onclick=async()=>{try{const j=await api("POST","/api/busca/links",{tipo:$("s-tipo").value,imovel:$("s-imovel").value,cidade:$("s-regiao").value,extra:$("s-extra").value});$("mb-out").replaceChildren(h("div",{class:"mu",style:"width:100%"},"Busca: "+j.consulta),...j.links.map(l=>h("a",{class:"b sm",href:l.url,target:"_blank",rel:"noopener"},l.rede)))}catch(e){toast(e.message)}};
@@ -1352,7 +1354,7 @@ $q("imz-limpar").onclick=()=>{hist=[];gravar();MS.replaceChildren();saudar()};
 addEventListener("resize",()=>{mostrar()});
 // ações do programa (telas reais)
 let BAT=null;
-async function baIniciar(){const tipo=$("s-tipo").value;const b={tipo,imovel:$("s-imovel").value,cidade:$("s-regiao").value,raio:Number($("s-raio").value)||0,extra:$("s-extra").value,parceiros:$("s-parc")?$("s-parc").checked:false,alvo:(tipo==="quer_comprar"||tipo==="quer_alugar")?"clientes":"imoveis"};
+async function baIniciar(){const tipo=$("s-tipo").value;const b={tipo,imovel:$("s-imovel").value,cidade:$("s-regiao").value,raio:Number($("s-raio").value)||0,extra:$("s-extra").value,parceiros:$("s-parc")?$("s-parc").checked:false,alvo:(tipo==="quer_comprar"||tipo==="quer_alugar")?"clientes":"imoveis",fino:$("s-fino")?$("s-fino").checked:true,preco:Number(String($("s-precomax").value).replace(/\D/g,""))||null,evitar:$("s-evitar")?$("s-evitar").value:""};
  try{const j=await api("POST","/api/busca/auto",b);baMostrar(j.id)}catch(e){toast(e.message)}}
 function baMostrar(id){clearInterval(BAT);const box=$("ba-box");if(!box)return;if(typeof tab!=="undefined"&&tab!=="scan"&&window.irTela)irTela({tab:"scan"});
  const barra=h("div",{style:"height:14px;border-radius:8px;background:#0b1a0f;border:1px solid rgba(125,255,42,.4);overflow:hidden"},h("div",{id:"ba-fill",style:"height:100%;width:0;background:linear-gradient(90deg,#3ddc4a,#b6ff3d);transition:width .4s"}));
@@ -1376,7 +1378,7 @@ function baItem(it){const linha=[it.preco?"💰 R$ "+Number(it.preco).toLocaleSt
   bt.push(h("button",{class:"b sm p",type:"button",onclick:()=>baCadastrar(it)},"Cadastrar"));
   if(it.telefone){const d=String(it.telefone).replace(/\D/g,"");bt.push(h("a",{class:"b sm",href:"https://wa.me/"+(d.length<=11?"55":"")+d,target:"_blank",rel:"noopener"},"WhatsApp"))}
   const cb=(it.combina||[]).length?h("div",{style:"margin:6px 0;padding:8px;border-radius:10px;border:1px solid rgba(125,255,42,.35);background:#0b1a0f"},h("b",{},"👥 Combina com "+(it.combina[0].papel==="imovel"?"imóvel(is) seu(s)":"cliente(s) seu(s)")+":"),...it.combina.map(c=>{const d=String(c.contato||"").replace(/\D/g,"");return h("div",{class:"row",style:"gap:6px;align-items:center;margin-top:4px"},h("span",{class:"tag Quente"},c.pontos),h("span",{},c.nome+(c.cidade?" · "+c.cidade:"")+(c.motivo?" ("+c.motivo+")":"")),d.length>=10?h("a",{class:"b sm",href:"https://wa.me/"+(d.length<=11?"55":"")+d,target:"_blank",rel:"noopener"},"WhatsApp"):null)})):null;
-  return h("div",{class:"card",style:"margin-top:8px"},h("div",{class:"mu"},it.fonte),h("b",{},it.titulo||it.url),it.resumo?h("div",{class:"mu"},it.resumo):"",linha?h("div",{style:"margin:4px 0"},linha):"",cb,h("div",{class:"row"},...bt))}
+  return h("div",{class:"card",style:"margin-top:8px"},h("div",{class:"row",style:"gap:6px;align-items:center"},it.aderencia!=null?h("span",{class:"tag "+(it.aderencia>=70?"Quente":it.aderencia>=50?"Bom":"Morno")},"🎯 "+it.aderencia+"%"):null,h("span",{class:"mu"},it.fonte+(it.motivoAd?" · "+it.motivoAd:""))),h("b",{},it.titulo||it.url),it.resumo?h("div",{class:"mu"},it.resumo):"",linha?h("div",{style:"margin:4px 0"},linha):"",cb,h("div",{class:"row"},...bt))}
 function baAba(k){const itens=(window.BAD||{}).itens||[];const p=$("ba-pane");if(!p)return;for(const x of["res","comb"]){const b=$("ba-t-"+x);if(b)b.className="b sm"+(x===k?" p":"")}
  if(k==="res"){p.replaceChildren(...(itens.length?itens.map(baItem):[h("div",{class:"mu"},"Nada para mostrar.")]));return}
  const com=itens.filter(i=>(i.combina||[]).length);
@@ -1384,7 +1386,7 @@ function baAba(k){const itens=(window.BAD||{}).itens||[];const p=$("ba-pane");if
  p.replaceChildren(cab,...com.map(baItem),h("div",{class:"row",style:"margin-top:8px"},h("button",{class:"b",type:"button",onclick:()=>{tab="match";render();scrollTo(0,0)}},"🔀 Ver as combinações da minha carteira")))}
 function baCadastrar(it){const r=it.rascunho;if(!r)return;sel("mb-tipo",Object.entries(TIPOS),r.tipo);sel("mb-imv",IMOVEIS,r.imovel);$("mb-nome").value=(it.titulo||"").slice(0,70);$("mb-tel").value=r.contato||"";$("mb-cid").value=r.cidade||"";$("mb-preco").value=r.preco||"";$("mb-obs").value=(r.obs||"")+(it.url?"\nFonte: "+it.url:"");$("mb-av").textContent="Confira os dados antes de cadastrar.";$("mb-form").hidden=false;MBD=r;$("mb-form").scrollIntoView({behavior:"smooth",block:"center"})}
 window.baMostrar=baMostrar;window.baIniciar=baIniciar;
-function preencherBusca(b){if(!b)return;const rr=$q("s-raio");if(rr&&b.raio)rr.value=b.raio;const ex=$q("s-extra");if(ex&&b.extra!=null)ex.value=b.extra;const t=$q("s-tipo"),i=$q("s-imovel"),r=$q("s-regiao");if(t&&b.tipo&&[...t.options].some(o=>o.value===b.tipo))t.value=b.tipo;if(i&&b.imovel&&[...i.options].some(o=>o.value===b.imovel))i.value=b.imovel;if(r&&b.cidade)r.value=b.cidade;const l=$q("s-links");if(l)l.click()}
+function preencherBusca(b){if(!b)return;const rr=$q("s-raio");if(rr&&b.raio)rr.value=b.raio;const pm=$q("s-precomax");if(pm&&b.preco)pm.value=b.preco;const ex=$q("s-extra");if(ex&&b.extra!=null)ex.value=b.extra;const t=$q("s-tipo"),i=$q("s-imovel"),r=$q("s-regiao");if(t&&b.tipo&&[...t.options].some(o=>o.value===b.tipo))t.value=b.tipo;if(i&&b.imovel&&[...i.options].some(o=>o.value===b.imovel))i.value=b.imovel;if(r&&b.cidade)r.value=b.cidade}
 async function contratoNaTela(c){for(let i=0;i<40;i++){const m=$q("ct-mod");if(m&&m.options.length&&CT.modelos.length)break;await new Promise(r=>setTimeout(r,100))}
  const m=$q("ct-mod");if(!m||![...m.options].some(o=>o.value===c.modelo))return;m.value=c.modelo;ctrCampos();ctrPreencher(c.dados||{});await ctrVer()}
 function irTela(a){tab=a.tab;render();scrollTo(0,0);if(a.busca)setTimeout(()=>preencherBusca(a.busca),80);if(a.contrato)contratoNaTela(a.contrato).catch(e=>toast(e.message))}

@@ -23,9 +23,9 @@ function criarNavegador(criarJanela, opts = {}) {
   const exec = async (js) => { await new Promise((r) => setTimeout(r, opts.espera == null ? 700 : opts.espera)); return janela().webContents.executeJavaScript(js, true); };
   const serial = (fn) => { const p = fila.then(fn, fn); fila = p.catch(() => {}); return p; };
   return {
-    buscar: (consulta) => serial(async () => {
-      const q = encodeURIComponent(consulta); let motivo = '';
-      for (const [nome, url, js] of [['Google', 'https://www.google.com/search?hl=pt-BR&gl=br&q=' + q, JS_GOOGLE], ['Bing', 'https://www.bing.com/search?setlang=pt-BR&cc=BR&q=' + q, JS_BING], ['DuckDuckGo', 'https://html.duckduckgo.com/html/?kl=br-pt&q=' + q, JS_DDG]]) {
+    buscar: (consulta, pagina = 1) => serial(async () => {
+      const q = encodeURIComponent(consulta); let motivo = ''; const off = (Math.max(1, pagina) - 1) * 10;
+      for (const [nome, url, js] of [['Google', 'https://www.google.com/search?hl=pt-BR&gl=br&q=' + q + (off ? '&start=' + off : ''), JS_GOOGLE], ['Bing', 'https://www.bing.com/search?setlang=pt-BR&cc=BR&q=' + q + (off ? '&first=' + (off + 1) : ''), JS_BING], ['DuckDuckGo', 'https://html.duckduckgo.com/html/?kl=br-pt&q=' + q, JS_DDG]]) {
         try { await carregar(url); const x = await exec(js); if (x && x.r && x.r.length) return x.r; motivo = nome + (x && x.captcha ? ' pediu verificação' : ' não trouxe resultados'); } catch (e) { motivo = nome + ': ' + e.message; }
       }
       throw new Error(motivo || 'sem resultados');

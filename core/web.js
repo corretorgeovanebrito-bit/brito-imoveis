@@ -28,12 +28,12 @@ function limpaBing(u) { // links do Bing vêm embrulhados (ck/a?u=a1<base64>)
   return u;
 }
 const RUIM = /(dicio\.com|dicionario|dicionário|wiktionary|significado|priberam|michaelis|linguee|reverso|translate|tradutor|conjuga)/i;
-async function buscar(fetchImpl, consulta, max = 6, nav) { const r = await _buscar0(fetchImpl, consulta, max + 6, nav); const b = r.filter((x) => !RUIM.test(x.url + ' ' + x.titulo)); if (!b.length && r.length) throw new Error('Os resultados não eram de imóveis.'); return b.slice(0, max); }
-async function _buscar0(fetchImpl, consulta, max = 6, nav) {
+async function buscar(fetchImpl, consulta, max = 6, nav, pagina = 1) { const r = await _buscar0(fetchImpl, consulta, max + 6, nav, pagina); const b = r.filter((x) => !RUIM.test(x.url + ' ' + x.titulo)); if (!b.length && r.length) throw new Error('Os resultados não eram de imóveis.'); return b.slice(0, max); }
+async function _buscar0(fetchImpl, consulta, max = 6, nav, pagina = 1) {
   let ultimo = '';
   if (nav && typeof nav.buscar === 'function') { // navegador de verdade (o mesmo do programa): funciona como você pesquisando
     try {
-      const r = (await nav.buscar(consulta)).map((x) => ({ titulo: dec(x.titulo), url: limpaBing(x.url), resumo: dec(x.resumo || '') })).filter((x) => /^https?:\/\//.test(x.url) && x.titulo);
+      const r = (await nav.buscar(consulta, pagina)).map((x) => ({ titulo: dec(x.titulo), url: limpaBing(x.url), resumo: dec(x.resumo || '') })).filter((x) => /^https?:\/\//.test(x.url) && x.titulo);
       const vistos = new Set(); const u = r.filter((x) => { const k = x.url.split('#')[0]; if (vistos.has(k)) return false; vistos.add(k); return true; }).slice(0, max);
       if (u.length) return u; ultimo = 'A busca não devolveu resultados.';
     } catch (e) { ultimo = e.message; }

@@ -31,6 +31,16 @@ function consultas(b) {
     out.push({ q: 'imobiliária ' + nome + (venda ? ' à venda ' : ' para alugar ') + L0[0], fonte: 'Imobiliárias' });
   }
   for (const c of L0.slice(1)) out.push({ q: base(c), fonte: 'Google · ' + c });
+  if (b.fino) { // pente fino: outras palavras, cada portal sozinho, cada cidade nas redes, mais páginas
+    const SIN = { sitio: ['chácara', 'propriedade rural', 'pequena propriedade', 'sítio porteira fechada'], fazenda: ['propriedade rural', 'terras', 'fazenda porteira fechada', 'área rural'], chacara: ['sítio', 'chácara de lazer', 'propriedade rural'], casa: ['residência', 'casa térrea', 'sobrado'], apartamento: ['apto', 'apartamento aluguel'], terreno: ['lote', 'área para construir'], lote: ['terreno', 'loteamento'], comercial: ['sala comercial', 'ponto comercial', 'galpão'] }[b.imovel] || ['propriedade', 'oportunidade'];
+    const qv = (alvoCli ? ['procuro comprar', 'quero comprar', 'alguém tem para vender'] : ['vendo', 'oportunidade', 'aceito proposta', 'abaixo do valor de mercado']);
+    for (const sn of SIN.slice(0, 3)) out.push({ q: (alvoCli ? 'procuro ' : '') + sn + (venda ? ' à venda ' : ' para alugar ') + L0[0], fonte: 'Google · "' + sn + '"' });
+    for (const f of qv.slice(0, 3)) out.push({ q: f + ' ' + nome + ' ' + L0[0] + (extra ? ' ' + extra : ''), fonte: 'Google · "' + f + '"' });
+    if (!alvoCli) for (const [dom, nm] of [['zapimoveis.com.br', 'ZAP Imóveis'], ['vivareal.com.br', 'VivaReal'], ['olx.com.br', 'OLX'], ['lugarcerto.com.br', 'Lugar Certo'], ['mfrural.com.br', 'MF Rural'], ['imovelweb.com.br', 'Imovelweb'], ['chavesnamao.com.br', 'Chaves na Mão'], ['mercadolivre.com.br', 'Mercado Livre']]) out.push({ q: base(L0[0]) + ' site:' + dom, fonte: nm });
+    for (const c of L0.slice(1, 6)) { out.push({ q: base(c) + ' site:facebook.com', fonte: 'Facebook · ' + c }); if (!alvoCli) out.push({ q: base(c) + ' olx', fonte: 'OLX · ' + c }); }
+    for (const w of String(b.extra || '').split(/[,;]| e /).map((x) => x.trim()).filter((x) => x.length > 2).slice(0, 3)) out.push({ q: base(L0[0]) + ' ' + w, fonte: 'Google · ' + w });
+    for (const q of out.slice(0, 5).map((x) => ({ ...x, pagina: 2, fonte: x.fonte + ' (pág. 2)' }))) out.push(q);
+  }
   if (b.parceiros && !alvoCli) out.push({ q: 'corretor de imóveis ' + L0[0], fonte: 'Corretores' });
   return out;
 }
@@ -72,22 +82,37 @@ class BuscaAuto {
   cancelar(id) { const j = this.jobs.get(id); if (j) { j.cancelado = true; } return !!j; }
   async _rodar(job, qs) {
     const act = this.act, nav = act.navegador, b = job.params; const vistos = new Map(); let falhas = 0;
-    const total = qs.length + 10; let feito = 0; const passo = (t) => { feito++; job.pct = Math.min(95, Math.round(feito / total * 95)); if (t) job.etapa = t; };
+    qs = qs.slice(0, b.fino ? 42 : 14); let feito = 0;
     for (const q of qs) {
-      if (job.cancelado) break; job.etapa = 'Pesquisando no ' + q.fonte + '…';
-      try { const r = await W.buscar(act.fetch, q.q, 8, nav); for (const x of r) { const k = x.url.split('#')[0].split('?')[0]; if (!vistos.has(k)) vistos.set(k, { ...x, fonte: fonteDe(x.url) }); } }
-      catch (e) { falhas++; if (falhas <= 2) job.avisos.push(q.fonte + ': ' + e.message); }
-      passo();
+      if (job.cancelado) break; job.etapa = 'Pesquisando: ' + q.fonte + '…';
+      try { const r = await W.buscar(act.fetch, q.q, 10, nav, q.pagina || 1); for (const x of r) { const k = x.url.split('#')[0].split('?')[0]; if (!vistos.has(k)) vistos.set(k, { ...x, fonte: fonteDe(x.url) }); } }
+      catch (e) { falhas++; if (falhas <= 3) job.avisos.push(q.fonte + ': ' + e.message); }
+      feito++; job.pct = Math.min(50, Math.round(feito / qs.length * 50));
     }
-    const todos = [...vistos.values()]; const lista = todos.filter(relevante); job.descartados = todos.length - lista.length;
-    const ler = lista.slice(0, 10); feito = qs.length;
+    const todos = [...vistos.values()]; const lista = todos.filter(relevante); job.descartados = todos.length - lista.length; job.acimaValor = 0;
+    const ler = lista.slice(0, b.fino ? 36 : 10); const evitar = String(b.evitar || '').split(/[,;]/).map((w) => L.norm(w).trim()).filter(Boolean);
+    const maxP = Number(b.preco) || 0; const palavras = String(b.extra || '').split(/[,;\s]+/).map((w) => L.norm(w)).filter((w) => w.length > 3 && !/^(ate|reais|mil|milhoes)$/.test(w));
+    const finalizar = (x, d, texto) => {
+      Object.assign(x, { preco: d.preco || null, telefone: d.contato || '', cidadeAn: d.cidade || '', tipoImovel: d.imovel, tipoNeg: d.tipo, obs: d.obs || '', rascunho: d });
+      const tn = L.norm((x.titulo || '') + ' ' + (x.resumo || '') + ' ' + (texto || ''));
+      if (evitar.some((w) => tn.includes(w))) { job.descartados++; return; }
+      if (x.tipoImovel === 'qualquer' && !x.preco && !x.telefone && !/(imove|sitio|fazenda|chacara|terreno)/i.test(L.norm((x.titulo || '') + x.url))) { job.descartados++; return; }
+      if (maxP && x.preco && x.preco > maxP * 1.15) { job.acimaValor++; return; }
+      // aderência: quanto o anúncio parece com o que foi pedido
+      let ad = 30; const mot = [];
+      if (b.imovel && x.tipoImovel === b.imovel) { ad += 20; mot.push('tipo certo'); } else if (b.imovel && x.tipoImovel && x.tipoImovel !== 'qualquer') ad -= 15;
+      if (maxP && x.preco) { ad += x.preco <= maxP ? 20 : 5; if (x.preco <= maxP) mot.push('dentro do valor'); }
+      const hit = palavras.filter((w) => tn.includes(w)); if (hit.length) { ad += Math.min(20, hit.length * 10); mot.push('tem ' + hit.join(', ')); }
+      if (x.telefone) { ad += 5; mot.push('com telefone'); } if (x.preco) ad += 5;
+      x.aderencia = Math.max(5, Math.min(100, ad)); x.motivoAd = mot.join(' · '); job.resultados.push(x);
+    };
     for (let i = 0; i < ler.length; i++) {
       if (job.cancelado) break; const x = ler[i]; job.etapa = 'Lendo anúncio ' + (i + 1) + ' de ' + ler.length + '…';
-      let d = null; try { const pg = await W.lerPagina(act.fetch, x.url, nav); d = M.lerAnuncio(pg.texto); x.titulo = x.titulo || pg.titulo; } catch (e) { d = M.lerAnuncio((x.titulo || '') + '. ' + (x.resumo || '')); }
-      Object.assign(x, { preco: d.preco || null, telefone: d.contato || '', cidadeAn: d.cidade || '', tipoImovel: d.imovel, tipoNeg: d.tipo, obs: d.obs || '', rascunho: d });
-      if (x.tipoImovel === 'qualquer' && !x.preco && !x.telefone && !/(imove|sitio|fazenda|chacara|terreno)/i.test(L.norm((x.titulo || '') + x.url))) { job.descartados++; } else job.resultados.push(x); feito = qs.length + i + 1; job.pct = Math.min(95, Math.round(feito / (qs.length + ler.length) * 95));
+      let d = null, tx = ''; try { const pg = await W.lerPagina(act.fetch, x.url, nav); tx = pg.texto; d = M.lerAnuncio(pg.texto); x.titulo = x.titulo || pg.titulo; } catch (e) { d = M.lerAnuncio((x.titulo || '') + '. ' + (x.resumo || '')); }
+      finalizar(x, d, tx); job.pct = 50 + Math.min(45, Math.round((i + 1) / ler.length * 45));
     }
-    for (const x of lista.slice(ler.length)) { const d = M.lerAnuncio((x.titulo || '') + '. ' + (x.resumo || '')); Object.assign(x, { preco: d.preco || null, telefone: d.contato || '', cidadeAn: d.cidade || '', tipoImovel: d.imovel, tipoNeg: d.tipo, obs: '', rascunho: d }); job.resultados.push(x); }
+    for (const x of lista.slice(ler.length)) finalizar(x, M.lerAnuncio((x.titulo || '') + '. ' + (x.resumo || '')), '');
+    job.resultados.sort((p1, p2) => (p2.aderencia || 0) - (p1.aderencia || 0));
     job.relatorio = this._relatorio(job); job.pct = 100; job.fim = true; job.etapa = job.cancelado ? 'Busca cancelada' : 'Pronto!';
   }
   _relatorio(job) {
@@ -101,9 +126,11 @@ class BuscaAuto {
     if (precos.length) resumo.push('Preços achados: de ' + brl(precos[0]) + ' a ' + brl(precos[precos.length - 1]) + ' (média ' + brl(precos.reduce((a, c) => a + c, 0) / precos.length) + ').');
     const tel = rs.filter((r) => r.telefone).length; if (tel) resumo.push(tel + ' com telefone para contato.');
     const nc = rs.filter((r) => combinarItem(this.act, r, b.raio > 0 ? Math.max(b.raio, 100) : 200, b.cidade).length).length; if (nc) resumo.push('👥 ' + nc + ' anúncio(s) combinam com ' + (b.alvo === 'clientes' ? 'imóveis seus' : 'clientes seus') + ' (veja em cada cartão).');
-    if (job.descartados) resumo.push('Deixei de fora ' + job.descartados + ' resultado(s) que não pareciam anúncio de imóvel.');
+    if (job.descartados) resumo.push('Deixei de fora ' + job.descartados + ' resultado(s) que não pareciam anúncio de imóvel ou tinham algo que você pediu para ignorar.');
+    if (job.acimaValor) resumo.push(job.acimaValor + ' anúncio(s) estavam acima do valor máximo e ficaram de fora.');
+    if (b.fino) resumo.push('🔍 Pente fino: pesquisei com várias palavras, em cada portal, nas cidades vizinhas e nas redes, e li ' + rs.length + ' anúncio(s) um por um. Ordenei pelos que mais se parecem com o seu pedido.');
     if (!rs.length) resumo.push('Nada apareceu desta vez. Tente outra cidade, aumente o raio ou use os botões de cada rede.');
-    return { resumo, porFonte, total: rs.length, comTelefone: tel, precoMin: precos[0] || null, precoMax: precos[precos.length - 1] || null, itens: rs.map((r) => ({ combina: combinarItem(this.act, r, b.raio > 0 ? Math.max(b.raio, 100) : 200, b.cidade), titulo: String(r.titulo || '').slice(0, 110), url: r.url, fonte: r.fonte, preco: r.preco, telefone: r.telefone, cidade: r.cidadeAn, imovel: r.tipoImovel, km: r.km, resumo: String(r.resumo || '').slice(0, 160), rascunho: r.rascunho })) };
+    return { resumo, porFonte, total: rs.length, comTelefone: tel, precoMin: precos[0] || null, precoMax: precos[precos.length - 1] || null, itens: rs.map((r) => ({ aderencia: r.aderencia, motivoAd: r.motivoAd, combina: combinarItem(this.act, r, b.raio > 0 ? Math.max(b.raio, 100) : 200, b.cidade), titulo: String(r.titulo || '').slice(0, 110), url: r.url, fonte: r.fonte, preco: r.preco, telefone: r.telefone, cidade: r.cidadeAn, imovel: r.tipoImovel, km: r.km, resumo: String(r.resumo || '').slice(0, 160), rascunho: r.rascunho })) };
   }
 }
 module.exports = { BuscaAuto, consultas, combinarItem };
