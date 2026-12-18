@@ -73,6 +73,12 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-cache' });
         return res.end(fs.readFileSync(path.join(uiDir, 'gbi.png')));
       }
+      if (req.method === 'GET' && url.pathname === '/gbi-imob.mcpb') { // extensão do Claude Desktop (o token vai na URL, como nas fotos)
+        if (url.searchParams.get('t') !== store.token) { res.writeHead(401); return res.end(); }
+        const b = require('./mcpb').gerar(require('../package.json').version);
+        res.writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename="GBI-IMOB.mcpb"', 'content-length': b.length });
+        return res.end(b);
+      }
       if (req.method === 'GET' && url.pathname === '/intro.mp4') {
         const fp = path.join(uiDir, 'intro.mp4'); const tam = fs.statSync(fp).size;
         const rg = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');

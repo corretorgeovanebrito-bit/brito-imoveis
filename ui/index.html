@@ -564,10 +564,14 @@ select option{background:var(--card);color:var(--tx)}
   <div class="row" style="margin-top:8px"><button class="b" id="cap-go">Baixar página de captação</button></div>
  </div>
  <div class="card">
-  <b>Conectar ao Claude Desktop</b>
-  <div class="mu" style="margin-top:6px">Para comandar o programa pelo Claude Desktop, adicione no arquivo <code>claude_desktop_config.json</code> (Configurações do Claude Desktop → Desenvolvedor → Editar configuração):</div>
+  <b>Conectar ao Claude (sem chave de API)</b>
+  <div class="mu" style="margin-top:6px">Use o seu plano do Claude para comandar o GBI IMOB: você conversa no Claude e ele usa o programa (clientes, carteira, busca, agenda, contratos). Funciona no Claude Desktop, com o GBI IMOB aberto.</div>
+  <ol class="mu" style="margin:8px 0 0 18px;padding:0;line-height:1.6"><li>Clique em <b>Baixar extensão</b>.</li><li>Abra o arquivo <b>GBI-IMOB.mcpb</b> (duplo clique). O Claude Desktop abre a tela de instalação.</li><li>Clique em <b>Instalar</b>. Pronto: peça no Claude, por exemplo, “quais compradores de sítio eu tenho?”.</li></ol>
+  <div class="row" style="margin-top:8px"><button class="b" id="c-mcpb">Baixar extensão para o Claude</button></div>
+  <details style="margin-top:10px"><summary class="mu" style="cursor:pointer">Instalação manual (avançado)</summary>
+  <div class="mu" style="margin:6px 0">Se preferir, adicione no <code>claude_desktop_config.json</code>:</div>
   <textarea id="c-mcp" readonly style="min-height:110px;font-family:monospace;font-size:12px"></textarea>
-  <div class="row" style="margin-top:6px"><button class="b" id="c-mcpcopy">Copiar</button></div>
+  <div class="row" style="margin-top:6px"><button class="b" id="c-mcpcopy">Copiar</button></div></details>
  </div>
 <div class="card">
   <b>Restrição ao setor imobiliário</b>
@@ -1026,6 +1030,7 @@ function init(){
  $("c-test").onclick=async()=>{try{const j=await api("POST","/api/testar-ia");toast("IA respondeu: "+j.resposta)}catch(e){toast(e.message)}};
  $("c-mcp").value=JSON.stringify({mcpServers:{"brito-imoveis":{command:"node",args:["CAMINHO\\brito-imoveis\\mcp\\brito-mcp.js"]}}},null,2);
  $("c-mcpcopy").onclick=()=>copy($("c-mcp").value);
+ $("c-mcpb").onclick=()=>{const a=document.createElement("a");a.href="/gbi-imob.mcpb?t="+encodeURIComponent(TOKEN);a.download="GBI-IMOB.mcpb";document.body.append(a);a.click();a.remove();toast("Baixando a extensão...")};
  licCarregar().then(()=>api("GET","/api/estado")).then(s=>{TIPOS=s.tipos;const t=Object.entries(TIPOS);sel("s-tipo",t,"quer_comprar");sel("f-tipo",t,"quer_comprar");return load()}).catch(e=>toast(e.message));
  upRefresh();setInterval(upRefresh,60000);setInterval(()=>{api("GET","/api/avisos").then(j=>{if(j.avisos.filter(a=>!a.lido).length!==avisos.filter(a=>!a.lido).length)load()}).catch(()=>{})},60000)}
 init();

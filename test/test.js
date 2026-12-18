@@ -503,6 +503,19 @@ function fakeFetch(url, opts) {
     assert.ok(lg.length >= proibidos.length + burlas.length && lg[0].trecho && lg[0].motivo, 'tentativas registradas');
   }
 
+  // ---- extensão do Claude Desktop (.mcpb) ----
+  {
+    const r = await fetch('http://127.0.0.1:' + port + '/gbi-imob.mcpb?t=' + store.token);
+    assert.strictEqual(r.status, 200); const buf = Buffer.from(await r.arrayBuffer());
+    assert.strictEqual((await fetch('http://127.0.0.1:' + port + '/gbi-imob.mcpb?t=errado')).status, 401);
+    const fz = path.join(os.tmpdir(), 'gbi-t.mcpb'); fs.writeFileSync(fz, buf);
+    const x = require('child_process').spawnSync('unzip', ['-t', fz]); assert.ok(/No errors/.test(String(x.stdout)), 'zip válido');
+    const man = JSON.parse(require('child_process').execFileSync('unzip', ['-p', fz, 'manifest.json']));
+    assert.strictEqual(man.server.entry_point, 'server/index.js'); assert.strictEqual(man.display_name, 'GBI IMOB');
+    const src = require('child_process').execFileSync('unzip', ['-p', fz, 'server/index.js']);
+    assert.ok(src.equals(fs.readFileSync(path.join(__dirname, '..', 'mcp', 'brito-mcp.js'))), 'servidor idêntico');
+  }
+
   server.close();
   await require('./licenca')();
   console.log('TODOS OS TESTES PASSARAM');

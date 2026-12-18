@@ -84,3 +84,7 @@ Aba **Finanças**: entradas (comissões) e saídas, contas da imobiliária e pes
 ## Restrição ao setor imobiliário
 
 O programa só pesquisa e responde sobre imóveis urbanos e rurais e o trabalho do corretor (clientes, contratos, agenda, divulgação, comissões e finanças dele). A regra fica em `core/escopo.js` e vale em todos os pontos de entrada: Assistente, comandos, busca com IA, busca manual, contratos, agenda, mensagens, legendas e finanças. A checagem acontece antes de chamar a IA ou a internet; a IA também recebe uma regra permanente que ignora pedidos para mudá-la. As tentativas bloqueadas aparecem em Configurações.
+
+## Conectar ao Claude (extensão)
+
+Em Configurações → "Conectar ao Claude" há o botão **Baixar extensão**. O arquivo `GBI-IMOB.mcpb` é aberto com duplo clique e o Claude Desktop instala sozinho. Ele usa o seu plano do Claude (sem chave de API) e precisa do GBI IMOB aberto. Gerado por `core/mcpb.js`.
