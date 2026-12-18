@@ -629,6 +629,7 @@ function fakeFetch(url, opts) {
       for (let i = 0; i < 100; i++) { est = await (await fetch('http://127.0.0.1:' + sr.port + '/api/busca/auto/' + jid2, { headers: { 'x-bm-token': sr.store.token } })).json(); if (est.fim) break; await new Promise((ok) => setTimeout(ok, 50)); }
       assert.ok(est.relatorio.itens[0].combina.some((c) => c.nome === 'Comprador Teste Sitio'), JSON.stringify(est.relatorio.itens[0].combina));
       r = await rb('combina esse sítio que você achou com meus clientes'); assert.ok(r.j.resposta.includes('Cruzei') && r.j.resposta.includes('Comprador Teste Sitio'), r.j.resposta);
+      assert.ok(['particular', 'imobiliaria', 'portal'].includes(est.relatorio.itens[0].perfil) && est.relatorio.resumo.some((t) => t.includes('pessoas físicas')), JSON.stringify(est.relatorio.resumo));
       sr.act.navegador = null;
     }
     // IA só aparece como ativa depois de funcionar

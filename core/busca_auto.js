@@ -10,6 +10,16 @@ const brl = (n) => 'R$ ' + Math.round(n).toLocaleString('pt-BR');
 const REL = /(imove|imovel|sitio|fazenda|chacara|terreno|lote|casa|apartament|alqueire|hectare|venda|vendo|aluguel|alugar|corretor|creci|imobili|r\$)/i;
 const HOST_RUIM = /(^|\.)(bing|google|duckduckgo|yahoo|microsoft|youtube-nocookie|dicio|priberam|wikipedia|portuguesaletra|letras|reverso|linguee|translate)\./i;
 const relevante = (x) => { let h = ''; try { h = new URL(x.url).hostname; } catch (e) { return false; } if (HOST_RUIM.test(h)) return false; return REL.test(L.norm((x.titulo || '') + ' ' + (x.resumo || '') + ' ' + x.url)); };
+const IMOBI = /(creci|imobiliaria|imobiliarias|imoveis ltda|nossa equipe|corretor(a)? (de )?imoveis|consultor(a)? imobiliari|agende (a |sua )?visita|incorporadora|construtora|lancamento)/;
+const PARTIC = /(proprietario|direto com (o )?(dono|proprietario)|particular|vendo (meu|minha)|vende-se por motivo|dono vende|sem corretor|nao aceito corretor|trato direto|motivo de (viagem|mudanca|doenca))/;
+function perfil(x, texto) { // quem está falando: pessoa física (dono/comprador) ou imobiliária/corretor
+  const t = L.norm((x.titulo || '') + ' ' + (x.resumo || '') + ' ' + (texto || '')).slice(0, 6000); const h = host(x.url);
+  if (PARTIC.test(t) && !/creci/.test(t)) return 'particular';
+  if (IMOBI.test(t) || /imobili|imoveis|corretor|creci/.test(h)) return 'imobiliaria';
+  if (/facebook|instagram|tiktok|youtube|kwai/.test(h)) return 'particular';
+  if (/olx|mercadolivre|marketplace/.test(h)) return /(profissional|loja|anunciante profissional)/.test(t) ? 'imobiliaria' : 'particular';
+  return 'portal';
+}
 function consultas(b) {
   if (b.livre) { const t = String(b.livre).trim(); return [{ q: t, fonte: 'Google' }, { q: t + ' olx', fonte: 'OLX' }, { q: t + ' site:facebook.com', fonte: 'Facebook' }, { q: t + ' site:instagram.com', fonte: 'Instagram' }, { q: t + ' (site:zapimoveis.com.br OR site:vivareal.com.br OR site:imovelweb.com.br OR site:chavesnamao.com.br)', fonte: 'Portais urbanos' }, { q: t + ' (site:lugarcerto.com.br OR site:mfrural.com.br OR site:canalrural.com.br)', fonte: 'Portais rurais' }, { q: 'imobiliária ' + t, fonte: 'Imobiliárias' }]; }
   const alvoCli = b.alvo === 'clientes'; const nome = NOME[b.imovel] || 'imóvel';
@@ -23,6 +33,9 @@ function consultas(b) {
   out.push({ q: base(L0[0]) + ' site:facebook.com', fonte: 'Facebook · posts' }, { q: base(L0[0]) + ' site:facebook.com/marketplace', fonte: 'Facebook · Marketplace' }, { q: base(L0[0]) + ' site:facebook.com/groups', fonte: 'Facebook · grupos públicos' });
   out.push({ q: (alvoCli ? '("procuro" OR "quero comprar" OR "alguém vende" OR "alguem tem") ' : '("vendo" OR "à venda" OR "aceito proposta" OR "interessados") ') + nome + ' ' + L0[0] + ' site:facebook.com', fonte: 'Facebook · comentários e publicações' });
   out.push({ q: base(L0[0]) + ' site:instagram.com', fonte: 'Instagram' });
+  // perfis pessoais: quem vende ou procura direto (sem imobiliária)
+  if (alvoCli) out.push({ q: '("procuro" OR "estou procurando" OR "quero comprar" OR "alguém sabe de") ' + nome + ' ' + L0[0] + ' site:facebook.com', fonte: 'Perfis pessoais · Facebook' }, { q: '("procuro" OR "quero comprar") ' + nome + ' ' + L0[0] + ' site:instagram.com', fonte: 'Perfis pessoais · Instagram' });
+  else out.push({ q: '("vendo meu" OR "vendo minha" OR "direto com o proprietário" OR "sem corretor" OR "trato direto") ' + nome + ' ' + L0[0] + ' site:facebook.com', fonte: 'Perfis pessoais · Facebook' }, { q: '("vendo" OR "proprietário" OR "particular") ' + nome + ' ' + L0[0] + ' site:olx.com.br', fonte: 'Particulares · OLX' }, { q: '("vendo meu" OR "vendo minha" OR "direto com o dono") ' + nome + ' ' + L0[0] + ' site:instagram.com', fonte: 'Perfis pessoais · Instagram' });
   const rural = ['sitio', 'fazenda', 'chacara'].includes(b.imovel); const urbano = ['casa', 'apartamento', 'terreno', 'lote', 'comercial'].includes(b.imovel);
   if (!alvoCli) {
     const alvo = base(L0[0]);
@@ -104,6 +117,7 @@ class BuscaAuto {
       if (maxP && x.preco) { ad += x.preco <= maxP ? 20 : 5; if (x.preco <= maxP) mot.push('dentro do valor'); }
       const hit = palavras.filter((w) => tn.includes(w)); if (hit.length) { ad += Math.min(20, hit.length * 10); mot.push('tem ' + hit.join(', ')); }
       if (x.telefone) { ad += 5; mot.push('com telefone'); } if (x.preco) ad += 5;
+      x.perfil = perfil(x, texto); if (x.perfil === 'particular') { ad += 15; mot.push('pessoa física / proprietário'); } else if (x.perfil === 'imobiliaria') mot.push('imobiliária/corretor');
       x.aderencia = Math.max(5, Math.min(100, ad)); x.motivoAd = mot.join(' · '); job.resultados.push(x);
     };
     for (let i = 0; i < ler.length; i++) {
@@ -112,6 +126,12 @@ class BuscaAuto {
       finalizar(x, d, tx); job.pct = 50 + Math.min(45, Math.round((i + 1) / ler.length * 45));
     }
     for (const x of lista.slice(ler.length)) finalizar(x, M.lerAnuncio((x.titulo || '') + '. ' + (x.resumo || '')), '');
+    if (!job.cancelado && job.resultados.filter((r) => r.perfil === 'particular').length < 3 && !b.livre) { // poucos perfis pessoais: reforça com imobiliárias e corretores
+      job.etapa = 'Poucos perfis pessoais. Reforçando com imobiliárias e corretores…'; const c0 = String(b.cidade || '').trim() || 'Minas Gerais'; const nm = NOME[b.imovel] || 'imóvel'; const extraQ = [{ q: 'corretor de imóveis ' + nm + ' ' + c0, f: 'Corretores' }, { q: 'imobiliária ' + nm + ' à venda ' + c0 + ' site:instagram.com', f: 'Imobiliárias · Instagram' }, { q: 'imobiliária ' + nm + ' ' + c0 + ' site:facebook.com', f: 'Imobiliárias · Facebook' }, { q: 'imobiliária em ' + c0 + ' ' + nm + ' à venda', f: 'Sites de imobiliárias' }]; const novos = [];
+      for (const q of extraQ) { if (job.cancelado) break; try { const r = await W.buscar(act.fetch, q.q, 8, nav); for (const x of r) { const k = x.url.split('#')[0].split('?')[0]; if (!vistos.has(k)) { const v = { ...x, fonte: fonteDe(x.url) }; vistos.set(k, v); if (relevante(v)) novos.push(v); } } } catch (e) { /* segue */ } }
+      for (const x of novos.slice(0, 10)) { if (job.cancelado) break; job.etapa = 'Lendo imobiliárias/corretores…'; let d, tx = ''; try { const pg = await W.lerPagina(act.fetch, x.url, nav); tx = pg.texto; d = M.lerAnuncio(pg.texto); x.titulo = x.titulo || pg.titulo; } catch (e) { d = M.lerAnuncio((x.titulo || '') + '. ' + (x.resumo || '')); } finalizar(x, d, tx); }
+      job.reforco = true;
+    }
     job.resultados.sort((p1, p2) => (p2.aderencia || 0) - (p1.aderencia || 0));
     job.relatorio = this._relatorio(job); job.pct = 100; job.fim = true; job.etapa = job.cancelado ? 'Busca cancelada' : 'Pronto!';
   }
@@ -121,16 +141,18 @@ class BuscaAuto {
     for (const r of rs) porFonte[r.fonte] = (porFonte[r.fonte] || 0) + 1;
     const orig = b.cidade ? L.findCity(b.cidade) : null;
     for (const r of rs) { const c = r.cidadeAn && L.findCity(r.cidadeAn); r.km = orig && c ? Math.round(L.dist({ lat: orig[2], lng: orig[3] }, { lat: c[2], lng: c[3] })) : null; }
+    const nPart = rs.filter((r) => r.perfil === 'particular').length, nImo = rs.filter((r) => r.perfil === 'imobiliaria').length;
     const resumo = [];
     resumo.push('Encontrei ' + rs.length + ' publicação(ões) na internet' + (b.cidade ? ' sobre ' + (NOME[b.imovel] || 'imóveis') + ' em ' + b.cidade + (b.raio > 0 ? ' e num raio de ' + b.raio + ' km' : '') : '') + '.');
     if (precos.length) resumo.push('Preços achados: de ' + brl(precos[0]) + ' a ' + brl(precos[precos.length - 1]) + ' (média ' + brl(precos.reduce((a, c) => a + c, 0) / precos.length) + ').');
     const tel = rs.filter((r) => r.telefone).length; if (tel) resumo.push(tel + ' com telefone para contato.');
     const nc = rs.filter((r) => combinarItem(this.act, r, b.raio > 0 ? Math.max(b.raio, 100) : 200, b.cidade).length).length; if (nc) resumo.push('👥 ' + nc + ' anúncio(s) combinam com ' + (b.alvo === 'clientes' ? 'imóveis seus' : 'clientes seus') + ' (veja em cada cartão).');
+    resumo.push('🙋 ' + nPart + ' de pessoas físicas / proprietários (perfis pessoais, grupos, Marketplace) · 🏢 ' + nImo + ' de imobiliárias e corretores · ' + (rs.length - nPart - nImo) + ' de portais.' + (job.reforco ? ' Como apareceram poucos perfis pessoais, reforcei com imobiliárias e corretores.' : ''));
     if (job.descartados) resumo.push('Deixei de fora ' + job.descartados + ' resultado(s) que não pareciam anúncio de imóvel ou tinham algo que você pediu para ignorar.');
     if (job.acimaValor) resumo.push(job.acimaValor + ' anúncio(s) estavam acima do valor máximo e ficaram de fora.');
     if (b.fino) resumo.push('🔍 Pente fino: pesquisei com várias palavras, em cada portal, nas cidades vizinhas e nas redes, e li ' + rs.length + ' anúncio(s) um por um. Ordenei pelos que mais se parecem com o seu pedido.');
     if (!rs.length) resumo.push('Nada apareceu desta vez. Tente outra cidade, aumente o raio ou use os botões de cada rede.');
-    return { resumo, porFonte, total: rs.length, comTelefone: tel, precoMin: precos[0] || null, precoMax: precos[precos.length - 1] || null, itens: rs.map((r) => ({ aderencia: r.aderencia, motivoAd: r.motivoAd, combina: combinarItem(this.act, r, b.raio > 0 ? Math.max(b.raio, 100) : 200, b.cidade), titulo: String(r.titulo || '').slice(0, 110), url: r.url, fonte: r.fonte, preco: r.preco, telefone: r.telefone, cidade: r.cidadeAn, imovel: r.tipoImovel, km: r.km, resumo: String(r.resumo || '').slice(0, 160), rascunho: r.rascunho })) };
+    return { resumo, porFonte, total: rs.length, comTelefone: tel, precoMin: precos[0] || null, precoMax: precos[precos.length - 1] || null, itens: rs.map((r) => ({ perfil: r.perfil, aderencia: r.aderencia, motivoAd: r.motivoAd, combina: combinarItem(this.act, r, b.raio > 0 ? Math.max(b.raio, 100) : 200, b.cidade), titulo: String(r.titulo || '').slice(0, 110), url: r.url, fonte: r.fonte, preco: r.preco, telefone: r.telefone, cidade: r.cidadeAn, imovel: r.tipoImovel, km: r.km, resumo: String(r.resumo || '').slice(0, 160), rascunho: r.rascunho })) };
   }
 }
 module.exports = { BuscaAuto, consultas, combinarItem };
