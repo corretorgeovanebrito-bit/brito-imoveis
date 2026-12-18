@@ -25,6 +25,8 @@ const DEFAULT_CONFIG = {
   financas: { modo: 'separado', regime: 'simples', aliquota: 6, reservaMeses: 6, divisao: { reserva: 20, contas: 35, investir: 15, metas: 15, lazer: 15 }, backup: false },
   aparencia: { cor: '', cor2: '', nome: '', funcao: '', foto: 0 },
   backup: { pasta: '', externo: '', ativo: true, ultimo: '', erro: '', fotosCopiadas: 0 },
+  permissoes: { conversaGeral: true, pesquisaWeb: true, consultaInterna: true, executar: true, integracoesExternas: true, mensagens: true, publicacoes: true, alteracoes: true },
+  retencaoGeralMin: 60,
   armazenamento: { aviso: 70, atencao: 85, critico: 95, manterOffline: [] },
   agenda: { lembretes: [1440, 60], avisarContato: true, telefones: [] },
   redes: { facebook: '', instagram: '', youtube: '', tiktok: '', kwai: '', linkedin: '', whatsapp: '', site: '' },
@@ -146,6 +148,8 @@ class Store {
       if (typeof patch.aparencia.funcao === 'string') a.funcao = patch.aparencia.funcao.trim().slice(0, 40);
       c.aparencia = a;
     }
+    if (patch.permissoes) { const pm = { ...DEFAULT_CONFIG.permissoes, ...(c.permissoes || {}) }; for (const k of Object.keys(DEFAULT_CONFIG.permissoes)) if (typeof patch.permissoes[k] === 'boolean') pm[k] = patch.permissoes[k]; c.permissoes = pm; }
+    if (Number.isFinite(Number(patch.retencaoGeralMin)) && patch.retencaoGeralMin !== null && patch.retencaoGeralMin !== '') c.retencaoGeralMin = Math.min(1440, Math.max(0, Number(patch.retencaoGeralMin)));
     if (patch.armazenamento) { const a = { aviso: 70, atencao: 85, critico: 95, manterOffline: [], ...(c.armazenamento || {}) }; for (const k of ['aviso', 'atencao', 'critico']) { const v = Number(patch.armazenamento[k]); if (Number.isFinite(v) && v >= 10 && v <= 99) a[k] = v; } if (Array.isArray(patch.armazenamento.manterOffline)) a.manterOffline = patch.armazenamento.manterOffline.map(String).slice(0, 500); if (a.aviso >= a.atencao) a.aviso = a.atencao - 1; if (a.atencao >= a.critico) a.atencao = a.critico - 1; c.armazenamento = a; }
     if (patch.backup) {
       const b = { ...c.backup };

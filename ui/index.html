@@ -632,6 +632,23 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
   <div id="gm-res" style="margin-top:6px"></div>
  </div>
  <div class="card">
+  <b>Permissões do Gbizinho</b>
+  <div class="mu" style="margin-top:6px">O Gbizinho conversa sobre qualquer assunto, mas só <b>age</b> dentro do GBI IMOB. Cada permissão é separada: poder conversar ou pesquisar não dá poder de executar.</div>
+  <div class="chk" style="margin-top:8px;display:grid;gap:4px">
+   <label><input type="checkbox" data-pm="conversaGeral"> Conversa geral (saúde, notícias, viagens…)</label>
+   <label><input type="checkbox" data-pm="pesquisaWeb"> Pesquisar na internet</label>
+   <label><input type="checkbox" data-pm="consultaInterna"> Consultar os dados do programa</label>
+   <label><input type="checkbox" data-pm="executar"> Executar tarefas no programa</label>
+   <label><input type="checkbox" data-pm="alteracoes"> Alterar registros</label>
+   <label><input type="checkbox" data-pm="mensagens"> Preparar mensagens</label>
+   <label><input type="checkbox" data-pm="publicacoes"> Publicações</label>
+   <label><input type="checkbox" data-pm="integracoesExternas"> Integrações externas (redes, WhatsApp)</label>
+  </div>
+  <label for="pm-ret" style="margin-top:8px">Quanto tempo lembrar da conversa geral</label>
+  <select id="pm-ret"><option value="0">Não lembrar (esquece na hora)</option><option value="30">30 minutos</option><option value="60">1 hora</option><option value="240">4 horas</option><option value="1440">1 dia</option></select>
+  <div class="mu">Conversas gerais nunca vão para o GBI Memory. Para guardar uma, diga “guarda essa informação”. Excluir, enviar mensagem e publicar sempre pedem o seu Permitir.</div>
+ </div>
+ <div class="card">
   <b>Atualização do programa</b>
   <div class="mu" id="up-txt" style="margin-top:6px">Verificando...</div>
   <div class="row" style="margin-top:8px"><button class="b" id="up-check">Verificar atualização</button><button class="b p" id="up-go" hidden>Atualizar agora</button></div>
@@ -765,8 +782,8 @@ function savedList(){const box=$("s-saved");if(!buscas.length){box.replaceChildr
 
 // ---- deixar o programa fácil para quem não entende ----
 const DICAS={ia:"Converse aqui. Peça o que precisa, em palavras simples, e o assistente faz por você.",leads:"Clientes achados pela Busca. Pessoas que querem comprar, vender ou alugar. Quanto mais “quente” a nota, mais perto de fechar.",parc:"Outros corretores com quem você pode fazer negócio.",scan:"Procure imóveis e clientes na internet. Toque em Buscar (ou peça ao Gbizinho) e veja o relatório, as combinações e as mensagens prontas de WhatsApp.",cart:"Seus clientes que já estão na carteira.",imv:"Os imóveis que você captou, com fotos, prontos para divulgar.",ag:"Suas visitas e lembretes. O programa avisa na hora.",fin:"O dinheiro que entra e sai, com relatório por data, recibos e notas.",red:"Suas redes sociais, seu WhatsApp e seu site num lugar só.",match:"O programa junta sozinho quem quer comprar com quem quer vender.",ctr:"Escolha o contrato, preencha os campos e imprima.",lic:"Crie as chaves de acesso dos seus parceiros.",cfg:"Ajustes. Tudo já vem pronto: só abra uma seção quando precisar."};
-const SUBS={"💾 Armazenamento e memória":"Espaço do computador, nuvem, HD externo e conversas guardadas.","Inteligência artificial":"Nome e WhatsApp da imobiliária, chaves da IA, YouTube e Facebook. Aperte Salvar no fim.","Imobiliária":"Nome, WhatsApp e cidade-base.","YouTube (comentários)":"Para ler os comentários dos seus vídeos.","Meus perfis (comentários sem resposta)":"Para ler comentários do Facebook e do Instagram.","Licença deste computador":"Só para quem recebeu uma chave de acesso.","Aparência":"Cores, tema, seu nome e sua foto.","Backup na nuvem":"Guarda uma cópia dos seus dados no Google Drive.","Atualização do programa":"Veja se existe versão nova.","Página de captação":"Uma página para o cliente preencher e chamar você no WhatsApp.","Ensinar outra IA a usar o programa":"Para ChatGPT, Muse e outras.","Conectar ao Claude (sem chave de API)":"Comande o programa conversando no Claude.","Restrição ao setor imobiliário":"Veja o que foi bloqueado.","Sobre o GBI IMOB":"Quem somos."};
-const ORDEM=["Aparência","Inteligência artificial","Backup na nuvem","💾 Armazenamento e memória","Conectar ao Claude (sem chave de API)","Ensinar outra IA a usar o programa","Atualização do programa","Página de captação","Inteligência artificial","Meus perfis (comentários sem resposta)","YouTube (comentários)","Licença deste computador","Restrição ao setor imobiliário","Sobre o GBI IMOB"];
+const SUBS={"Permissões do Gbizinho":"O que ele pode fazer: conversar, pesquisar, consultar e executar.","💾 Armazenamento e memória":"Espaço do computador, nuvem, HD externo e conversas guardadas.","Inteligência artificial":"Nome e WhatsApp da imobiliária, chaves da IA, YouTube e Facebook. Aperte Salvar no fim.","Imobiliária":"Nome, WhatsApp e cidade-base.","YouTube (comentários)":"Para ler os comentários dos seus vídeos.","Meus perfis (comentários sem resposta)":"Para ler comentários do Facebook e do Instagram.","Licença deste computador":"Só para quem recebeu uma chave de acesso.","Aparência":"Cores, tema, seu nome e sua foto.","Backup na nuvem":"Guarda uma cópia dos seus dados no Google Drive.","Atualização do programa":"Veja se existe versão nova.","Página de captação":"Uma página para o cliente preencher e chamar você no WhatsApp.","Ensinar outra IA a usar o programa":"Para ChatGPT, Muse e outras.","Conectar ao Claude (sem chave de API)":"Comande o programa conversando no Claude.","Restrição ao setor imobiliário":"Veja o que foi bloqueado.","Sobre o GBI IMOB":"Quem somos."};
+const ORDEM=["Aparência","Inteligência artificial","Backup na nuvem","💾 Armazenamento e memória","Permissões do Gbizinho","Conectar ao Claude (sem chave de API)","Ensinar outra IA a usar o programa","Atualização do programa","Página de captação","Inteligência artificial","Meus perfis (comentários sem resposta)","YouTube (comentários)","Licença deste computador","Restrição ao setor imobiliário","Sobre o GBI IMOB"];
 function baixarExtensao(){try{localStorage.setItem("pp-claude","1")}catch(e){}const a=document.createElement("a");a.href="/gbi-imob.mcpb?t="+encodeURIComponent(TOKEN);a.download="GBI-IMOB.mcpb";document.body.append(a);a.click();a.remove();toast("Baixando. Abra o arquivo GBI-IMOB.mcpb (duplo clique) com o Claude Desktop instalado.")}
 async function instalarClaude(){try{const j=await api("POST","/api/claude/instalar",{});const m="Pronto! Agora FECHE o Claude Desktop por completo (clique com o botão direito no ícone ao lado do relógio e escolha Sair) e abra de novo. Deixe o GBI IMOB aberto.";const r=$("c-mcpi-r");if(r)r.textContent=m;try{localStorage.setItem("pp-claude","1")}catch(e){}toast("Instalado no Claude Desktop")}catch(e){const r=$("c-mcpi-r");if(r)r.textContent=e.message;toast(e.message)}}
 let PPIM=null;
@@ -944,7 +961,7 @@ function bkMostrar(j){$("bk-pasta").value=j.pasta||"";$("bk-on").checked=!!j.ati
  $("bk-sug").replaceChildren(...(j.sugestoes||[]).map(s=>h("button",{class:"b sm",onclick:()=>{$("bk-pasta").value=s.pasta}},"Usar "+s.nome+" ("+s.pasta+")")));
  $("bk-st").textContent=j.erro?"⚠️ "+j.erro:(j.ultimo?"Último backup: "+new Date(j.ultimo).toLocaleString("pt-BR")+(j.destino?" em "+j.destino:""):(j.pasta?"Ainda não foi feito nenhum backup.":"Escolha a pasta da nuvem."))}
 async function escopoLog(){try{const l=(await api("GET","/api/escopo/log")).bloqueios;$("es-log").replaceChildren(...(l.length?l.slice(0,8).map(x=>h("div",{class:"mu",style:"margin:3px 0"},new Date(x.quando).toLocaleString("pt-BR")+" · "+x.origem+" · “"+x.trecho+"” · "+x.motivo)):[h("div",{class:"mu"},"Nenhuma tentativa bloqueada.")]))}catch(e){}}
-async function cfgExtras(){gmBind();escopoLog();licCfg();apBind();const a=CFG.aparencia||{};$("ap-cor").value=a.cor||"#2f8a4a";$("ap-cor2").value=a.cor2||"#d4a64a";$("ap-nome").value=a.nome||"";$("ap-func").value=a.funcao||"";$("ap-tema").value=temaAtual();$("ap-prev").src=a.foto?"/perfil.jpg?v="+a.foto:"/logo.png?v=3";try{bkMostrar(await api("GET","/api/backup"))}catch(e){}}
+async function cfgExtras(){pmBind();gmBind();escopoLog();licCfg();apBind();const a=CFG.aparencia||{};$("ap-cor").value=a.cor||"#2f8a4a";$("ap-cor2").value=a.cor2||"#d4a64a";$("ap-nome").value=a.nome||"";$("ap-func").value=a.funcao||"";$("ap-tema").value=temaAtual();$("ap-prev").src=a.foto?"/perfil.jpg?v="+a.foto:"/logo.png?v=3";try{bkMostrar(await api("GET","/api/backup"))}catch(e){}}
 let AG={eventos:[],config:{lembretes:[1440,60],avisarContato:true,telefones:[]}},AGedit=null;
 const AGT={visita:"Visita",assinatura:"Assinatura",reuniao:"Reunião",avaliacao:"Avaliação",outro:"Outro"};
 const AGOP=["1440","60","30","10080"];
@@ -1171,6 +1188,7 @@ async function gmCarregar(){try{const e=await api("GET","/api/memoria/status");c
  $("gm-disco").textContent=d.totalBytes?"Disco: "+d.usadoPct+"% usado · livre "+gmMB(d.livreBytes)+" de "+gmMB(d.totalBytes):"Não consegui medir o disco neste computador.";$("gm-alerta").textContent=e.alerta||"";
  $("gm-nums").innerHTML="🏠 "+e.imoveis+" imóveis · 📷 "+e.fotos+" fotos ("+gmMB(e.bytes.fotos)+") · 🎬 "+e.videos+" vídeos ("+gmMB(e.bytes.videos)+") · 📄 "+e.documentos+" documentos<br>💬 "+e.conversas+" mensagens guardadas ("+gmMB(e.bytes.memoria)+") · ☁️ backups "+gmMB(e.bytes.backups)+"<br>Último backup: "+(e.ultimoBackup?new Date(e.ultimoBackup).toLocaleString("pt-BR"):"nenhum ainda")+" · Nuvem: "+(e.backupPasta||"não escolhida")+" · HD externo: "+(e.externo||"não configurado");
  $("gm-l1").value=e.limites.aviso;$("gm-l2").value=e.limites.atencao;$("gm-l3").value=e.limites.critico;$("gm-ext").value=e.externo||""}catch(x){$("gm-disco").textContent="⚠️ "+x.message}}
+function pmBind(){const pm=(CFG&&CFG.permissoes)||{};document.querySelectorAll("[data-pm]").forEach(i=>{if(i.dataset.ok)return;i.dataset.ok=1;i.checked=pm[i.dataset.pm]!==false;i.onchange=async()=>{try{await api("POST","/api/config",{permissoes:{[i.dataset.pm]:i.checked}});toast("Salvo")}catch(e){toast(e.message)}}});const r=$("pm-ret");if(r&&!r.dataset.ok){r.dataset.ok=1;r.value=String((CFG&&CFG.retencaoGeralMin)??60);r.onchange=async()=>{try{await api("POST","/api/config",{retencaoGeralMin:Number(r.value)});toast("Salvo")}catch(e){toast(e.message)}}}}
 function gmBind(){if(!$("gm-save")||$("gm-save").dataset.ok)return;$("gm-save").dataset.ok=1;gmCarregar();
  $("gm-save").onclick=async()=>{try{await api("POST","/api/memoria/config",{armazenamento:{aviso:+$("gm-l1").value,atencao:+$("gm-l2").value,critico:+$("gm-l3").value},externo:$("gm-ext").value});toast("Salvo");gmCarregar()}catch(e){toast(e.message)}};
  $("gm-un").onclick=async()=>{try{const u=(await api("GET","/api/memoria/unidades")).unidades;$("gm-uns").replaceChildren(...(u.length?u.map(x=>h("button",{class:"b sm",onclick:()=>{$("gm-ext").value=x}},"Usar "+x)):[h("span",{class:"mu"},"Nenhuma unidade extra encontrada. Conecte o HD/pendrive.")]))}catch(e){toast(e.message)}};
@@ -1373,7 +1391,7 @@ function setModo(m){modo=m;LS.s("imz-modo",m);if(m==="oculto")painel=false;mostr
 function abrir(){painel=true;if(modo==="oculto")modo="normal";LS.s("imz-modo",modo);mostrar();MINI.classList.remove("novo");if(!MS.children.length)saudar();setTimeout(()=>TX.focus(),50);MS.scrollTop=1e9}
 function fechar(){painel=false;mostrar()}
 function bolha(papel,txt,extra){const d=document.createElement("div");d.className="m "+papel;d.append(document.createTextNode(txt||""));(extra||[]).forEach(e=>d.append(e));MS.append(d);MS.scrollTop=1e9;return d}
-function gravar(){LS.s("imz-hist",hist.slice(-20))}
+function gravar(){LS.s("imz-hist",hist.filter(x=>!x.tmp).slice(-20))}
 function saudar(){hist.slice(-8).forEach(m=>bolha(m.p,m.t));bolha("ia","Olá! Eu sou o Gbizinho, seu assistente inteligente da GBI Soluções. Estou aqui para ajudar você a encontrar informações, organizar tarefas e aproveitar ao máximo as ferramentas do sistema. O que vamos fazer hoje?");renderChips()}
 function renderChips(){const c=$q("imz-chips");c.replaceChildren(...(imzIA()?SUG.slice(0,2).concat(SUG_IA):SUG.slice(0,4)).map(s=>{const b=document.createElement("button");b.type="button";b.textContent=s;b.onclick=()=>enviar(s);return b}))}
 // arrastar (mascote e botão pequeno); clique curto abre
@@ -1455,9 +1473,10 @@ function propostaBox(p){const box=document.createElement("div");box.style.cssTex
  box.append(r,d,ok,ig);return box}
 function renderResp(esp,j){esp.textContent=j.resposta||"";
   if(j.arte){const src="data:"+(j.arte.tipo==="svg"?"image/svg+xml":"image/png")+";base64,"+j.arte.base64;const im=document.createElement("img");im.src=src;im.alt="Arte gerada";im.style.cssText="display:block;width:100%;border-radius:10px;margin-top:8px";esp.append(im);
-   const a=document.createElement("a");a.href=src;a.download="arte-gbizinho."+j.arte.tipo;a.className="b p";a.textContent="Baixar a arte";a.style.cssText="display:inline-block;text-decoration:none;margin-top:6px";esp.append(a)}hist.push({p:"ia",t:j.resposta||""});gravar();
+   const a=document.createElement("a");a.href=src;a.download="arte-gbizinho."+j.arte.tipo;a.className="b p";a.textContent="Baixar a arte";a.style.cssText="display:inline-block;text-decoration:none;margin-top:6px";esp.append(a)}hist.push({p:"ia",t:j.resposta||"",tmp:j.modo==="geral"?1:0});gravar();
   (j.propostas||[]).forEach(p=>esp.append(propostaBox(p)));
   const ac=j.acoes||[];if(ac.length){const w=document.createElement("div");ac.forEach((a,i)=>w.append(acaoBtn(a,i===0&&a.tab)));esp.append(w);const au=ac.find(a=>a.auto);if(au)rodarAcao(au)}
+  if(j.modo==="geral"&&j.temporario){const e=document.createElement("div");e.className="mu";e.style.cssText="font-size:12px;margin-top:6px";e.textContent="💬 Conversa geral · temporária (não vai para a memória do imobiliário)";esp.append(e)}
   const ET={concluida:"✅ Concluída",concluida_parcialmente:"⚠️ Concluída em parte",nao_concluida:"❌ Não concluída",necessita_autorizacao:"🔐 Precisa da sua autorização"};
   if(j.estado&&ET[j.estado]){const e=document.createElement("div");e.className="mu";e.style.cssText="font-size:12px;margin-top:6px";e.textContent=ET[j.estado]+((j.passos||[]).length?" · "+j.passos.map(x=>(x.ok?"✓ ":"✗ ")+x.ferramenta.replace(/_/g," ")).join(", "):"");esp.append(e)}
   const pend=(j.propostas||[]).some(p=>p.estado==="pendente");estado(pend?"":"ok",2500);

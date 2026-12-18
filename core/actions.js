@@ -527,11 +527,11 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
   corrige(mensagem) { try { mensagem = require('./sinonimos').simplificar(mensagem); const nomes = (this.store.records || []).map((r) => r.nome).concat((this.store.data && this.store.data.imoveis || []).map((i) => (i.proprietario || {}).nome)); return require('./corrigir').corrigir(mensagem, nomes); } catch (e) { return String(mensagem || ''); } }
   async robo(mensagem) { mensagem = this.corrige(mensagem); if (!((this._ctr || this._post) && !require('./robo_contrato').ehContrato(mensagem))) this.escopo.exigirComando(mensagem, 'robozinho'); const r = await new (require('./robo').Robo)(this).responder(String(mensagem || '').slice(0, 1500)); delete r._orig; if (!r.ajuda && r.acoes && r.acoes[0] && r.acoes[0].tab) r.acoes[0].auto = true; delete r.ajuda; return r; }
 
-  async assistente(args) { const r = await this._assistente(args); try { if (this.mem && r) this.mem.registrar({ origem: r.modo === 'robo' ? 'robo' : 'ia', voz: !!(args && args.voz), msg: args && args.mensagem, resposta: r.resposta, estado: r.estado || '', passos: (r.passos || []).map((x) => x.ferramenta) }); } catch (e) { /* ok */ } return r; }
+  async assistente(args) { const r = await this._assistente(args); try { if (this.mem && r && r.modo !== 'geral') this.mem.registrar({ origem: r.modo === 'robo' ? 'robo' : 'ia', voz: !!(args && args.voz), msg: args && args.mensagem, resposta: r.resposta, estado: r.estado || '', passos: (r.passos || []).map((x) => x.ferramenta) }); } catch (e) { /* ok */ } return r; }
   async _assistente(args) { // se a IA falhar (chave errada, sem crédito, sem internet), o robozinho assume e avisa
     try { const r0 = await this._assistenteBase(args); if (r0 && r0.modo !== 'robo') this._iaOk = this._iaId(); return r0; }
     catch (e) {
-      if (e && e.escopo) throw e;
+      if (e && e.escopo) { if (this.temIA()) return this._geral({ mensagem: args.mensagem, historico: args.historico }); throw e; }
       const msg = String((args && args.mensagem) || '').trim(); if (!msg) throw e;
       const r = await this.robo(msg);
       if (/unauthorized|401|403|invalid.*key|api key/i.test(e.message)) { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey' }[a.provider]; this._iaRuim = a.provider + ':' + a[k]; }
@@ -540,14 +540,53 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
       return r;
     }
   }
+  perm(k) { const p = Object.assign({ conversaGeral: true, pesquisaWeb: true, consultaInterna: true, executar: true, integracoesExternas: true, mensagens: true, publicacoes: true, alteracoes: true }, this.store.config.permissoes || {}); return p[k] !== false; }
+  _bloqueioFerramenta(f) { // permissões independentes: conversar/pesquisar NÃO autoriza executar
+    const web = ['pesquisar_mercado', 'analisar_preco', 'pesquisar_internet', 'rodar_busca'];
+    if (web.includes(f.nome) && !this.perm('pesquisaWeb')) return 'a pesquisa na internet está desligada em Configurações › Permissões do Gbizinho';
+    if (f.tipo === 'ler' && !this.perm('consultaInterna')) return 'a consulta aos dados do programa está desligada em Configurações';
+    if (f.tipo !== 'ler' && !this.perm('executar')) return 'a execução de tarefas está desligada em Configurações';
+    if (f.tipo === 'externo' && !this.perm('integracoesExternas')) return 'as integrações externas estão desligadas em Configurações';
+    if (/publicar|legenda|divulgar/.test(f.nome) && f.tipo === 'externo' && !this.perm('publicacoes')) return 'as publicações estão desligadas em Configurações';
+    if (/mensag|whatsapp/.test(f.nome) && f.tipo !== 'ler' && !this.perm('mensagens')) return 'o envio de mensagens está desligado em Configurações';
+    if (f.tipo === 'interno' && /editar|remarcar|cancelar|descartar|mudar|lancar|cadastrar|concluir/.test(f.nome) && !this.perm('alteracoes')) return 'a alteração de registros está desligada em Configurações';
+    return '';
+  }
+  async _geral({ mensagem, historico }) { // conversa de uso geral: temporária, sem ferramentas e sem gravar na memória profissional
+    const msg = String(mensagem || '').trim().slice(0, 3000); const base = { modo: 'geral', temporario: true, propostas: [], acoes: [], passos: [] };
+    if (!this.perm('conversaGeral')) return { ...base, estado: 'necessita_autorizacao', resposta: 'A conversa sobre outros assuntos está desligada. Para ligar: Configurações › Permissões do Gbizinho › Conversa geral. Sobre imóveis eu continuo ajudando normalmente.' };
+    if (!this.temIA()) return { ...base, estado: 'nao_concluida', resposta: 'Para conversar sobre outros assuntos eu preciso da IA conectada (Configurações › Meus dados e chaves). Sobre imóveis, agenda, finanças e contratos eu funciono mesmo sem IA.' };
+    const ret = Math.max(0, Number(this.store.config.retencaoGeralMin) || 0) * 60000; const agora = Date.now();
+    this._tmp = (this._tmp || []).filter((x) => agora - x.t < ret);
+    // "guarda isso": só salva conversa geral se a pessoa pedir expressamente
+    if (/\b(salva|guarda|anota|memoriza|registra)\b[^.?!]{0,30}\b(isso|essa conversa|essa informacao|essa resposta|disso)\b/.test(String(msg).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')) && this._tmp.length) {
+      const ult = this._tmp.slice(-2).map((x) => (x.papel === 'ia' ? 'Gbizinho: ' : 'Você: ') + x.texto).join('\n');
+      if (this.mem) this.mem.salvarPessoal(ult);
+      return { ...base, temporario: false, estado: 'concluida', resposta: 'Pronto, guardei isso nas suas anotações pessoais (separado da memória profissional do imobiliário). Posso esquecer quando você pedir.' };
+    }
+    const hist = (Array.isArray(historico) && historico.length ? historico.slice(-8).map((h) => ({ papel: h.papel, texto: String(h.texto || '').slice(0, 600) })) : this._tmp.slice(-8)).map((h) => (h.papel === 'ia' ? 'Gbizinho' : 'Pessoa') + ': ' + h.texto).join('\n');
+    const hoje = new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'full' });
+    const prompt = `Você é o IA Gbizinho (Gbizinho), assistente inteligente da GBI Soluções, simpático, natural e profissional. Hoje é ${hoje}. Converse sobre o assunto que a pessoa trouxe, com conhecimento amplo, calculando quando for preciso. Responda no idioma em que a pessoa escreveu (português, inglês, espanhol...). Seja claro e direto; textos curtos, em português simples, sem enrolação.
+Regras de cuidado: em SAÚDE explique possíveis causas gerais sem diagnosticar, diga sinais de alerta que pedem atendimento urgente e recomende médico quando fizer sentido; em questões JURÍDICAS e FINANCEIRAS dê informação geral e deixe claro que não substitui advogado ou contador/consultor habilitado. Quando der opinião ou recomendação, diga que é opinião, aponte vantagens e desvantagens e admita incertezas.
+${this.perm('pesquisaWeb') ? 'Se a pergunta depender de informação atual (notícias, preços, eventos), PESQUISE na internet, compare fontes, avise se elas divergem e liste as fontes com link no fim. Nunca invente fonte, dado ou link.' : 'A pesquisa na internet está desligada: responda só com o que você sabe e avise quando algo puder estar desatualizado.'}
+Você NÃO executa ações por aqui. Se pedirem para instalar programa, mexer no computador, abrir sites ou contas, rodar comandos ou algo parecido, diga que isso está fora das suas permissões. Nunca peça nem repita senhas ou chaves.
+${hist ? 'Conversa até agora:\n' + hist + '\n' : ''}Pessoa: ${msg}\nGbizinho:`;
+    const r = await this.ai.ask(prompt, { modo: 'geral', search: this.perm('pesquisaWeb'), maxTokens: 1800 });
+    const resposta = String(r || '').trim().slice(0, 6000) || 'Não consegui responder agora. Tente de novo.';
+    if (ret > 0) { this._tmp.push({ t: agora, papel: 'eu', texto: msg }, { t: Date.now(), papel: 'ia', texto: resposta.slice(0, 1500) }); this._tmp = this._tmp.slice(-20); }
+    this._iaOk = this._iaId();
+    return { ...base, estado: 'concluida', resposta };
+  }
   async _assistenteBase({ mensagem, historico }) {
     const corr = this.corrige(mensagem);
     const RCt = require('./robo_contrato');
     const nz = String(corr).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     if (this._ctr || this._post || /\b(arte|imagem|banner|criativo|roteiro|reels)\b/.test(nz) && /\b(gera\w*|cri[ae]\w*|faz\w*|mont\w+|quero|preciso)\b/.test(nz) || RCt.ehContrato(corr) || require('./robo_post').ehDescricao(corr, nz)) return this.robo(mensagem); // contrato assistido (com ou sem IA)
-    this.escopo.exigirComando(corr, 'assistente');
     const msg = String(mensagem || '').trim().slice(0, 3000);
     if (!msg) throw new Error('Escreva a mensagem.');
+    const noEscopo = this.escopo.avaliar(corr, 'livre').ok || this.escopo.avaliar(corr, 'financas').ok;
+    const salvarGeral = (this._tmp || []).length && /\b(salva|guarda|anota|memoriza|registra)\b[^.?!]{0,30}\b(isso|essa conversa|essa informacao|essa resposta|disso)\b/.test(nz);
+    if (!noEscopo || salvarGeral) return this._geral({ mensagem: msg, historico }); // conversa geral: conhece de tudo, mas não executa nada
     if (!this.temIA()) return this.robo(msg); // sem IA conectada: robozinho
     const F = this.ferramentas;
     const lista = Object.values(F).map((f) => `- ${f.nome} [${f.tipo}] ${f.descr} args: ${f.args}`).join('\n');
@@ -579,6 +618,7 @@ ${lista}
 ${this._memTxt()}${hist ? 'Conversa até agora:\n' + hist + '\n' : ''}Mensagem do corretor: "${msg}"
 ${obs.length ? 'Resultados das consultas já feitas:\n' + obs.map((o) => `${o.ferramenta}(${JSON.stringify(o.args)}) => ${JSON.stringify(o.resultado).slice(0, 2500)}`).join('\n') + '\n' : ''}Responda SOMENTE JSON: {"tela":"(opcional) área a abrir","resposta":"texto para o corretor","consultas":[{"ferramenta":"","args":{}}],"propostas":[{"ferramenta":"","args":{},"descricao":""}]}. Se ainda precisa consultar, preencha "consultas" e deixe "propostas" vazio.`, { maxTokens: 2500 });
       const cons = (j && Array.isArray(j.consultas) ? j.consultas : []).filter((c) => F[c.ferramenta] && F[c.ferramenta].tipo === 'ler').slice(0, 4);
+      for (const c of cons.slice()) { const bq = this._bloqueioFerramenta(F[c.ferramenta]); if (bq) { obs.push({ ferramenta: c.ferramenta, args: c.args || {}, resultado: { erro: 'Sem permissão: ' + bq } }); cons.splice(cons.indexOf(c), 1); } }
       if (!cons.length || i === 3) break;
       for (const c of cons) {
         try { obs.push({ ferramenta: c.ferramenta, args: c.args || {}, resultado: await this._rodarFerramenta(c.ferramenta, c.args) }); }
@@ -592,6 +632,7 @@ ${obs.length ? 'Resultados das consultas já feitas:\n' + obs.map((o) => `${o.fe
     for (const p of (j && Array.isArray(j.propostas) ? j.propostas : []).slice(0, 6)) {
       const f = F[p.ferramenta];
       if (!f || f.tipo === 'ler') continue;
+      const bq = this._bloqueioFerramenta(f); if (bq) { propostas.push({ id: '', ferramenta: f.nome, tipo: f.tipo, descricao: String(p.descricao || f.descr).slice(0, 300), estado: 'bloqueada', erro: 'Sem permissão: ' + bq }); continue; }
       const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       const item = { id, ferramenta: f.nome, tipo: f.tipo, args: p.args || {}, descricao: String(p.descricao || f.descr).slice(0, 300), criado: Date.now() };
       this.pend.set(id, item);

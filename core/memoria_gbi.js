@@ -27,6 +27,8 @@ class MemoriaGbi {
       if (links.length) { const ld = path.join(this.raizM, 'SITES_E_LINKS'); fs.mkdirSync(ld, { recursive: true }); fs.appendFileSync(path.join(ld, d.toISOString().slice(0, 7) + '.jsonl'), links.slice(0, 10).map((u) => JSON.stringify({ quando: reg.quando, url: u, contexto: reg.msg.slice(0, 120) })).join('\n') + '\n'); }
     } catch (e) { /* a memória nunca derruba o assistente */ }
   }
+  salvarPessoal(texto) { try { const d = path.join(this.raizM, 'PESSOAL_SALVO'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, new Date().toISOString().slice(0, 7) + '.jsonl'), JSON.stringify({ quando: new Date().toISOString(), texto: String(texto).slice(0, 4000) }) + '\n'); return true; } catch (e) { return false; } }
+  pessoal(q) { const k = norm(q || ''); const out = []; for (const f of this._arquivos('PESSOAL_SALVO')) for (const l of fs.readFileSync(f, 'utf8').split('\n')) { if (!l) continue; try { const r = JSON.parse(l); if (!k || norm(r.texto).includes(k)) out.push(r); } catch (e) { /* ok */ } } return out.slice(-10).reverse(); }
   _arquivos(sub, ext = '.jsonl') { const out = []; const ler = (d) => { try { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) ler(p); else if (p.endsWith(ext)) out.push(p); } } catch (e) { /* vazio */ } }; ler(path.join(this.raizM, sub)); return out.sort(); }
   buscar(q, { de, ate, limite = 8 } = {}) {
     const pal = norm(q).split(' ').filter((w) => w.length > 2 && !['que', 'aquela', 'aquele', 'qual', 'quais', 'sobre', 'para', 'com', 'uma', 'lembra', 'voce', 'foi', 'era', 'nos', 'das', 'dos', 'pesquisamos', 'conversamos', 'semana', 'passada', 'ontem'].includes(w));

@@ -25,7 +25,7 @@ function publicConfig(store) {
     ai: { provider: a.provider, claudeKey: mask(a.claudeKey), claudeModel: a.claudeModel, claudeQuickModel: a.claudeQuickModel,
       openaiKey: mask(a.openaiKey), openaiModel: a.openaiModel, openaiQuickModel: a.openaiQuickModel,
       metaKey: mask(a.metaKey), metaModel: a.metaModel, metaQuickModel: a.metaQuickModel },
-    limiteMensalUSD: c.limiteMensalUSD, baseCidade: c.baseCidade, precos: c.precos, raioPadrao: c.raioPadrao,
+    limiteMensalUSD: c.limiteMensalUSD, baseCidade: c.baseCidade, permissoes: c.permissoes, retencaoGeralMin: c.retencaoGeralMin, precos: c.precos, raioPadrao: c.raioPadrao,
     nomeImobiliaria: c.nomeImobiliaria, whatsappImobiliaria: c.whatsappImobiliaria, empresa: c.empresa, redes: c.redes, aparencia: c.aparencia, backup: c.backup, assistente: c.assistente,
     youtube: { apiKey: mask(c.youtube.apiKey), canais: c.youtube.canais, videosPorCanal: c.youtube.videosPorCanal },
     metaPerfil: { token: mask(c.metaPerfil.token), pageId: c.metaPerfil.pageId, igId: c.metaPerfil.igId },
