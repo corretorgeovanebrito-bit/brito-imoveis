@@ -459,11 +459,14 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
   }
 
   // ---------- Assistente: a IA usa as ferramentas do programa ----------
+  _logExec(nome, args, estado, detalhe) {
+    try { const d = this.store.data; d.execucoes = d.execucoes || []; d.execucoes.unshift({ quando: new Date().toISOString(), ferramenta: nome, estado, detalhe: String(detalhe || '').slice(0, 160), args: JSON.stringify(args || {}).slice(0, 160) }); d.execucoes.length = Math.min(d.execucoes.length, 100); this.store.save && this.store.save(); } catch (e) { /* log nunca derruba */ }
+  }
   async _rodarFerramenta(nome, args) {
     const f = this.ferramentas && this.ferramentas[nome];
-    if (!f) throw new Error('Ferramenta desconhecida: ' + nome);
-    const r = await f.run(args || {});
-    return r;
+    if (!f) { this._logExec(nome, args, 'nao_concluida', 'ferramenta desconhecida'); throw new Error('Ferramenta desconhecida: ' + nome); }
+    try { const r = await f.run(args || {}); this._logExec(nome, args, 'concluida', f.tipo); return r; }
+    catch (e) { this._logExec(nome, args, 'nao_concluida', e.message); throw e; }
   }
 
   // ---------- artes e roteiros (precisam de IA conectada) ----------
@@ -558,10 +561,15 @@ Você pode CONSULTAR dados e PROPOR ações usando as ferramentas abaixo. Regras
 - Ferramentas [interno] e [externo] vão em "propostas" (o corretor aprova). Descreva cada uma em "descricao", em uma frase clara do que vai acontecer.
 - Nunca proponha mensagens em massa nem publicar sem o corretor ter pedido. Dados do dono do imóvel e comissão nunca vão para o público.
 - Se o corretor só perguntou algo, responda com base nas consultas e não proponha nada.
+- Você é um agente: pense em etapas. Para pedidos grandes (ex.: "ache comprador para esse sítio"), consulte o que precisa (imóvel, compradores, combinações) e entregue o resultado pronto, sem mandar o corretor navegar.
+- Use o contexto: "sim", "esse", "o primeiro", "e em Guaxupé?" continuam o que vocês falavam. Não recomece do zero.
+- Se algo não funciona (busca vazia, IA, cadastro), chame "diagnostico" e/ou "por_que_sem_interessados", explique a causa real e sugira alternativas. NUNCA diga que resolveu sem ter conferido o retorno da ferramenta; se uma consulta voltou erro, diga o erro.
+- Não invente: se o dado não veio das ferramentas, diga que não encontrou.
+- Áreas do programa (para o campo "tela"): assistente, interessados, parceiros, scan (Busca), carteira, imoveis, agenda, financas, redes, match (Combinações), contratos, config.
 Ferramentas:
 ${lista}
 ${hist ? 'Conversa até agora:\n' + hist + '\n' : ''}Mensagem do corretor: "${msg}"
-${obs.length ? 'Resultados das consultas já feitas:\n' + obs.map((o) => `${o.ferramenta}(${JSON.stringify(o.args)}) => ${JSON.stringify(o.resultado).slice(0, 2500)}`).join('\n') + '\n' : ''}Responda SOMENTE JSON: {"resposta":"texto para o corretor","consultas":[{"ferramenta":"","args":{}}],"propostas":[{"ferramenta":"","args":{},"descricao":""}]}. Se ainda precisa consultar, preencha "consultas" e deixe "propostas" vazio.`, { maxTokens: 2500 });
+${obs.length ? 'Resultados das consultas já feitas:\n' + obs.map((o) => `${o.ferramenta}(${JSON.stringify(o.args)}) => ${JSON.stringify(o.resultado).slice(0, 2500)}`).join('\n') + '\n' : ''}Responda SOMENTE JSON: {"tela":"(opcional) área a abrir","resposta":"texto para o corretor","consultas":[{"ferramenta":"","args":{}}],"propostas":[{"ferramenta":"","args":{},"descricao":""}]}. Se ainda precisa consultar, preencha "consultas" e deixe "propostas" vazio.`, { maxTokens: 2500 });
       const cons = (j && Array.isArray(j.consultas) ? j.consultas : []).filter((c) => F[c.ferramenta] && F[c.ferramenta].tipo === 'ler').slice(0, 4);
       if (!cons.length || i === 3) break;
       for (const c of cons) {
@@ -583,7 +591,12 @@ ${obs.length ? 'Resultados das consultas já feitas:\n' + obs.map((o) => `${o.fe
       if (auto && f.tipo === 'interno') Object.assign(out, await this.assistenteExecutar(id, true));
       propostas.push(out);
     }
-    return { resposta: String((j && j.resposta) || 'Não entendi. Pode explicar de outro jeito?').slice(0, 3000), propostas };
+    const falhas = obs.filter((o) => o.resultado && o.resultado.erro).length;
+    const estado = !j || !j.resposta ? 'nao_concluida' : propostas.some((p) => p.estado === 'pendente') ? 'necessita_autorizacao' : falhas && falhas === obs.length ? 'nao_concluida' : falhas ? 'concluida_parcialmente' : 'concluida';
+    const tela = j && /^(assistente|interessados|parceiros|scan|carteira|imoveis|agenda|financas|redes|match|contratos|config)$/.test(j.tela || '') ? j.tela : '';
+    const passos = obs.map((o) => ({ ferramenta: o.ferramenta, ok: !(o.resultado && o.resultado.erro), erro: (o.resultado && o.resultado.erro) || '' }));
+    const buscaId = obs.find((o) => o.ferramenta === 'pesquisar_internet' && o.resultado && o.resultado.buscaAuto);
+    return { resposta: String((j && j.resposta) || 'Não entendi. Pode explicar de outro jeito?').slice(0, 3000), propostas, estado, passos, acoes: buscaId ? [{ texto: '📋 Ver a busca andando', buscaAuto: buscaId.resultado.buscaAuto, auto: true }] : tela && tela !== 'assistente' ? [{ texto: 'Abrir a tela', tab: tela, auto: true }] : [] };
   }
 
   async assistenteExecutar(id, auto = false) {

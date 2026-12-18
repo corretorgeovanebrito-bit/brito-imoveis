@@ -1419,6 +1419,8 @@ function renderResp(esp,j){esp.textContent=j.resposta||"";
    const a=document.createElement("a");a.href=src;a.download="arte-imobzinho."+j.arte.tipo;a.className="b p";a.textContent="Baixar a arte";a.style.cssText="display:inline-block;text-decoration:none;margin-top:6px";esp.append(a)}hist.push({p:"ia",t:j.resposta||""});gravar();
   (j.propostas||[]).forEach(p=>esp.append(propostaBox(p)));
   const ac=j.acoes||[];if(ac.length){const w=document.createElement("div");ac.forEach((a,i)=>w.append(acaoBtn(a,i===0&&a.tab)));esp.append(w);const au=ac.find(a=>a.auto);if(au)rodarAcao(au)}
+  const ET={concluida:"✅ Concluída",concluida_parcialmente:"⚠️ Concluída em parte",nao_concluida:"❌ Não concluída",necessita_autorizacao:"🔐 Precisa da sua autorização"};
+  if(j.estado&&ET[j.estado]){const e=document.createElement("div");e.className="mu";e.style.cssText="font-size:12px;margin-top:6px";e.textContent=ET[j.estado]+((j.passos||[]).length?" · "+j.passos.map(x=>(x.ok?"✓ ":"✗ ")+x.ferramenta.replace(/_/g," ")).join(", "):"");esp.append(e)}
   const pend=(j.propostas||[]).some(p=>p.estado==="pendente");estado(pend?"":"ok",2500);
   imzIA();
   if(!painel)MINI.classList.add("novo");MS.scrollTop=1e9}

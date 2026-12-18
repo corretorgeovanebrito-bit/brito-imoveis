@@ -49,6 +49,8 @@ function fakeFetch(url, opts) {
     if (msg.startsWith('quantos')) text = JSON.stringify(depois ? { resposta: 'Você tem registros no programa.', consultas: [], propostas: [] } : { resposta: '', consultas: [{ ferramenta: 'resumo_geral', args: {} }], propostas: [] });
     else if (msg.startsWith('marca')) text = JSON.stringify({ resposta: 'Posso marcar.', consultas: [], propostas: [{ ferramenta: 'criar_compromisso', args: { titulo: 'Visita teste IA', tipo: 'visita', quando: new Date(Date.now() + 72 * 3600e3).toISOString() }, descricao: 'Marcar visita' }] });
     else if (msg.startsWith('publica')) text = JSON.stringify({ resposta: 'Vou publicar.', consultas: [], propostas: [{ ferramenta: 'publicar_facebook', args: { imovelId: msg.split(' ')[1], texto: 'Sítio lindo', comFotos: false }, descricao: 'Publicar no Facebook' }] });
+    else if (msg.startsWith('porque')) text = JSON.stringify(depois ? { resposta: 'Motivo encontrado.', tela: 'match', consultas: [], propostas: [] } : { resposta: '', consultas: [{ ferramenta: 'por_que_sem_interessados', args: { texto: 'assistente' } }, { ferramenta: 'diagnostico', args: {} }], propostas: [] });
+    else if (msg.startsWith('falha')) text = JSON.stringify(depois ? { resposta: 'Não consegui.', consultas: [], propostas: [] } : { resposta: '', consultas: [{ ferramenta: 'por_que_sem_interessados', args: { texto: 'inexistentezzz' } }], propostas: [] });
     else if (msg.startsWith('cadastra')) text = JSON.stringify({ resposta: 'Cadastrando.', consultas: [], propostas: [{ ferramenta: 'cadastrar_pessoa', args: { nome: 'Pessoa da IA', tipo: 'quer_comprar', imovel: 'casa', cidade: 'Guaranésia MG' }, descricao: 'Cadastrar' }, { ferramenta: 'apagar_tudo', args: {}, descricao: 'x' }] });
     else text = JSON.stringify({ resposta: 'Não entendi.', consultas: [], propostas: [] });
   } else if (p.includes('Extraia TODOS os lançamentos financeiros')) {
@@ -287,6 +289,16 @@ function fakeFetch(url, opts) {
   // Assistente com ferramentas
   const as1 = (await call('POST', '/api/assistente', { mensagem: 'quantos registros tenho?' })).j;
   assert.ok(as1.resposta.includes('registros') && as1.propostas.length === 0);
+  assert.strictEqual(as1.estado, 'concluida');
+  const imFz = (await call('POST', '/api/imoveis', { tipo: 'fazenda', titulo: 'Fazenda assistente', cidade: 'Guaxupé MG', preco: 5000000 })).j.imovel; assert.ok(imFz);
+  const asP = (await call('POST', '/api/assistente', { mensagem: 'porque não acho interessados na fazenda assistente?' })).j;
+  assert.strictEqual(asP.estado, 'concluida'); assert.strictEqual(asP.passos.length, 2); assert.ok(asP.acoes.some((a) => a.tab === 'match'), 'navega para a tela');
+  const tf = require('../core/ferramentas');
+  const dg = await actT.ferramentas.diagnostico.run({}); assert.ok(dg.versao && dg.contagens && Array.isArray(dg.execucoesRecentes));
+  const pq = await actT.ferramentas.por_que_sem_interessados.run({ texto: 'fazenda assistente' }); assert.ok(pq.sugestoes.length && pq.imovel.tipo === 'fazenda');
+  const asF = (await call('POST', '/api/assistente', { mensagem: 'falha de teste' })).j;
+  assert.strictEqual(asF.estado, 'nao_concluida'); assert.ok(asF.passos[0].ok === false || asF.passos[0].erro);
+  assert.ok(store.data.execucoes.some((e) => e.estado === 'nao_concluida'), 'registro de execuções');
   const as2 = (await call('POST', '/api/assistente', { mensagem: 'marca visita amanhã' })).j;
   assert.strictEqual(as2.propostas[0].estado, 'pendente');
   assert.strictEqual((await call('GET', '/api/agenda')).j.eventos.some((e) => e.titulo === 'Visita teste IA'), false, 'nada acontece sem permissão');

@@ -15,6 +15,62 @@ function criar({ store, act, imv, agenda }) {
   const F = {};
   const def = (nome, tipo, descr, args, run) => { F[nome] = { nome, tipo, descr, args, run }; };
 
+
+  // ----- diagnóstico, análise e pesquisa (a IA usa para entender e resolver problemas) -----
+  const norm = L.norm;
+  const achaImovel = (a) => { const todos = imv.list(); if (a.imovelId) return todos.find((i) => i.id === a.imovelId) || null; const k = norm(a.texto || a.nome || ''); if (!k) return todos.length === 1 ? todos[0] : null; const pal = k.split(' ').filter((w) => w.length > 2); return todos.map((i) => ({ i, p: pal.filter((w) => norm((i.titulo || '') + ' ' + (i.cidade || '') + ' ' + (i.tipo || '')).includes(w)).length })).filter((x) => x.p > 0).sort((x, y) => y.p - x.p).map((x) => x.i)[0] || null; };
+  def('diagnostico', 'ler', 'Confere a saúde do programa: IA conectada e funcionando, navegador de pesquisa, última busca (avisos e erros), bloqueios de escopo, execuções recentes e contagens. Use quando algo não funciona.', '{}', () => {
+    const c = store.config; const a = c.ai || {}; const ia = act.iaEstado(); const ub = act.buscaAuto.ultimo ? act.buscaAuto.estado(act.buscaAuto.ultimo) : null; const ex = (store.data.execucoes || []).slice(0, 8);
+    return {
+      versao: require('../package.json').version, ia: { provedor: a.provider || '', temChave: ia.iaTemChave, funcionando: ia.iaAtiva, chaveRecusada: ia.iaRuim }, navegadorDePesquisa: !!act.navegador, baseCidade: c.baseCidade,
+      ultimaBusca: ub ? { andamento: ub.fim ? 'terminou' : ub.pct + '%', achados: ub.parcial, avisos: ub.avisos, erro: ub.erro, resumo: ub.relatorio && ub.relatorio.resumo } : 'nenhuma busca feita nesta sessão',
+      bloqueiosDeEscopo: (store.data.bloqueios || []).slice(0, 5).map((b) => b.trecho + ' (' + b.motivo + ')'), execucoesRecentes: ex,
+      contagens: { pessoas: store.records.length, imoveis: imv.list().length, compromissosAbertos: agenda.list().filter((e) => !e.feito).length }, dicas: ['Se a IA está recusada, confira a chave em Configurações.', 'Se a busca não acha nada, o Google pode ter pedido verificação; tente de novo mais tarde ou use outra palavra.'],
+    };
+  });
+  def('por_que_sem_interessados', 'ler', 'Explica por que um imóvel captado não tem compradores compatíveis: confere cada comprador cadastrado (tipo, valor, distância) e diz os motivos, com sugestões.', '{"imovelId":"","texto":"parte do nome ou cidade do imóvel"}', (a) => {
+    const i = achaImovel(a); if (!i) throw new Error('Não identifiquei o imóvel. Diga o nome ou a cidade, ou veja a lista em Imóveis.');
+    const raio = store.config.raioPadrao || 200; const c0 = L.findCity(i.cidade); const o = c0 ? { lat: c0[2], lng: c0[3] } : null;
+    const mot = { tipoDiferente: 0, valorAcima: 0, longe: 0, semCidade: 0, ok: 0 }; const quase = []; let total = 0;
+    for (const r of store.records) {
+      if (r.tipo !== 'quer_comprar' || r.descartado || r.categoria === 'parceiro') continue; total++;
+      const m = [];
+      if (r.imovel && r.imovel !== 'qualquer' && r.imovel !== i.tipo) { mot.tipoDiferente++; m.push('procura ' + r.imovel); }
+      if (r.preco && i.preco && i.preco > r.preco * 1.1) { mot.valorAcima++; m.push('orçamento R$ ' + r.preco + ' abaixo do valor'); }
+      const c1 = L.findCity(r.cidade); if (o && c1) { const km = Math.round(L.dist(o, { lat: c1[2], lng: c1[3] })); if (km > raio) { mot.longe++; m.push('a ' + km + ' km (raio ' + raio + ')'); } } else mot.semCidade++;
+      if (!m.length) mot.ok++; else if (m.length === 1) quase.push({ nome: r.nome, contato: r.contato || '', faltaPouco: m[0] });
+    }
+    const sug = [];
+    if (!total) sug.push('Não há compradores cadastrados: cadastre clientes na Carteira ou rode uma Busca por quem quer comprar.');
+    if (mot.valorAcima) sug.push('Há ' + mot.valorAcima + ' comprador(es) com orçamento abaixo do valor pedido; reveja o preço ou a margem de negociação.');
+    if (mot.tipoDiferente) sug.push(mot.tipoDiferente + ' procuram outro tipo de imóvel.');
+    if (mot.longe) sug.push(mot.longe + ' estão fora do raio de ' + raio + ' km; aumente o raio em Configurações.');
+    if (mot.semCidade) sug.push(mot.semCidade + ' comprador(es) sem cidade reconhecida: complete a cidade no cadastro.');
+    sug.push('Faça uma Busca por quem quer comprar ' + (i.tipo || 'imóvel') + ' perto de ' + (i.cidade || 'sua região') + ' para trazer novos interessados.');
+    return { imovel: { titulo: i.titulo, tipo: i.tipo, cidade: i.cidade, preco: i.preco }, compradoresAvaliados: total, compativeis: mot.ok, motivos: mot, quaseCompativeis: quase.slice(0, 5), sugestoes: sug };
+  });
+  def('comparar_imoveis', 'ler', 'Compara imóveis captados lado a lado (tipo, cidade, área, valor, comissão, status).', '{"textos":["parte do nome 1","parte do nome 2"]}', (a) => {
+    const ts = Array.isArray(a.textos) && a.textos.length ? a.textos : []; const lista = ts.length ? ts.map((t) => achaImovel({ texto: t })).filter(Boolean) : imv.list().slice(0, 4);
+    return lista.map((i) => ({ titulo: i.titulo, tipo: i.tipo, cidade: i.cidade, area: i.area ? i.area + ' ' + (i.areaUnidade || '') : null, preco: i.preco, valorPorUnidade: i.area && i.preco ? Math.round(i.preco / i.area) : null, comissao: i.comissaoCalc ? i.comissaoCalc.total : null, status: i.status }));
+  });
+  def('ultima_busca', 'ler', 'Resultado da última pesquisa na internet: resumo e os melhores anúncios (com contato e clientes que combinam).', '{}', () => {
+    const id = act.buscaAuto.ultimo; if (!id) return { aviso: 'Nenhuma busca feita ainda. Use pesquisar_internet.' }; const e = act.buscaAuto.estado(id);
+    if (!e.fim) return { andamento: e.pct + '%', etapa: e.etapa };
+    const r = e.relatorio || {}; return { resumo: r.resumo, avisos: e.avisos, melhores: (r.itens || []).slice(0, 8).map((x) => ({ titulo: x.titulo, fonte: x.fonte, perfil: x.perfil, preco: x.preco, telefone: x.telefone, cidade: x.cidade, link: x.url, aderencia: x.aderencia, combinaCom: (x.combina || []).map((c) => c.nome + ' (' + c.pontos + ')') })) };
+  });
+  def('pesquisar_internet', 'ler', 'Inicia a pesquisa de imóveis (ou de quem quer comprar) na internet: Google, Facebook, Instagram, portais e imobiliárias. A tela Busca abre sozinha mostrando o andamento. Depois use ultima_busca para ler o resultado.', '{"tipo":"quer_vender|quer_comprar|quer_alugar|oferece_aluguel","imovel":"sitio|fazenda|chacara|casa|apartamento|terreno|comercial","cidade":"","raio":50,"preco":null,"extra":"palavras como represa","nivel":"rapida|media|avancada"}', (a) => {
+    const j0 = act.buscaAuto.iniciar({ tipo: a.tipo || 'quer_vender', imovel: a.imovel || '', cidade: a.cidade || store.config.baseCidade, raio: Number(a.raio) || 40, preco: Number(a.preco) || null, extra: a.extra || '', nivel: a.nivel || 'media', fino: a.nivel === 'avancada', alvo: ['quer_comprar', 'quer_alugar'].includes(a.tipo) ? 'clientes' : 'imoveis' });
+    return { buscaAuto: j0.id, aviso: 'Pesquisa iniciada; leva alguns minutos. A tela Busca mostra o andamento.' };
+  });
+  def('relatorio_geral', 'ler', 'Relatório do negócio: carteira (clientes por etapa), imóveis por situação, próximos compromissos e caixa do mês.', '{}', () => {
+    const rs = store.records.filter((r) => r.origem !== 'varredura' && r.categoria !== 'parceiro'); const etapas = {}; for (const r of rs) etapas[r.etapa || 'novo'] = (etapas[r.etapa || 'novo'] || 0) + 1;
+    const st = {}; for (const i of imv.list()) st[i.status] = (st[i.status] || 0) + 1; const hoje = new Date(); const de = new Date(hoje.getFullYear(), hoje.getMonth(), 1).toISOString().slice(0, 10);
+    let caixa = null; try { caixa = new Financas(store, store.dir).fluxo({ de, ate: hoje.toISOString().slice(0, 10) }); } catch (e) { caixa = null; }
+    return { clientesPorEtapa: etapas, imoveisPorSituacao: st, proximosCompromissos: agenda.list().filter((e) => !e.feito && Date.parse(e.quando) > Date.now()).slice(0, 5).map((e) => ({ titulo: e.titulo, quando: e.quando })), caixaDoMes: caixa && { entrou: caixa.entrou, saiu: caixa.saiu, saldo: caixa.saldoFinal } };
+  });
+  def('ver_publicacoes', 'ler', 'Últimas publicações e legendas feitas nas redes.', '{}', () => (store.data.publicacoes || []).slice(0, 10).map((p) => ({ imovel: p.imovel || p.titulo, rede: p.rede, quando: p.quando || p.data, estado: p.estado || p.status })));
+  def('ver_configuracoes', 'ler', 'Configurações operacionais (sem senhas nem chaves): cidade-base, raio, modo do assistente, IA conectada, redes conectadas.', '{}', () => { const c = store.config; const a = c.ai || {}; return { cidadeBase: c.baseCidade, raioPadrao: c.raioPadrao, modoAssistente: (c.assistente || {}).modo, imobiliaria: c.nomeImobiliaria, ia: { provedor: a.provider, funcionando: act.iaEstado().iaAtiva }, redes: Object.fromEntries(Object.entries(c.redes || {}).map(([k, v]) => [k, !!v])) }; });
+
   // ----- consultas -----
   def('resumo_geral', 'ler', 'Números gerais: quantos interessados, clientes, parceiros, imóveis, compromissos e gasto de IA no mês.', '{}', () => {
     const rs = store.records;
