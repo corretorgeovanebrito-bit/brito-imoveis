@@ -137,6 +137,13 @@ select option{background:var(--card);color:var(--tx)}
 .seg button,.chk label{background:var(--card2)}
 .sobre p{margin:8px 0;color:var(--tx)}.sobre .sb-lema{color:var(--gold);font-weight:600}
 .sb-logo{background:#06130c;border-radius:16px;padding:14px;max-width:420px;margin:0 0 14px}.sb-logo img{width:100%;display:block}
+.topr{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.uptop{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--bd,rgba(255,255,255,.14));background:rgba(255,255,255,.05);color:var(--mu);border-radius:20px;padding:4px 13px 4px 10px;font:inherit;font-size:12.5px;cursor:pointer;backdrop-filter:blur(6px);transition:all .2s}
+.uptop:hover{color:#fff;border-color:var(--gold)}.uptop .pt{width:8px;height:8px;border-radius:50%;background:var(--ac)}
+.uptop.novo{color:#fff;font-weight:700;border-color:var(--gold);background:linear-gradient(135deg,var(--ac),#1f6b38);animation:upPisca 1.3s ease-in-out infinite}
+.uptop.novo .pt{background:var(--gold);animation:upPonto 1.3s ease-in-out infinite}
+@keyframes upPisca{0%,100%{box-shadow:0 0 0 0 rgba(212,166,74,.0)}50%{box-shadow:0 0 0 6px rgba(212,166,74,.28),0 0 18px rgba(63,208,127,.55)}}
+@keyframes upPonto{0%,100%{opacity:1}50%{opacity:.25}}
 details.sec{padding:0}details.sec>summary{list-style:none;cursor:pointer;padding:16px 18px;display:flex;align-items:center;gap:10px}
 details.sec>summary::-webkit-details-marker{display:none}details.sec>summary::after{content:"›";margin-left:auto;font-size:22px;color:var(--gold);transition:transform .2s}
 details.sec[open]>summary::after{transform:rotate(90deg)}details.sec>summary b{display:block;font-size:16px}details.sec>summary small{display:block;color:var(--mu);margin-top:2px;font-size:13px}
@@ -176,13 +183,14 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
  <div class="sidefoot"><span id="ver"></span><br><button class="b sm" id="ver-up" style="margin:6px 0">Verificar atualização</button><br>Desenvolvido por GBI Solutions</div>
 </aside>
 <main>
-<header class="top"><div class="pill" id="top-tit">GBI IMOB</div><button class="user" id="us-btn" title="Meu perfil"><span class="av" id="us-av"></span><span class="ut"><b id="us-nome">Meu perfil</b><small id="us-func">Administrador</small></span><span class="chev">›</span></button></header>
+<header class="top"><div class="pill" id="top-tit">GBI IMOB</div><div class="topr"><button class="user" id="us-btn" title="Meu perfil"><span class="av" id="us-av"></span><span class="ut"><b id="us-nome">Meu perfil</b><small id="us-func">Administrador</small></span><span class="chev">›</span></button><button type="button" id="up-top" class="uptop" hidden></button></div></header>
 <div id="banner"></div>
 
 <section id="t-lic" hidden>
  <div class="card"><b>Licenças dos parceiros (administrador)</b>
   <div class="mu">Gere uma chave para cada parceiro. A chave fica presa ao e-mail e ao computador dele e tem validade. Para suspender, bloqueie aqui.</div>
-  <div class="mu" id="lc-pub" style="margin-top:6px;word-break:break-all"></div></div>
+  <div class="mu" id="lc-pub" style="margin-top:6px;word-break:break-all"></div>
+  <div class="row" style="margin-top:8px"><button class="b sm p" id="lc-copy">Copiar chave pública</button></div></div>
  <div class="card"><b>Nova chave</b>
   <div class="grid" style="margin-top:8px"><div><label for="lc-email">E-mail do parceiro</label><input id="lc-email" type="email"></div>
    <div><label for="lc-maq">Código do computador (o parceiro vê ao abrir o programa)</label><input id="lc-maq" placeholder="XXXX-XXXX-XXXX"></div>
@@ -850,7 +858,17 @@ async function saveCfg(){const ai={provider:$("c-prov").value,claudeModel:$("c-c
  const metaPerfil={pageId:$("c-mpage").value.trim(),igId:$("c-mig").value.trim()};if($("c-mtok").value.trim())metaPerfil.token=$("c-mtok").value.trim();
  try{await api("POST","/api/config",{ai,youtube,metaPerfil,limiteMensalUSD:Number($("c-limite").value)||0,baseCidade:$("c-base").value.trim(),raioPadrao:Number($("c-raiop").value)||200,nomeImobiliaria:$("c-nome").value.trim(),whatsappImobiliaria:$("c-wa").value.trim()});for(const i of["c-ckey","c-okey","c-mkey","c-ykey","c-mtok"])$(i).value="";toast("Salvo");await load()}catch(e){toast(e.message)}}
 function upTexto(){const u=UP,t={ocioso:"Clique em verificar para ver se há versão nova.",verificando:"Verificando...",atualizado:"Você está na versão mais recente.",disponivel:"Nova versão "+u.versao+" disponível.",baixando:"Baixando a atualização... "+(u.progresso||0)+"%",pronta:"Atualização pronta. Ao atualizar, o programa fecha e abre de novo.",erro:"Não consegui verificar agora"+(u.erro?" ("+u.erro+")":"")+".",desenvolvimento:"Modo de teste: a atualização só funciona no programa instalado.",indisponivel:"Atualização indisponível nesta versão."}[u.estado]||"";return"Versão instalada: "+(u.atual||VERSAO)+". "+t}
-function upRender(){$("up-txt").textContent=upTexto();$("up-go").hidden=!["disponivel","pronta"].includes(UP.estado);$("up-go").textContent=UP.estado==="pronta"?"Reiniciar e atualizar":"Baixar atualização"}
+let UPAVISADO="";
+function upTop(){const b=$("up-top");if(!b)return;const u=UP||{},e=u.estado;let t="",cl="uptop",fn=null;
+ if(e==="disponivel"){t="Nova versão "+(u.versao||"")+" · Atualizar";cl+=" novo";fn=upAgir}
+ else if(e==="pronta"){t="Pronta · Reiniciar e atualizar";cl+=" novo";fn=upAgir}
+ else if(e==="baixando"){t="Baixando "+(u.progresso||0)+"%"}
+ else if(e==="verificando"){t="Verificando..."}
+ else if(e==="desenvolvimento"||e==="indisponivel"){t="Versão "+(u.atual||VERSAO)}
+ else{t=(e==="atualizado"?"Atualizado · ":"")+"Versão "+(u.atual||VERSAO)+" · Verificar";fn=async()=>{b.disabled=true;try{UP=await api("POST","/api/atualizacao/verificar")}catch(x){toast(x.message)}b.disabled=false;upRender();if(UP.estado==="atualizado")toast("Você já está na versão mais recente.")}}
+ b.className=cl;b.hidden=!VERSAO&&!u.atual;b.replaceChildren(h("span",{class:"pt"}),t);b.onclick=fn;b.style.cursor=fn?"pointer":"default";b.title=e==="disponivel"?"Clique para baixar a atualização":"Atualização do programa";
+ if((e==="disponivel"||e==="pronta")&&UPAVISADO!==e+(u.versao||"")){UPAVISADO=e+(u.versao||"");toast(e==="pronta"?"Atualização pronta! Clique no botão piscando lá em cima.":"Nova versão "+u.versao+" disponível! Clique no botão piscando lá em cima.")}}
+function upRender(){upTop();$("up-txt").textContent=upTexto();$("up-go").hidden=!["disponivel","pronta"].includes(UP.estado);$("up-go").textContent=UP.estado==="pronta"?"Reiniciar e atualizar":"Baixar atualização"}
 async function upRefresh(){try{UP=await api("GET","/api/atualizacao")}catch(e){}upRender();render()}
 async function upVerificar(){$("up-check").disabled=true;try{UP=await api("POST","/api/atualizacao/verificar")}catch(e){toast(e.message)}$("up-check").disabled=false;upRender();render()}
 async function upAgir(){try{if(UP.estado==="pronta"){await api("POST","/api/atualizacao/instalar");toast("Atualizando...");return}UP=await api("POST","/api/atualizacao/baixar");upRender();const t=setInterval(async()=>{await upRefresh();if(!["baixando"].includes(UP.estado))clearInterval(t)},1500)}catch(e){toast(e.message)}}
@@ -975,6 +993,7 @@ function travar(st){let o=document.getElementById("lic-lock");if(!o){o=document.
 function licTexto(){const s=LIC;if(!s.exigida)return"Este programa está em modo livre (sem licença).";if(s.admin)return"Modo administrador neste computador.";return"Licença de "+(s.email||"")+" válida até "+(s.vence?new Date(s.vence).toLocaleDateString("pt-BR"):"?")+" ("+s.diasRestantes+" dias). Código do computador: "+s.maquina}
 async function licCarregar(){try{LIC=await api("GET","/api/licenca")}catch(e){}try{render()}catch(e){}if(LIC.exigida&&!LIC.ok)travar(LIC)}
 async function licAdmin(){if(!LIC.admin)return;try{const j=await api("GET","/api/licenca/admin");
+ $("lc-copy").onclick=()=>copy(j.publica);
  $("lc-pub").textContent=(j.exigida?"Chave pública do programa: ":"Programa ainda sem trava. Sua chave pública (envie ao Claude para ativar): ")+j.publica;
  if(!$("lc-go").onclick){$("lc-go").onclick=async()=>{try{const r=await api("POST","/api/licenca/admin/emitir",{email:$("lc-email").value,maquina:$("lc-maq").value,dias:$("lc-dias").value});$("lc-out").hidden=false;$("lc-chave").value=r.chave;$("lc-wa").href="https://wa.me/?text="+encodeURIComponent("Sua chave de acesso ao programa (válida até "+new Date(r.registro.exp).toLocaleDateString("pt-BR")+"):\n\n"+r.chave+"\n\nAbra o programa, digite seu e-mail ("+r.registro.email+") e cole a chave.");licAdmin()}catch(e){toast(e.message)}};
   $("lc-copy").onclick=async()=>{try{await navigator.clipboard.writeText($("lc-chave").value);toast("Chave copiada")}catch(e){toast("Não consegui copiar")}};
