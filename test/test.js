@@ -299,6 +299,17 @@ function fakeFetch(url, opts) {
   const asF = (await call('POST', '/api/assistente', { mensagem: 'falha de teste' })).j;
   assert.strictEqual(asF.estado, 'nao_concluida'); assert.ok(asF.passos[0].ok === false || asF.passos[0].erro);
   assert.ok(store.data.execucoes.some((e) => e.estado === 'nao_concluida'), 'registro de execuções');
+  const FT = actT.ferramentas;
+  assert.ok((await FT.lembrar.run({ texto: 'Só pesquisar fazenda acima de 50 alqueires' })).resumo.includes('Guardei'));
+  assert.ok(store.data.memoria.length === 1 && (await FT.ver_memoria.run({})).preferencias[0].texto.includes('50 alqueires'));
+  assert.ok(actT._memTxt().includes('50 alqueires'), 'preferência entra no prompt');
+  assert.ok((await FT.lembrar.run({ texto: 'só pesquisar fazenda acima de 50 alqueires' })).resumo.includes('Já estava'), 'sem duplicar');
+  await FT.esquecer.run({ texto: '50 alqueires' }); assert.strictEqual(store.data.memoria.length, 0);
+  const mlt = await FT.mensagens_em_lote.run({ imovel: 'fazenda', areaMin: 100 }); assert.ok(Array.isArray(mlt.destinatarios) && /Nada foi enviado/.test(mlt.aviso));
+  await assert.rejects(() => FT.pesquisar_mercado.run({ consulta: 'receita de bolo de chocolate' }), 'pesquisa fora do setor é barrada');
+  const apr = await FT.analisar_preco.run({ texto: 'fazenda assistente' }); assert.ok(apr.imovel.preco === 5000000 && apr.limitacoes.length && apr.consultadoEm);
+  const pdv = await FT.preparar_divulgacao.run({ texto: 'fazenda assistente' }); assert.ok(pdv.mensagemWhatsApp.includes("Guaxupé") && pdv.passos.length === 2);
+  const cau = await FT.central_de_automacoes.run({}); assert.ok(Array.isArray(cau.pesquisas) && cau.execucoes.length);
   const as2 = (await call('POST', '/api/assistente', { mensagem: 'marca visita amanhã' })).j;
   assert.strictEqual(as2.propostas[0].estado, 'pendente');
   assert.strictEqual((await call('GET', '/api/agenda')).j.eventos.some((e) => e.titulo === 'Visita teste IA'), false, 'nada acontece sem permissão');

@@ -36,7 +36,7 @@ class Store {
     this.dir = dir;
     fs.mkdirSync(dir, { recursive: true });
     this.file = path.join(dir, 'dados.json');
-    this.data = { records: [], imoveis: [], agenda: [], licencas: [], financas: { lancamentos: [], metas: [], guardados: [] }, config: DEFAULT_CONFIG, usage: {}, avisos: [], paresVistos: [], buscas: [] };
+    this.data = { records: [], imoveis: [], agenda: [], licencas: [], financas: { lancamentos: [], metas: [], guardados: [] }, config: DEFAULT_CONFIG, usage: {}, execucoes: [], memoria: [], habitos: {}, avisos: [], paresVistos: [], buscas: [] };
     if (fs.existsSync(this.file)) {
       try {
         const d = JSON.parse(fs.readFileSync(this.file, 'utf8'));
@@ -48,6 +48,9 @@ class Store {
         const fi = d.financas || {};
         this.data.financas = { lancamentos: Array.isArray(fi.lancamentos) ? fi.lancamentos : [], metas: Array.isArray(fi.metas) ? fi.metas : [], guardados: Array.isArray(fi.guardados) ? fi.guardados : [] };
         this.data.publicacoes = Array.isArray(d.publicacoes) ? d.publicacoes : [];
+        this.data.execucoes = Array.isArray(d.execucoes) ? d.execucoes.slice(0, 100) : [];
+        this.data.memoria = Array.isArray(d.memoria) ? d.memoria.slice(0, 200) : [];
+        this.data.habitos = d.habitos && typeof d.habitos === 'object' ? d.habitos : {};
         this.data.usage = d.usage || {};
         this.data.avisos = Array.isArray(d.avisos) ? d.avisos : [];
         this.data.paresVistos = Array.isArray(d.paresVistos) ? d.paresVistos : [];

@@ -98,6 +98,7 @@ function combinarItem(act, it, raio = 200, cidadeBase = '') {
 class BuscaAuto {
   constructor(act) { this.act = act; this.jobs = new Map(); this.n = 0; }
   iniciar(b = {}) {
+    try { const d = this.act.store.data; d.habitos = d.habitos || {}; const k = [b.imovel, b.cidade, b.raio ? b.raio + 'km' : '', b.tipo === 'quer_comprar' ? 'compradores' : ''].filter(Boolean).join(' '); if (k) { d.habitos[k] = (d.habitos[k] || 0) + 1; const ks = Object.keys(d.habitos); if (ks.length > 40) delete d.habitos[ks[0]]; this.act.store.save(); } } catch (e) { /* hábito é opcional */ }
     this.ultimo = null; const id = 'ba' + (++this.n) + '-' + Date.now().toString(36); const qs = consultas(b);
     const job = { id, pct: 0, etapa: 'Começando…', fim: false, cancelado: false, erro: '', params: b, resultados: [], relatorio: null, avisos: [], t0: Date.now() };
     this.jobs.set(id, job); this.ultimo = id; if (this.jobs.size > 20) this.jobs.delete(this.jobs.keys().next().value);
