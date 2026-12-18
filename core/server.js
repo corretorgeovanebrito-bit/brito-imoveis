@@ -243,19 +243,30 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'POST' && p === '/api/claude/instalar') { // escreve o conector no arquivo de configuração do Claude Desktop (com cópia de segurança)
         if (!mcp) throw new Error('Esta função só existe no programa instalado.');
         const os = require('os');
-        const cfgPath = claudeConfigPath || (process.platform === 'win32' ? path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'Claude', 'claude_desktop_config.json')
-          : process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json') : path.join(os.homedir(), '.config', 'Claude', 'claude_desktop_config.json'));
-        fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
-        let atual = {};
-        if (fs.existsSync(cfgPath)) {
-          const txt = fs.readFileSync(cfgPath, 'utf8');
-          try { atual = txt.trim() ? JSON.parse(txt) : {}; } catch (e) { throw new Error('O arquivo de configuração do Claude Desktop está com erro e não vou mexer nele: ' + cfgPath); }
-          fs.copyFileSync(cfgPath, cfgPath + '.gbi-backup');
+        const candidatos = [];
+        if (claudeConfigPath) candidatos.push(claudeConfigPath);
+        else if (process.platform === 'win32') {
+          candidatos.push(path.join(process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'), 'Claude', 'claude_desktop_config.json'));
+          // Claude Desktop instalado pela Microsoft Store guarda a configuração dentro da pasta do pacote
+          try { const pk = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'Packages'); for (const n of fs.readdirSync(pk)) if (/^(Claude_|AnthropicPBC\.Claude)/i.test(n)) candidatos.push(path.join(pk, n, 'LocalCache', 'Roaming', 'Claude', 'claude_desktop_config.json')); } catch (e) {}
+        } else if (process.platform === 'darwin') candidatos.push(path.join(os.homedir(), 'Library', 'Application Support', 'Claude', 'claude_desktop_config.json'));
+        else candidatos.push(path.join(os.homedir(), '.config', 'Claude', 'claude_desktop_config.json'));
+        const feitos = [];
+        for (const cfgPath of candidatos) {
+          fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
+          let atual = {};
+          if (fs.existsSync(cfgPath)) {
+            const txt = fs.readFileSync(cfgPath, 'utf8');
+            try { atual = txt.trim() ? JSON.parse(txt) : {}; } catch (e) { throw new Error('O arquivo de configuração do Claude Desktop está com erro e não vou mexer nele: ' + cfgPath); }
+            fs.copyFileSync(cfgPath, cfgPath + '.gbi-backup');
+          }
+          if (!atual || typeof atual !== 'object' || Array.isArray(atual)) atual = {};
+          atual.mcpServers = atual.mcpServers && typeof atual.mcpServers === 'object' ? atual.mcpServers : {};
+          atual.mcpServers['gbi-imob'] = mcp;
+          fs.writeFileSync(cfgPath, JSON.stringify(atual, null, 2));
+          feitos.push(cfgPath);
         }
-        if (!atual || typeof atual !== 'object' || Array.isArray(atual)) atual = {};
-        atual.mcpServers = atual.mcpServers && typeof atual.mcpServers === 'object' ? atual.mcpServers : {};
-        atual.mcpServers['gbi-imob'] = mcp;
-        fs.writeFileSync(cfgPath, JSON.stringify(atual, null, 2));
+        const cfgPath = feitos.join(' e ');
         return json(res, 200, { ok: true, arquivo: cfgPath });
       }
       if (m === 'GET' && p === '/api/manual-ia') return json(res, 200, { texto: require('./manualia').manualIA(store.config) });
