@@ -219,7 +219,7 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
   <div class="mu">Pergunte ou mande fazer qualquer coisa do programa. Eu proponho e você libera com um toque. O que vai para o público (publicar, responder comentário) ou gasta crédito de IA sempre pede a sua permissão.</div>
   <div id="as-chat" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow-y:auto"></div>
   <div class="row" id="as-sug" style="margin-top:8px;gap:6px;flex-wrap:wrap"></div>
-  <div class="row" style="margin-top:8px;gap:8px;align-items:flex-end"><textarea id="as-txt" rows="2" style="flex:1;min-height:48px" placeholder="Ex.: quais compradores de sítio eu tenho? / marca visita amanhã às 9h com o João / publica o sítio da Dona Lúcia no Facebook"></textarea><button class="b p" id="as-go">Enviar</button></div>
+  <div class="row" style="margin-top:8px;gap:8px;align-items:flex-end"><textarea id="as-txt" rows="2" style="flex:1;min-height:48px" placeholder="Ex.: quais compradores de sítio eu tenho? / marca visita amanhã às 9h com o João / publica o sítio da Dona Lúcia no Facebook"></textarea><button class="b" id="as-mic" type="button" title="Falar (microfone)" aria-label="Falar" style="padding:0 14px">🎤</button><button class="b p" id="as-go">Enviar</button></div>
  </div>
  <div class="card" hidden>
   <b>Dê um comando</b>
@@ -816,8 +816,19 @@ async function comentarios(rota,out,label){const box=$("y-out");box.replaceChild
  try{const j=await api("POST",rota,{});box.replaceChildren(h("div",{style:"margin-top:8px"},(j.lidos!=null?j.lidos+" comentário(s) lido(s). ":"")+(j.semResposta!=null?j.semResposta+" sem resposta. ":"")+j.novo+" novo(s) interessado(s)"+(j.parceiro?", "+j.parceiro+" possível(is) parceiro(s)":"")+".",...(j.erros||[]).map(e=>h("div",{class:"mu"},"⚠️ "+e))));await load()}catch(e){box.replaceChildren(h("div",{class:"mu",style:"margin-top:8px"},e.message))}}
 
 let ASH=[];
-const ASSUG=["O que tenho na agenda esta semana?","Quais compradores de sítio eu tenho?","Quais imóveis estão sem anúncio?","Faz um resumo do meu dia"];
+const ASSUG=["O que tenho na agenda esta semana?","Quais compradores de sítio eu tenho?","Faz um resumo do meu dia","Como faço para cadastrar um cliente?","Mensagem de visita para o João","Ajuda"];
 function asBolha(papel,...kids){return h("div",{style:"align-self:"+(papel==="eu"?"flex-end":"flex-start")+";max-width:92%;padding:10px 13px;border-radius:14px;white-space:pre-wrap;"+(papel==="eu"?"background:var(--ac);color:#fff;border-bottom-right-radius:4px":"background:var(--ac2);border-bottom-left-radius:4px")},...kids)}
+let ASREC=null;
+function asMic(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition,b=$("as-mic");
+ if(ASREC){try{ASREC.stop()}catch(e){}return}
+ if(!SR){toast("O microfone não funciona neste computador. Aperte Windows + H e fale: o Windows escreve no campo.");$("as-txt").focus();return}
+ const r=new SR();ASREC=r;r.lang="pt-BR";r.interimResults=true;r.continuous=false;const base=$("as-txt").value;
+ r.onstart=()=>{b.textContent="⏹";b.style.background="var(--q)";toast("Pode falar...")};
+ r.onresult=e=>{let t="";for(const x of e.results)t+=x[0].transcript;$("as-txt").value=(base?base+" ":"")+t};
+ r.onerror=e=>{const m=e.error==="not-allowed"?"O microfone está bloqueado. Libere o microfone nas configurações do Windows (Privacidade › Microfone).":e.error==="network"||e.error==="service-not-allowed"?"O reconhecimento de voz não está disponível aqui. Aperte Windows + H e fale: o Windows escreve no campo.":e.error==="no-speech"?"Não ouvi nada. Tente de novo.":"Não consegui ouvir ("+e.error+"). Aperte Windows + H para ditar.";toast(m)};
+ r.onend=()=>{ASREC=null;b.textContent="🎤";b.style.background="";const t=$("as-txt").value.trim();if(t&&t!==base.trim())asEnviar()};
+ try{r.start()}catch(e){ASREC=null;toast("Não consegui ligar o microfone.")}}
+function asAcao(a){return h("button",{class:"b sm p",type:"button",style:"margin:6px 6px 0 0",onclick:()=>{if(a.url){window.open(a.url,"_blank","noopener")}else if(a.tab){tab=a.tab;render();scrollTo(0,0)}else if(a.copiar){copy(a.copiar)}else if(a.whatsapp){abrirWpp()}}},a.texto)}
 function asProposta(p){const box=h("div",{style:"margin-top:8px;padding:10px;border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx)"});
  const mostrar=(j)=>{box.replaceChildren(h("div",null,(j.estado==="feito"?"✅ ":"⚠️ ")+(j.estado==="feito"?(j.resultado.resumo||"Feito."):j.erro)),...(j.estado==="feito"&&j.resultado.texto?[h("textarea",{rows:"4",style:"margin-top:6px",readonly:""},"")]:[]),...(j.estado==="feito"&&j.resultado.link?[h("a",{class:"b sm",href:j.resultado.link,target:"_blank",rel:"noopener",style:"margin-top:6px"},"Abrir no WhatsApp")]:[]));const ta=box.querySelector("textarea");if(ta)ta.value=j.resultado.texto;if(j.estado==="feito")load()};
  const rot={interno:"Ação no programa",externo:"Vai para fora do programa"}[p.tipo];
@@ -827,7 +838,7 @@ function asProposta(p){const box=h("div",{style:"margin-top:8px;padding:10px;bor
   h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/assistente/ignorar",{id:p.id});box.replaceChildren(h("div",{class:"mu"},"Ignorado."))}},"Ignorar")));return box}
 async function escopoMsg(t,ctx){try{const j=await api("POST","/api/escopo/verificar",{texto:t,contexto:ctx||"livre"});return j.ok?"":j.mensagem}catch(e){return""}}
 async function asEnviar(t){t=(t||$("as-txt").value).trim();if(!t)return;$("as-txt").value="";$("as-sug").hidden=true;const chat=$("as-chat");chat.append(asBolha("eu",t));{const m=await escopoMsg(t,"livre");if(m){chat.append(asBolha("ia",m));chat.scrollTop=1e9;return}}const esp=asBolha("ia","Pensando...");chat.append(esp);chat.scrollTop=1e9;$("as-go").disabled=true;
- try{const j=await api("POST","/api/assistente",{mensagem:t,historico:ASH});ASH.push({papel:"eu",texto:t},{papel:"ia",texto:j.resposta});esp.replaceWith(asBolha("ia",j.resposta,...j.propostas.map(asProposta)))}catch(e){esp.replaceWith(asBolha("ia","⚠️ "+e.message))}$("as-go").disabled=false;chat.scrollTop=1e9}
+ try{const j=await api("POST","/api/assistente",{mensagem:t,historico:ASH});ASH.push({papel:"eu",texto:t},{papel:"ia",texto:j.resposta});esp.replaceWith(asBolha("ia",j.resposta,...(j.propostas||[]).map(asProposta),...((j.acoes||[]).length?[h("div",null,...j.acoes.map(asAcao))]:[]),...(j.modo==="robo"?[h("div",{class:"mu",style:"font-size:12px;margin-top:6px"},"🤖 Robozinho (sem IA)")]:[])))}catch(e){esp.replaceWith(asBolha("ia","⚠️ "+e.message))}$("as-go").disabled=false;chat.scrollTop=1e9}
 
 const AIK={claude:"claudeKey",openai:"openaiKey",meta:"metaKey"},AINOME={claude:"Claude",openai:"ChatGPT",meta:"Muse"};
 function aiStatus(){const a=(window.CFG||{}).ai||{},p=$("ai-prov").value,ok=!!a[AIK[p]];const t=$("ai-st");t.textContent=ok?AINOME[p]+" conectado":"Não conectada";t.style.background=ok?"var(--ac)":"var(--q)";$("ai-key").placeholder=ok?"já tem uma chave salva (cole outra para trocar)":"cole a chave aqui"}
@@ -838,6 +849,7 @@ function aiBind(){if($("ai-save").onclick){aiStatus();return}
   try{const ai={provider:p};if(k)ai[AIK[p]]=k;await api("POST","/api/config",{ai});$("ai-key").value="";await load();$("ai-prov").value=p;aiStatus();$("ai-res").textContent="Conectado. Clique em Testar para confirmar que a chave funciona."}catch(e){toast(e.message)}};
  $("ai-test").onclick=async()=>{$("ai-res").textContent="Testando…";$("ai-test").disabled=true;try{await api("POST","/api/assistente",{mensagem:"responda apenas: ok"});$("ai-res").textContent="✓ A IA respondeu. Está funcionando."}catch(e){$("ai-res").textContent="Não funcionou: "+e.message}$("ai-test").disabled=false}}
 function asInit(){aiBind();if($("as-go").onclick)return;$("as-go").onclick=()=>asEnviar();$("as-txt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();asEnviar()}});
+ $("as-mic").onclick=asMic;
  $("as-sug").replaceChildren(...ASSUG.map(s=>h("button",{class:"b sm",onclick:()=>asEnviar(s)},s)));
  $("as-modo").onchange=async()=>{try{await api("POST","/api/config",{assistente:{modo:$("as-modo").value}});CFG.assistente={modo:$("as-modo").value};toast("Salvo")}catch(e){toast(e.message)}};
  if(!ASH.length)$("as-chat").append(asBolha("ia","Oi! Sou seu assistente. Posso consultar seus dados, cadastrar, agendar, montar contratos e preparar publicações. O que você precisa?"))}

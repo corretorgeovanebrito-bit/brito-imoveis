@@ -9,6 +9,9 @@ const resumoReg = (r) => ({ id: r.id, nome: r.nome, tipo: L.TIPOS[r.tipo] || r.t
 const corta = (a, n = 25) => a.slice(0, n);
 
 function criar({ store, act, imv, agenda }) {
+  const { Financas } = require('./financas');
+  const M = require('./manual');
+  const MM = require('./modelosmsg');
   const F = {};
   const def = (nome, tipo, descr, args, run) => { F[nome] = { nome, tipo, descr, args, run }; };
 
@@ -23,8 +26,17 @@ function criar({ store, act, imv, agenda }) {
   def('compradores_do_imovel', 'ler', 'Compradores da carteira que combinam com um imóvel captado.', '{"imovelId":""}', (a) => imv.compradores(a.imovelId));
   def('combinacoes', 'ler', 'Cruza compradores e vendedores dentro do raio de km e devolve os melhores pares.', '{"raio":200}', (a) => { const m = act.matches({ raio: a.raio }); return corta(Array.isArray(m) ? m : (m.pares || m.matches || []), 10); });
   def('modelos_de_contrato', 'ler', 'Lista os modelos de contrato disponíveis.', '{}', () => C.listar().map((m) => ({ id: m.id, titulo: m.titulo })));
+  def('ver_caixa', 'ler', 'Fluxo de caixa de um período: saldo inicial, entrou, saiu e saldo final.', '{"de":"AAAA-MM-DD","ate":"AAAA-MM-DD"}', (a) => { const x = new Financas(store).fluxo(a.de, a.ate, 'todas'); return { de: x.de, ate: x.ate, saldoInicial: x.saldoInicial, entrou: x.entradas, saiu: x.saidas, saldoFinal: x.saldoFinal, saidasPorCategoria: x.saidasPorCategoria }; });
+  def('links_de_busca', 'ler', 'Monta links de busca (Google, Facebook, OLX, Marketplace, etc.) para um tipo de imóvel e cidade, sem usar IA.', '{"tipo":"quer_comprar|quer_vender|quer_alugar|oferece_aluguel","imovel":"sitio|fazenda|chacara|casa|apartamento|terreno|comercial","cidade":"","extra":""}', (a) => M.linksBusca(a));
+  def('mensagem_pronta', 'ler', 'Escreve uma mensagem de WhatsApp a partir de um modelo pronto (saudacao, fotos, visita, confirmar, documentos, proposta, retorno, agradecer, indicacao) e devolve o link. Não envia.', '{"modelo":"saudacao","nome":"","imovel":"","cidade":"","telefone":""}', (a) => {
+    const m = MM.MODELOS.find((x) => x.id === a.modelo) || MM.MODELOS[0]; const c = store.config; const r = a.nome ? act.find(a.nome) : null;
+    const texto = MM.preencher(m.texto, { nome: a.nome || (r && r.nome), imovel: a.imovel || (r && r.imovel), cidade: a.cidade || (r && r.cidade), corretor: (c.aparencia && c.aparencia.nome) || (c.empresa && c.empresa.resp) || '', imobiliaria: c.nomeImobiliaria });
+    const tel = a.telefone || (r && r.contato) || '';
+    return { modelo: m.titulo, texto, whatsapp: L.waLink(tel, texto), semTelefone: L.soDigitos(tel).length < 10 };
+  });
 
   // ----- ações internas (alteram dados do programa) -----
+  def('lancar_caixa', 'interno', 'Lança uma entrada ou saída no fluxo de caixa (Finanças).', '{"tipo":"entrada|saida","valor":0,"data":"AAAA-MM-DD","categoria":"","descricao":"","conta":"empresa|pessoal"}', (a) => { const l = new Financas(store).add(a); return { resumo: (l.tipo === 'entrada' ? 'Entrada de R$ ' : 'Saída de R$ ') + l.valor.toFixed(2).replace('.', ',') + ' lançada (' + l.categoria + ') em ' + l.data.split('-').reverse().join('/') + '.' }; });
   def('cadastrar_pessoa', 'interno', 'Cadastra cliente, interessado ou parceiro.', '{"nome":"","tipo":"quer_comprar|quer_vender|quer_alugar|oferece_aluguel|quer_avaliar","contato":"telefone","imovel":"qualquer|sitio|fazenda|chacara|casa|apartamento|terreno|comercial","cidade":"","areaMin":null,"areaMax":null,"preco":null,"obs":"","parceiro":false}', async (a) => { const r = await act.save({ ...a, origem: 'carteira', categoria: a.parceiro ? 'parceiro' : '' }); return { resumo: 'Cadastrado: ' + r.nome }; });
   def('mudar_etapa', 'interno', 'Muda a etapa do negócio de uma pessoa.', '{"nome":"","etapa":"novo|contatado|visita|proposta|fechado|perdido"}', (a) => { const r = act.setEtapa(a.nome, a.etapa); return { resumo: r.nome + ' → ' + r.etapa }; });
   def('descartar_pessoa', 'interno', 'Esconde um interessado que não serve.', '{"nome":""}', (a) => { const r = act.find(a.nome); if (!r) throw new Error('Não achei "' + a.nome + '".'); act.setDescartado(r.id, true); return { resumo: 'Descartado: ' + r.nome }; });

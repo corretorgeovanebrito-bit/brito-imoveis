@@ -118,3 +118,6 @@ Em Configurações → "Conectar ao Claude" há o botão **Baixar extensão**. O
 ## Instalar no Claude Desktop com um clique
 
 Em Configurações › Conectar ao Claude, o botão **Instalar no Claude Desktop (automático)** escreve o conector no arquivo `claude_desktop_config.json` (faz cópia de segurança `.gbi-backup` e não apaga o que já existe). Depois é fechar o Claude Desktop por completo e abrir de novo. O arquivo `.mcpb` continua disponível, mas só abre com duplo clique se o Claude Desktop estiver instalado.
+
+## Robozinho (v0.23.0)
+Na tela Assistente, sem IA conectada, um robozinho entende comandos comuns (cadastrar, agenda, finanças, buscas, mensagens de WhatsApp, contratos) e ensina como usar o programa. Botão 🎤 para falar (ou Windows + H). Publicações só com o botão Permitir.

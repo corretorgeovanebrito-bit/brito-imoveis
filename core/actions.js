@@ -466,10 +466,14 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
     return r;
   }
 
+  temIA() { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey' }[a.provider]; return !!(k && a[k]); }
+  async robo(mensagem) { this.escopo.exigirComando(mensagem, 'robozinho'); const r = await new (require('./robo').Robo)(this).responder(String(mensagem || '').slice(0, 1500)); delete r._orig; return r; }
+
   async assistente({ mensagem, historico }) {
-    this.escopo.exigir(mensagem, 'livre', 'assistente');
+    this.escopo.exigirComando(mensagem, 'assistente');
     const msg = String(mensagem || '').trim().slice(0, 3000);
     if (!msg) throw new Error('Escreva a mensagem.');
+    if (!this.temIA()) return this.robo(msg); // sem IA conectada: robozinho
     const F = this.ferramentas;
     const lista = Object.values(F).map((f) => `- ${f.nome} [${f.tipo}] ${f.descr} args: ${f.args}`).join('\n');
     const agora = new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T');
