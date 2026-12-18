@@ -44,6 +44,7 @@ class Store {
         this.data.imoveis = Array.isArray(d.imoveis) ? d.imoveis : [];
         this.data.agenda = Array.isArray(d.agenda) ? d.agenda : [];
         this.data.licencas = Array.isArray(d.licencas) ? d.licencas : [];
+        this.data.bloqueios = Array.isArray(d.bloqueios) ? d.bloqueios.slice(0, 200) : [];
         const fi = d.financas || {};
         this.data.financas = { lancamentos: Array.isArray(fi.lancamentos) ? fi.lancamentos : [], metas: Array.isArray(fi.metas) ? fi.metas : [], guardados: Array.isArray(fi.guardados) ? fi.guardados : [] };
         this.data.publicacoes = Array.isArray(d.publicacoes) ? d.publicacoes : [];

@@ -80,3 +80,7 @@ Na aba **Assistente** você conversa: pergunta (agenda, compradores, imóveis, r
 ## Finanças
 
 Aba **Finanças**: entradas (comissões) e saídas, contas da imobiliária e pessoais (separadas ou juntas), imposto estimado automático nas comissões, divisão sugerida (reserva, contas, investir, metas, lazer), metas e conversa com a IA de educação financeira. Os dados ficam só no computador (só vão ao backup da nuvem se você marcar em Ajustes financeiros). O imposto é estimativa: confirme a alíquota com o contador. A IA não indica produtos de investimento.
+
+## Restrição ao setor imobiliário
+
+O programa só pesquisa e responde sobre imóveis urbanos e rurais e o trabalho do corretor (clientes, contratos, agenda, divulgação, comissões e finanças dele). A regra fica em `core/escopo.js` e vale em todos os pontos de entrada: Assistente, comandos, busca com IA, busca manual, contratos, agenda, mensagens, legendas e finanças. A checagem acontece antes de chamar a IA ou a internet; a IA também recebe uma regra permanente que ignora pedidos para mudá-la. As tentativas bloqueadas aparecem em Configurações.

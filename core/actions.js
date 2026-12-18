@@ -25,12 +25,15 @@ const newId = () => 'r' + Date.now().toString(36) + Math.random().toString(36).s
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const hoje = () => new Date().toISOString().slice(0, 10);
 
+const { Escopo } = require('./escopo');
+
 class Actions {
   constructor(store, ai, fetchImpl) {
     this.store = store;
     this.ai = ai;
     this.fetch = fetchImpl || globalThis.fetch;
     this.geoCache = {};
+    this.escopo = new Escopo(store);
   }
 
   async geo(txt) {
@@ -118,6 +121,7 @@ class Actions {
   // ---------- publicar (sempre com aprovação do corretor) ----------
   // Legenda do imóvel para a rede escolhida. Nunca usa dados do proprietário nem comissão.
   async legendaImovel(imovelId, rede, instrucao) {
+    this.escopo.exigir(instrucao, 'compl', 'legenda');
     const { Imoveis } = require('./imoveis');
     const imv = new Imoveis(this.store, this.store.dir);
     const i = imv.get(imovelId);
@@ -293,6 +297,7 @@ Responda SOMENTE com JSON: {"resultados":[{"nome":"","papel":"interessado|parcei
 
   // Varredura em fontes públicas. onProgress(msg) é opcional.
   async scan(o, onProgress = () => {}) {
+    for (const f of ['extra', 'evitar', 'regiao']) this.escopo.exigir(o && o[f], 'compl', 'busca');
     const langs = (o.langs && o.langs.length ? o.langs : ['pt']).filter((l) => LANG[l]);
     const redes = (o.redes && o.redes.length ? o.redes : Object.keys(REDES)).filter((r) => REDES[r]);
     const regiao = o.regiao || this.store.config.baseCidade;
@@ -326,6 +331,7 @@ Responda SOMENTE com JSON: {"resultados":[{"nome":"","papel":"interessado|parcei
 
   // ---------- buscas salvas e agendador ----------
   salvarBusca(b) {
+    for (const f of ['extra', 'evitar', 'regiao']) this.escopo.exigir(b && b.params && b.params[f], 'compl', 'busca salva');
     const id = b.id || newId();
     const old = this.store.buscas.find((x) => x.id === id) || {};
     const nova = { ...old, id, nome: String(b.nome || 'Busca ' + (this.store.buscas.length + 1)).slice(0, 80), params: b.params || old.params || {}, ativa: !!b.ativa, ultimaExecucao: old.ultimaExecucao || null };
@@ -423,6 +429,7 @@ Responda SOMENTE com JSON: {"interessados":[{"i":0,"tipoNegocio":"quer_comprar|q
 
   // ---------- mensagem e comando ----------
   async message(nome, instrucao) {
+    this.escopo.exigir(instrucao, 'compl', 'mensagem');
     const r = this.find(nome);
     if (!r) throw new Error('Não encontrei "' + nome + '".');
     const parc = r.categoria === 'parceiro';
@@ -434,6 +441,7 @@ Responda SOMENTE com JSON: {"interessados":[{"i":0,"tipoNegocio":"quer_comprar|q
 
   // Lê um texto livre ("locação do sítio X para Maria, 1500 por mês...") e preenche os campos do contrato. Não inventa dados.
   async contratoIA({ modelo, texto }) {
+    this.escopo.exigir(texto, 'livre', 'contrato');
     const C = require('./contratos');
     const m = C.MODELOS[modelo];
     if (!m) throw new Error('Modelo de contrato não existe.');
@@ -459,6 +467,7 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
   }
 
   async assistente({ mensagem, historico }) {
+    this.escopo.exigir(mensagem, 'livre', 'assistente');
     const msg = String(mensagem || '').trim().slice(0, 3000);
     if (!msg) throw new Error('Escreva a mensagem.');
     const F = this.ferramentas;
@@ -515,6 +524,7 @@ ${obs.length ? 'Resultados das consultas já feitas:\n' + obs.map((o) => `${o.fe
   assistenteIgnorar(id) { return !!(this.pend && this.pend.delete(id)); }
 
   async compromissoIA(txt) {
+    this.escopo.exigir(txt, 'livre', 'agenda');
     const { Agenda } = require('./agenda');
     const agora = new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T');
     const j = await this.ai.askJson(`Agora são ${agora} (horário de Brasília, UTC-03:00; hoje é ${new Date().toLocaleDateString('pt-BR', { weekday: 'long', timeZone: 'America/Sao_Paulo' })}). Extraia o compromisso do corretor: "${txt}". Responda SOMENTE JSON: {"titulo":"","tipo":"visita|assinatura|reuniao|avaliacao|outro","quando":"AAAA-MM-DDTHH:MM:00-03:00","local":"","contatoNome":"","contatoTelefone":"","obs":""}. Se não houver dia e hora claros, devolva "quando":"". Não invente telefone.`, { quick: true, maxTokens: 400 });
@@ -523,6 +533,7 @@ ${obs.length ? 'Resultados das consultas já feitas:\n' + obs.map((o) => `${o.fe
   }
 
   async financasIA(pergunta, ctx) {
+    this.escopo.exigir(pergunta, 'financas', 'finanças');
     const q = String(pergunta || '').trim().slice(0, 600);
     if (!q) throw new Error('Escreva sua pergunta.');
     const t = await this.ai.ask(`Você é um educador financeiro que conversa com um corretor de imóveis no Brasil, que tem renda irregular (comissões). Fale em português simples, curto e acolhedor, com números do exemplo dele quando ajudar.
@@ -533,6 +544,7 @@ PERGUNTA: ${q}`, { quick: true, maxTokens: 700 });
   }
 
   async command(txt) {
+    this.escopo.exigir(txt, 'livre', 'comando');
     const ctx = this.store.records.slice(0, 60).map((r) => `${r.nome} (${L.TIPOS[r.tipo]}, ${r.cidade || ''})`).join('; ');
     const j = await this.ai.askJson(
       `Você controla o app de um corretor de imóveis no Brasil. Converta o comando em ações. Comando: "${txt}"

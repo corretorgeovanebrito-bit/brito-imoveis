@@ -193,7 +193,9 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       }
       if (m === 'POST' && p === '/api/backup/agora') return json(res, 200, await bk.executar());
       if (m === 'POST' && p === '/api/backup/restaurar') { if ((await body(req)).confirmar !== true) return json(res, 400, { erro: 'Confirme a restauração.' }); return json(res, 200, bk.restaurar()); }
-      if (m === 'POST' && p === '/api/busca/links') return json(res, 200, manual.linksBusca(await body(req)));
+      if (m === 'POST' && p === '/api/busca/links') { const b = await body(req); for (const f of ['extra', 'cidade']) act.escopo.exigir(b[f], 'compl', 'busca manual'); return json(res, 200, manual.linksBusca(b)); }
+      if (m === 'POST' && p === '/api/escopo/verificar') { const b = await body(req); try { act.escopo.exigir(b.texto, ['financas', 'compl'].includes(b.contexto) ? b.contexto : 'livre', 'tela'); return json(res, 200, { ok: true }); } catch (e) { if (e.escopo) return json(res, 200, { ok: false, mensagem: e.message }); throw e; } }
+      if (m === 'GET' && p === '/api/escopo/log') return json(res, 200, { bloqueios: store.data.bloqueios || [] });
       if (m === 'POST' && p === '/api/busca/colar') return json(res, 200, { rascunho: manual.lerAnuncio((await body(req)).texto) });
       if (m === 'GET' && p === '/api/financas') return json(res, 200, { resumo: fin.resumo(url.searchParams.get('mes'), url.searchParams.get('conta')), lancamentos: fin.lista(url.searchParams.get('mes') || new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7), fin.cfg.modo === 'junto' ? 'todas' : url.searchParams.get('conta')), config: store.config.financas, regimes: REGIMES, categorias: CATEGORIAS, imoveis: imv.list().filter((i) => i.comissaoCalc).map((i) => ({ id: i.id, titulo: i.titulo, nossa: i.comissaoCalc.nossa, status: i.status })) });
       if (m === 'POST' && p === '/api/financas/lancamento') return json(res, 200, { lancamento: fin.add(await body(req)) });

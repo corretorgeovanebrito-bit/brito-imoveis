@@ -1,4 +1,5 @@
 'use strict';
+const { PREAMBULO, FICHA, MENSAGEM } = require('./escopo');
 // Camada de IA: o resto do programa só chama ask()/askJson(). Troque de IA em Configurações.
 // Claude e OpenAI são chamados direto pela API, com a chave do próprio usuário.
 
@@ -19,6 +20,12 @@ class AI {
 
   // opts: { search: bool, quick: bool, maxTokens: number }
   async ask(prompt, opts = {}) {
+    const out = await this._ask(PREAMBULO + prompt, opts);
+    if (String(out).includes(FICHA)) { const e = new Error(MENSAGEM); e.escopo = true; throw e; }
+    return out;
+  }
+
+  async _ask(prompt, opts = {}) {
     const cfg = this._cfg().ai;
     if (this.limiteAtingido()) {
       throw new Error(`Limite mensal de gasto com IA atingido (US$ ${this._cfg().limiteMensalUSD}). Aumente em Configurações para continuar.`);

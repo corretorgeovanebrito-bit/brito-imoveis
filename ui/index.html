@@ -565,6 +565,11 @@ select option{background:var(--card);color:var(--tx)}
   <textarea id="c-mcp" readonly style="min-height:110px;font-family:monospace;font-size:12px"></textarea>
   <div class="row" style="margin-top:6px"><button class="b" id="c-mcpcopy">Copiar</button></div>
  </div>
+<div class="card">
+  <b>Restrição ao setor imobiliário</b>
+  <div class="mu" style="margin-top:6px">O GBI IMOB só pesquisa e responde sobre imóveis urbanos e rurais e o trabalho do corretor. Consultas de outros assuntos, e tentativas de mudar essa regra, são bloqueadas antes de usar a IA ou a internet (sem custo) e ficam registradas aqui.</div>
+  <div id="es-log" style="margin-top:8px"></div>
+ </div>
 <div class="card sobre">
   <div class="sb-logo"><img src="/logo.png?v=3" alt="GBI IMOB"></div>
   <b>Sobre o GBI IMOB</b>
@@ -697,7 +702,7 @@ async function addParc(){const nome=$("pa-nome").value.trim();if(!nome){toast("I
 
 function scanParams(){return{tipo:$("s-tipo").value,imovel:$("s-imovel").value,regiao:$("s-regiao").value.trim(),raio:Number($("s-raio").value)||0,extra:$("s-extra").value.trim(),evitar:$("s-evitar").value.trim(),parceiros:$("s-parc").checked,exigirTelefone:$("s-tel").checked,redes:[...document.querySelectorAll("#s-redes input:checked")].map(x=>x.value),langs:[...document.querySelectorAll("#s-lang input:checked")].map(x=>x.value)}}
 async function scan(){$("s-go").disabled=true;const log=$("s-log");log.replaceChildren(h("div",{class:"card mu"},"Busca em andamento. Pode levar alguns minutos..."));
- try{const j=await api("POST","/api/varredura",scanParams());
+ try{for(const f of[$("s-extra").value,$("s-evitar").value]){const m=await escopoMsg(f,"compl");if(m){toast(m);log.replaceChildren(h("div",{class:"card mu"},m));$("s-go").disabled=false;return}}const j=await api("POST","/api/varredura",scanParams());
   log.replaceChildren(...j.resumo.map(x=>h("div",{class:"card"},h("b",null,x.fonte),h("div",{class:"mu"},x.erro?"Erro: "+x.erro:x.novos+" novo(s)"+(x.parceiros?", "+x.parceiros+" possível(is) parceiro(s)":"")+(x.ignorados?", "+x.ignorados+" ignorado(s) (repetidos, sem link ou fora do filtro)":"")))));
   await load();if(j.resumo.some(x=>x.novos)){tab="leads";render()}}catch(e){log.replaceChildren(h("div",{class:"card"},e.message))}$("s-go").disabled=false}
 async function saveSearch(){const nome=prompt("Nome da busca:","Sítios perto de "+($("s-regiao").value||""));if(!nome)return;try{await api("POST","/api/buscas",{nome,params:scanParams(),ativa:false});toast("Busca salva");await load()}catch(e){toast(e.message)}}
@@ -715,7 +720,8 @@ function asProposta(p){const box=h("div",{style:"margin-top:8px;padding:10px;bor
  box.append(h("div",{style:"font-size:12px;opacity:.7"},rot),h("div",{style:"margin:2px 0 8px"},p.descricao),h("div",{class:"row",style:"gap:6px"},
   h("button",{class:"b p sm",onclick:async e=>{e.target.disabled=true;try{mostrar(await api("POST","/api/assistente/executar",{id:p.id}))}catch(x){box.replaceChildren(h("div",null,"⚠️ "+x.message))}}},"Permitir"),
   h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/assistente/ignorar",{id:p.id});box.replaceChildren(h("div",{class:"mu"},"Ignorado."))}},"Ignorar")));return box}
-async function asEnviar(t){t=(t||$("as-txt").value).trim();if(!t)return;$("as-txt").value="";$("as-sug").hidden=true;const chat=$("as-chat");chat.append(asBolha("eu",t));const esp=asBolha("ia","Pensando...");chat.append(esp);chat.scrollTop=1e9;$("as-go").disabled=true;
+async function escopoMsg(t,ctx){try{const j=await api("POST","/api/escopo/verificar",{texto:t,contexto:ctx||"livre"});return j.ok?"":j.mensagem}catch(e){return""}}
+async function asEnviar(t){t=(t||$("as-txt").value).trim();if(!t)return;$("as-txt").value="";$("as-sug").hidden=true;const chat=$("as-chat");chat.append(asBolha("eu",t));{const m=await escopoMsg(t,"livre");if(m){chat.append(asBolha("ia",m));chat.scrollTop=1e9;return}}const esp=asBolha("ia","Pensando...");chat.append(esp);chat.scrollTop=1e9;$("as-go").disabled=true;
  try{const j=await api("POST","/api/assistente",{mensagem:t,historico:ASH});ASH.push({papel:"eu",texto:t},{papel:"ia",texto:j.resposta});esp.replaceWith(asBolha("ia",j.resposta,...j.propostas.map(asProposta)))}catch(e){esp.replaceWith(asBolha("ia","⚠️ "+e.message))}$("as-go").disabled=false;chat.scrollTop=1e9}
 
 const AIK={claude:"claudeKey",openai:"openaiKey",meta:"metaKey"},AINOME={claude:"Claude",openai:"ChatGPT",meta:"Muse"};
@@ -780,7 +786,8 @@ function apBind(){if($("ap-save").onclick)return;
 function bkMostrar(j){$("bk-pasta").value=j.pasta||"";$("bk-on").checked=!!j.ativo;
  $("bk-sug").replaceChildren(...(j.sugestoes||[]).map(s=>h("button",{class:"b sm",onclick:()=>{$("bk-pasta").value=s.pasta}},"Usar "+s.nome+" ("+s.pasta+")")));
  $("bk-st").textContent=j.erro?"⚠️ "+j.erro:(j.ultimo?"Último backup: "+new Date(j.ultimo).toLocaleString("pt-BR")+(j.destino?" em "+j.destino:""):(j.pasta?"Ainda não foi feito nenhum backup.":"Escolha a pasta da nuvem."))}
-async function cfgExtras(){licCfg();apBind();const a=CFG.aparencia||{};$("ap-cor").value=a.cor||"#2f8a4a";$("ap-cor2").value=a.cor2||"#d4a64a";$("ap-nome").value=a.nome||"";$("ap-func").value=a.funcao||"";$("ap-tema").value=temaAtual();$("ap-prev").src=a.foto?"/perfil.jpg?v="+a.foto:"/logo.png?v=3";try{bkMostrar(await api("GET","/api/backup"))}catch(e){}}
+async function escopoLog(){try{const l=(await api("GET","/api/escopo/log")).bloqueios;$("es-log").replaceChildren(...(l.length?l.slice(0,8).map(x=>h("div",{class:"mu",style:"margin:3px 0"},new Date(x.quando).toLocaleString("pt-BR")+" · "+x.origem+" · “"+x.trecho+"” · "+x.motivo)):[h("div",{class:"mu"},"Nenhuma tentativa bloqueada.")]))}catch(e){}}
+async function cfgExtras(){escopoLog();licCfg();apBind();const a=CFG.aparencia||{};$("ap-cor").value=a.cor||"#2f8a4a";$("ap-cor2").value=a.cor2||"#d4a64a";$("ap-nome").value=a.nome||"";$("ap-func").value=a.funcao||"";$("ap-tema").value=temaAtual();$("ap-prev").src=a.foto?"/perfil.jpg?v="+a.foto:"/logo.png?v=3";try{bkMostrar(await api("GET","/api/backup"))}catch(e){}}
 let AG={eventos:[],config:{lembretes:[1440,60],avisarContato:true,telefones:[]}},AGedit=null;
 const AGT={visita:"Visita",assinatura:"Assinatura",reuniao:"Reunião",avaliacao:"Avaliação",outro:"Outro"};
 const AGOP=["1440","60","30","10080"];
@@ -923,7 +930,7 @@ function fnSug(l){const s=l.sugestao,box=$("fn-sug");box.hidden=false;
  const lin=(t,v)=>h("div",{class:"row",style:"justify-content:space-between;margin:3px 0"},h("span",null,t),h("b",null,brl(v)));
  box.replaceChildren(h("div",{class:"warn"},h("b",null,"Divisão sugerida para "+brl(l.valor)),h("div",{class:"mu"},"Primeiro o imposto, depois o resto. Mude os percentuais em Ajustes financeiros."),lin("Imposto (separe agora)",s.imposto),lin("Reserva de emergência",s.reserva),lin("Contas do mês",s.contas),lin("Investir",s.investir),lin("Metas",s.metas),lin("Lazer",s.lazer),
   h("div",{class:"row",style:"margin-top:8px"},h("button",{class:"b p sm",onclick:async()=>{try{await api("POST","/api/financas/lancamento/"+l.id+"/aplicar",{});box.hidden=true;toast("Guardado: imposto, reserva, investimento e metas");fnRender()}catch(e){toast(e.message)}}},"Aplicar e guardar"),h("button",{class:"b sm",onclick:()=>{box.hidden=true}},"Depois"))));box.scrollIntoView({behavior:"smooth",block:"nearest"})}
-async function fnAsk(){const q=$("fn-q").value.trim();if(!q)return;$("fn-ans").textContent="Pensando…";$("fn-ask").disabled=true;try{$("fn-ans").textContent=(await api("POST","/api/financas/ia",{pergunta:q})).resposta}catch(e){$("fn-ans").textContent="";toast(e.message)}$("fn-ask").disabled=false}
+async function fnAsk(){const q=$("fn-q").value.trim();if(!q)return;{const m=await escopoMsg(q,"financas");if(m){$("fn-ans").textContent=m;return}}$("fn-ans").textContent="Pensando…";$("fn-ask").disabled=true;try{$("fn-ans").textContent=(await api("POST","/api/financas/ia",{pergunta:q})).resposta}catch(e){$("fn-ans").textContent="";toast(e.message)}$("fn-ask").disabled=false}
 function fnBind(){
  $("fn-mes").onchange=fnRender;$("fn-tipo").onchange=fnCats;
  $("fn-imv").onchange=()=>{const i=FN.imoveis.find(x=>x.id===$("fn-imv").value);if(i){$("fn-valor").value=String(i.nossa).replace(".",",");$("fn-cat").value="comissao";$("fn-desc").value="Comissão: "+i.titulo}};
