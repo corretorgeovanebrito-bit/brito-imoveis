@@ -41,7 +41,7 @@ async function createWindow() {
       : { command: 'node', args: [path.join(__dirname, 'mcp', 'brito-mcp.js')] },
     onAviso: (texto) => { if (Notification.isSupported()) new Notification({ title: 'GBI IMOB', body: texto }).show(); },
   });
-  win = new BrowserWindow({ width: 1100, height: 800, title: 'GBI IMOB', autoHideMenuBar: true,
+  win = new BrowserWindow({ width: 1100, height: 800, title: 'GBI IMOB', icon: path.join(__dirname, 'icon.png'), autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true } });
   // links externos (WhatsApp, publicações) abrem no navegador padrão
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
