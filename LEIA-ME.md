@@ -108,3 +108,9 @@ Em Configurações → "Conectar ao Claude" há o botão **Baixar extensão**. O
 - Cada rede (Facebook, Instagram, YouTube, TikTok, Kwai, LinkedIn, WhatsApp) e o seu site aparecem com o ícone na aba Redes.
 - **Botão verde do WhatsApp** no canto da tela: abre o WhatsApp Web dentro do programa (janela própria, a sessão fica salva; você entra uma vez com o QR code). O programa escreve as mensagens e você aperta enviar. Não há envio nem leitura automática: o WhatsApp bloqueia números que usam robô.
 - Ícones das marcas: Font Awesome Free (licença CC BY 4.0, https://fontawesome.com/license/free). O ícone do Kwai é um desenho próprio.
+
+## Mais fácil para leigos
+
+- Frase simples no topo de cada tela explicando para que ela serve.
+- "Primeiros passos" na tela do Assistente: lista com marcação automática e botão "Fazer agora".
+- Configurações em seções que abrem e fecham, com as mais usadas primeiro. Nenhuma ferramenta foi removida.

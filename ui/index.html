@@ -137,6 +137,12 @@ select option{background:var(--card);color:var(--tx)}
 .seg button,.chk label{background:var(--card2)}
 .sobre p{margin:8px 0;color:var(--tx)}.sobre .sb-lema{color:var(--gold);font-weight:600}
 .sb-logo{background:#06130c;border-radius:16px;padding:14px;max-width:420px;margin:0 0 14px}.sb-logo img{width:100%;display:block}
+details.sec{padding:0}details.sec>summary{list-style:none;cursor:pointer;padding:16px 18px;display:flex;align-items:center;gap:10px}
+details.sec>summary::-webkit-details-marker{display:none}details.sec>summary::after{content:"›";margin-left:auto;font-size:22px;color:var(--gold);transition:transform .2s}
+details.sec[open]>summary::after{transform:rotate(90deg)}details.sec>summary b{display:block;font-size:16px}details.sec>summary small{display:block;color:var(--mu);margin-top:2px;font-size:13px}
+details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;margin:0 4px 12px}
+.pp-it{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--bd,rgba(255,255,255,.08))}.pp-it .ck{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none;border:2px solid var(--gold);font-size:14px}
+.pp-it.ok .ck{background:var(--ac);border-color:var(--ac);color:#fff}.pp-it.ok .t{text-decoration:line-through;opacity:.6}.pp-it .t{flex:1}.pp-it small{display:block;color:var(--mu)}
 #wpp-fab{position:fixed;right:20px;bottom:20px;z-index:90;width:56px;height:56px;border-radius:50%;border:0;background:#25D366;display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.45);transition:transform .15s}
 #wpp-fab:hover{transform:scale(1.08)}#wpp-fab svg{width:30px;height:30px}
 #intro{position:fixed;inset:0;z-index:300;background:#000;display:flex;align-items:center;justify-content:center;transition:opacity .5s}
@@ -253,9 +259,25 @@ select option{background:var(--card);color:var(--tx)}
 </section>
 
 <section id="t-scan" hidden>
- <div class="card"><b>Busca manual (sem IA, sem internet paga)</b>
-  <div class="mu">Escolha mais abaixo o que procurar, o imóvel e a região (os mesmos campos da busca com IA). Eu monto os links de busca e você abre no navegador. Achou um anúncio ou post? Cole o texto aqui e eu preencho o cadastro, sem usar IA.</div>
-  <div class="row" style="margin-top:8px"><button class="b p" id="mb-links">Gerar links de busca</button></div>
+ <div class="card"><b style="font-size:17px">1. O que você procura?</b>
+  <div class="grid" style="margin-top:8px">
+   <div><label for="s-tipo">O que procurar</label><select id="s-tipo"></select></div>
+   <div><label for="s-imovel">Imóvel</label><select id="s-imovel"></select></div>
+   <div><label for="s-regiao">Região</label><input id="s-regiao" list="cidades" value="Guaranésia MG"></div>
+   <div><label for="s-raio">Buscar também nas cidades até (km)</label><input id="s-raio" type="number" min="0" value="60"></div>
+   <div><label for="s-extra">Palavras extras</label><input id="s-extra" placeholder="ex.: alqueires, represa"></div>
+   <div><label for="s-evitar">Ignorar quem tiver</label><input id="s-evitar" placeholder="ex.: temporada, não aceito corretor"></div>
+  </div>
+  <label style="margin-top:10px">Onde buscar</label><div class="chk" id="s-redes"></div>
+  <label style="margin-top:10px">Idiomas</label><div class="chk" id="s-lang"></div>
+  <div class="chk" style="margin-top:10px"><label><input id="s-parc" type="checkbox" checked> Incluir possíveis parceiros (corretores)</label><label><input id="s-tel" type="checkbox"> Só com telefone</label></div>
+  <div class="row" style="margin-top:12px"><button class="b p" id="s-go">Buscar com IA</button><button class="b p" id="s-links" type="button">Buscar sem IA (gerar links)</button><button class="b" id="s-save">Salvar esta busca</button></div>
+  <div class="warn">Só publicações públicas achadas pela internet. Não entra em perfis nem grupos fechados. Fale com cada pessoa individualmente sobre o que ela mesma publicou (LGPD; sem mensagens em massa). Cada busca gasta créditos da sua chave de API.</div>
+ </div>
+ <div id="s-log"></div>
+  <div class="card"><b style="font-size:17px">2. Busca sem IA</b>
+  <div class="mu">Usa os campos de cima. Eu monto os links e você abre no navegador. Achou um anúncio? Cole o texto abaixo e eu preencho o cadastro, sem gastar nada.</div>
+  <button class="b" id="mb-links" hidden>Gerar links de busca</button>
   <div class="row" id="mb-out" style="margin-top:8px"></div>
   <label for="mb-txt" style="margin-top:10px">Colar anúncio ou post</label>
   <textarea id="mb-txt" rows="4" placeholder="Cole aqui o texto do anúncio (com telefone, preço, cidade…)"></textarea>
@@ -269,22 +291,6 @@ select option{background:var(--card);color:var(--tx)}
    <div class="row" style="margin-top:6px"><button class="b p" id="mb-cad">Cadastrar</button></div>
   </div>
  </div>
- <div class="card">
-  <div class="grid">
-   <div><label for="s-tipo">O que procurar</label><select id="s-tipo"></select></div>
-   <div><label for="s-imovel">Imóvel</label><select id="s-imovel"></select></div>
-   <div><label for="s-regiao">Região</label><input id="s-regiao" list="cidades" value="Guaranésia MG"></div>
-   <div><label for="s-raio">Buscar também nas cidades até (km)</label><input id="s-raio" type="number" min="0" value="60"></div>
-   <div><label for="s-extra">Palavras extras</label><input id="s-extra" placeholder="ex.: alqueires, represa"></div>
-   <div><label for="s-evitar">Ignorar quem tiver</label><input id="s-evitar" placeholder="ex.: temporada, não aceito corretor"></div>
-  </div>
-  <label style="margin-top:10px">Onde buscar</label><div class="chk" id="s-redes"></div>
-  <label style="margin-top:10px">Idiomas</label><div class="chk" id="s-lang"></div>
-  <div class="chk" style="margin-top:10px"><label><input id="s-parc" type="checkbox" checked> Incluir possíveis parceiros (corretores)</label><label><input id="s-tel" type="checkbox"> Só com telefone</label></div>
-  <div class="row" style="margin-top:12px"><button class="b p" id="s-go">Iniciar busca</button><button class="b" id="s-save">Salvar esta busca</button></div>
-  <div class="warn">Só publicações públicas achadas pela internet. Não entra em perfis nem grupos fechados. Fale com cada pessoa individualmente sobre o que ela mesma publicou (LGPD; sem mensagens em massa). Cada busca gasta créditos da sua chave de API.</div>
- </div>
- <div id="s-log"></div>
  <div class="card">
   <b>Buscas salvas</b>
   <div class="mu">Ative para o programa repetir a busca sozinho a cada 24 horas, enquanto estiver aberto, e te avisar do que for novo. Gasta créditos a cada vez.</div>
@@ -718,7 +724,41 @@ function savedList(){const box=$("s-saved");if(!buscas.length){box.replaceChildr
   h("button",{class:"b sm",onclick:async e=>{e.target.disabled=true;toast("Buscando...");try{await api("POST","/api/buscas/"+encodeURIComponent(b.id)+"/rodar");toast("Busca concluída")}catch(x){toast(x.message)}load()}},"Rodar agora"),
   h("button",{class:"b sm",onclick:async()=>{await api("DELETE","/api/buscas/"+encodeURIComponent(b.id));load()}},"Excluir")))) }
 
-function render(){
+
+// ---- deixar o programa fácil para quem não entende ----
+const DICAS={ia:"Converse aqui. Peça o que precisa, em palavras simples, e o assistente faz por você.",leads:"Pessoas que querem comprar, vender ou alugar. Quanto mais “quente” a nota, mais perto de fechar.",parc:"Outros corretores com quem você pode fazer negócio.",scan:"Procure imóveis e clientes na internet. Funciona com IA ou, se preferir, sem IA (busca manual).",cart:"Seus clientes que já estão na carteira.",imv:"Os imóveis que você captou, com fotos, prontos para divulgar.",ag:"Suas visitas e lembretes. O programa avisa na hora.",fin:"O dinheiro que entra e sai, com relatório por data, recibos e notas.",red:"Suas redes sociais, seu WhatsApp e seu site num lugar só.",match:"O programa junta sozinho quem quer comprar com quem quer vender.",ctr:"Escolha o contrato, preencha os campos e imprima.",lic:"Crie as chaves de acesso dos seus parceiros.",cfg:"Ajustes. Tudo já vem pronto: só abra uma seção quando precisar."};
+const SUBS={"Inteligência artificial":"Nome e WhatsApp da imobiliária, chaves da IA, YouTube e Facebook. Aperte Salvar no fim.","Imobiliária":"Nome, WhatsApp e cidade-base.","YouTube (comentários)":"Para ler os comentários dos seus vídeos.","Meus perfis (comentários sem resposta)":"Para ler comentários do Facebook e do Instagram.","Licença deste computador":"Só para quem recebeu uma chave de acesso.","Aparência":"Cores, tema, seu nome e sua foto.","Backup na nuvem":"Guarda uma cópia dos seus dados no Google Drive.","Atualização do programa":"Veja se existe versão nova.","Página de captação":"Uma página para o cliente preencher e chamar você no WhatsApp.","Ensinar outra IA a usar o programa":"Para ChatGPT, Muse e outras.","Conectar ao Claude (sem chave de API)":"Comande o programa conversando no Claude.","Restrição ao setor imobiliário":"Veja o que foi bloqueado.","Sobre o GBI IMOB":"Quem somos."};
+const ORDEM=["Aparência","Inteligência artificial","Backup na nuvem","Conectar ao Claude (sem chave de API)","Ensinar outra IA a usar o programa","Atualização do programa","Página de captação","Inteligência artificial","Meus perfis (comentários sem resposta)","YouTube (comentários)","Licença deste computador","Restrição ao setor imobiliário","Sobre o GBI IMOB"];
+let PPIM=null;
+function facilita(){
+ // 1) uma frase simples no topo de cada tela
+ for(const k of Object.keys(DICAS)){const sec=$("t-"+k);if(sec&&!sec.querySelector(":scope > .dica"))sec.prepend(h("div",{class:"dica"},DICAS[k]))}
+ // 2) Configurações em seções que abrem e fecham
+ const cfg=$("t-cfg");if(cfg&&!cfg.dataset.sec){cfg.dataset.sec=1;const cards=[...cfg.children].filter(c=>c.classList.contains("card"));
+  const tit=c=>{const b=c.querySelector(":scope > b, :scope > .row > b, :scope > div > b");return b?b.textContent.trim():""};
+  const feitos=[];for(const c of cards){const t=tit(c);if(!t)continue;const d=h("details",{class:"card sec"},h("summary",null,h("div",null,h("b",null,t==="Inteligência artificial"?"Meus dados e chaves":t),h("small",null,SUBS[t]||""))),h("div",{class:"corpo"}));
+   const corpo=d.querySelector(".corpo");const primeiro=c.querySelector("b");const alvo=primeiro.parentElement===c?primeiro:primeiro.closest(".row")||primeiro;
+   [...c.childNodes].forEach(n=>{if(n!==alvo)corpo.append(n)});feitos.push([t,d]);c.replaceWith(d)}
+  const ordenados=feitos.sort((a,b)=>{const i=ORDEM.indexOf(a[0]),j=ORDEM.indexOf(b[0]);return(i<0?99:i)-(j<0?99:j)});const dica=cfg.querySelector(":scope > .dica");for(const[,d]of ordenados)cfg.append(d);if(dica)cfg.prepend(dica)}
+ // 3) primeiros passos (na tela do Assistente)
+ const ia=$("t-ia");if(ia){let pp=$("pp-card");const off=(()=>{try{return localStorage.getItem("pp-off")==="1"}catch(e){return false}})();
+  if(!PPIM){PPIM=[];api("GET","/api/imoveis").then(j=>{PPIM=j.imoveis||[];ppDesenha()}).catch(()=>{})}
+  if(!pp){pp=h("div",{class:"card",id:"pp-card"});const d=ia.querySelector(":scope > .dica");d?d.after(pp):ia.prepend(pp)}
+  pp.hidden=off;if(!off)ppDesenha()}
+}
+function ppDesenha(){const pp=$("pp-card");if(!pp)return;const cf=window.CFG||{},a=cf.ai||{};const temIA=Object.values(AIK||{}).some(k=>a[k]);
+ const itens=[
+  [temIA,"Conectar uma IA","Opcional: contatos, agenda, finanças e contratos funcionam sem IA.",()=>{const c=$("ai-card");const d=c.closest("details");if(d)d.open=true;c.scrollIntoView({behavior:"smooth"})}],
+  [!!((cf.aparencia||{}).nome||(cf.aparencia||{}).foto),"Colocar seu nome e sua foto","Aparece no canto de cima do programa.",()=>{tab="cfg";render();scrollTo(0,0);const d=[...document.querySelectorAll("#t-cfg details.sec")].find(x=>/Aparência/.test(x.textContent));if(d)d.open=true}],
+  [recs.length>0,"Cadastrar o primeiro cliente","Vá em Interessados e toque em Novo.",()=>{tab="leads";render();scrollTo(0,0)}],
+  [PPIM.length>0,"Cadastrar um imóvel","Em Imóveis: com foto e valor, fica pronto para divulgar.",()=>{tab="imv";render();scrollTo(0,0)}],
+  [!!(cf.backup&&cf.backup.pasta),"Ligar o backup","Para nunca perder seus dados.",()=>{tab="cfg";render();scrollTo(0,0);const d=[...document.querySelectorAll("#t-cfg details.sec")].find(x=>/Backup/.test(x.textContent));if(d)d.open=true}]];
+ const feitos=itens.filter(i=>i[0]).length;
+ pp.replaceChildren(h("div",{class:"row",style:"justify-content:space-between;align-items:center"},h("b",{style:"font-size:17px"},"Primeiros passos · "+feitos+" de "+itens.length),h("button",{class:"b sm",onclick:()=>{try{localStorage.setItem("pp-off","1")}catch(e){}pp.hidden=true;toast("Escondido. Para ver de novo, limpe os dados do programa ou peça ao assistente.")}},"Esconder")),
+  h("div",{style:"height:8px;border-radius:9px;background:var(--ac2);overflow:hidden;margin:8px 0"},h("div",{style:"height:100%;width:"+Math.round(feitos/itens.length*100)+"%;background:linear-gradient(90deg,var(--ac),var(--gold))"})),
+  ...itens.map(([ok,t,sub,fn])=>h("div",{class:"pp-it"+(ok?" ok":"")},h("div",{class:"ck"},ok?"✓":""),h("div",{class:"t"},h("b",null,t),h("small",null,sub)),ok?null:h("button",{class:"b sm p",onclick:fn},"Fazer agora"))))}
+function render(){renderBase();facilita()}
+function renderBase(){
  $("ver-up").onclick=()=>{tab="cfg";render();scrollTo(0,0);upVerificar()};
  $("us-btn").onclick=()=>{tab="cfg";render();scrollTo(0,0)};
  $("tabs").replaceChildren(...[["ia","Assistente"],["leads","Interessados"],["parc","Parceiros"],["scan","Busca"],["cart","Carteira"],["imv","Imóveis"],["ag","Agenda"],["fin","Finanças"],["red","Redes"],["match","Combinações"],["ctr","Contratos"],...((typeof LIC!=="undefined"&&LIC.admin)?[["lic","Licenças"]]:[]),["cfg","Configurações"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(tab===k),onclick:()=>{tab=k;render();scrollTo(0,0)}},ico(k),h("span",null,t),k==="match"&&nMatch?h("span",{class:"n"},nMatch):null)));
@@ -949,6 +989,7 @@ const brl=n=>n==null?"—":Number(n).toLocaleString("pt-BR",{style:"currency",cu
 
 /* ===== Busca manual (sem IA) ===== */
 function mbBind(){if($("mb-links").onclick)return;
+ $("s-links").onclick=()=>{$("mb-links").click();$("mb-out").scrollIntoView({behavior:"smooth",block:"center"})};
  $("mb-links").onclick=async()=>{try{const j=await api("POST","/api/busca/links",{tipo:$("s-tipo").value,imovel:$("s-imovel").value,cidade:$("s-regiao").value,extra:$("s-extra").value});$("mb-out").replaceChildren(h("div",{class:"mu",style:"width:100%"},"Busca: "+j.consulta),...j.links.map(l=>h("a",{class:"b sm",href:l.url,target:"_blank",rel:"noopener"},l.rede)))}catch(e){toast(e.message)}};
  $("mb-ler").onclick=async()=>{const t=$("mb-txt").value.trim();if(!t){toast("Cole o texto do anúncio");return}
   try{const r=(await api("POST","/api/busca/colar",{texto:t})).rascunho;sel("mb-tipo",Object.entries(TIPOS),r.tipo);sel("mb-imv",IMOVEIS,r.imovel);$("mb-nome").value="";$("mb-tel").value=r.contato;$("mb-cid").value=r.cidade;$("mb-preco").value=r.preco||"";$("mb-obs").value=r.obs;$("mb-av").textContent=r.avisos.length?"Confira: "+r.avisos.join("; ")+".":"Confira os dados antes de cadastrar.";$("mb-form").hidden=false;MBD=r}catch(e){toast(e.message)}};
