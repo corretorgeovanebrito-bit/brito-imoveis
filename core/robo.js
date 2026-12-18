@@ -49,7 +49,7 @@ function iso(d, h, mi) { const off = -d.getTimezoneOffset(), sg = off >= 0 ? '+'
 const precoDe = (t) => { const m = /(?:por|valor|preco|pre[cç]o|at[eé]|r\$)\s*(?:de\s+)?(?:r\$\s*)?(\d[\d.,]*\s*(?:mil\b|milh\w+|k\b)|\d{1,3}(?:\.\d{3})+(?:,\d{2})?|\d{4,}(?:,\d{2})?)/i.exec(String(t)); return m ? valor(m[1]) : null; };
 const NOME_IMV = { sitio: 'Sítio', fazenda: 'Fazenda', chacara: 'Chácara', casa: 'Casa', apartamento: 'Apartamento', terreno: 'Terreno', comercial: 'Imóvel comercial' };
 const imovelDe = (s) => { const x = n(s); for (const [k, v] of IMV) if (new RegExp('\\b' + k + 's?\\b').test(x)) return v; return ''; };
-const cidadeDe = (t) => { const m = /\b(?:em|na regi[ãa]o d[eao]|regi[ãa]o d[eao]|perto d[eao]|na cidade d[eao]|cidade d[eao])\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ÿ]+(?:\s+(?:d[aeo]s?\s+)?[A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ÿ]+){0,2})(?:\s*[-/,]?\s*([A-Z]{2})\b)?/.exec(t); return m ? (m[1] + (m[2] ? ' ' + m[2] : '')).trim() : ''; };
+const cidadeDe = (t) => { const m = /\b(?:em|na regi[ãa]o d[eao]|km\s+d[eao]|regi[ãa]o d[eao]|perto d[eao]|na cidade d[eao]|cidade d[eao])\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ÿ]+(?:\s+(?:d[aeo]s?\s+)?[A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ÿ]+){0,2})(?:\s*[-/,]?\s*([A-Z]{2})\b)?/.exec(t); return m ? (m[1] + (m[2] ? ' ' + m[2] : '')).trim() : ''; };
 const consultaWeb = (orig, s, tipo, imovel, cidade) => { // texto que uma pessoa digitaria no Google
   const alug = /alugar|aluguel|inquilino/.test(s); const pr = /ate\s+(?:r\$\s*)?([\d.,]+)\s*(mil|milhao|milhoes|mi\b)?/.exec(s);
   let preco = ''; if (pr) { const un = /milh|^mi$/.test(pr[2] || '') ? 'milhões' : (pr[2] ? 'mil' : ''); preco = 'até R$ ' + pr[1] + (un ? ' ' + un : ''); }

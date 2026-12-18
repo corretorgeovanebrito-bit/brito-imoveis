@@ -7,6 +7,7 @@ const fonteDe = (u) => { const h = host(u); return /facebook|fb\./.test(h) ? 'Fa
 const brl = (n) => 'R$ ' + Math.round(n).toLocaleString('pt-BR');
 
 function consultas(b) {
+  if (b.livre) { const t = String(b.livre).trim(); return [{ q: t, fonte: 'Google' }, { q: t + ' olx', fonte: 'OLX' }, { q: t + ' site:facebook.com', fonte: 'Facebook' }, { q: t + ' site:instagram.com', fonte: 'Instagram' }]; }
   const alvoCli = b.alvo === 'clientes'; const nome = NOME[b.imovel] || 'imóvel';
   const venda = !['quer_alugar', 'oferece_aluguel'].includes(b.tipo); const cid = String(b.cidade || '').trim();
   const prox = cid && b.raio > 0 ? L.cidadesProximas(cid, b.raio, 5).filter((x) => L.norm(x) !== L.norm(cid)).slice(0, 4) : [];

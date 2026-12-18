@@ -289,6 +289,8 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
  <div id="s-log"></div>
   <div class="card"><b style="font-size:17px">2. Busca sem IA</b>
   <div class="mu">Toque em "Buscar sem IA" lá em cima: eu pesquiso sozinho no Google, Facebook, Instagram e OLX, leio os anúncios e monto o relatório aqui, sem gastar nada. Achou um anúncio por fora? Cole o texto abaixo e eu preencho o cadastro.</div>
+  <label for="ba-livre" style="margin-top:8px">Pesquisa manual (escreva do seu jeito)</label>
+  <div class="row"><input id="ba-livre" style="flex:1;min-width:200px" placeholder="ex.: sítio com represa perto de Guaxupé até 600 mil"><button class="b p" id="ba-go" type="button">Pesquisar</button></div>
   <div id="ba-box" style="margin:8px 0"></div>
   <button class="b" id="mb-links" hidden>Gerar links de busca</button>
   <div class="row" id="mb-out" style="margin-top:8px"></div>
@@ -1029,7 +1031,9 @@ const brl=n=>n==null?"—":Number(n).toLocaleString("pt-BR",{style:"currency",cu
 
 /* ===== Busca manual (sem IA) ===== */
 function mbBind(){if($("mb-links").onclick)return;
- $("s-links").onclick=()=>{$("mb-links").click();baIniciar();$("ba-box").scrollIntoView({behavior:"smooth",block:"center"})};
+ $("ba-go").onclick=async()=>{const t=$("ba-livre").value.trim();if(!t){toast("Escreva o que quer pesquisar");return}try{const j=await api("POST","/api/busca/auto",{livre:t,raio:0});baMostrar(j.id)}catch(e){toast(e.message)}};
+ $("ba-livre").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("ba-go").click()}});
+ $("s-links").onclick=()=>{$("mb-links").click();window.baIniciar();$("ba-box").scrollIntoView({behavior:"smooth",block:"center"})};
  $("mb-links").onclick=async()=>{try{const j=await api("POST","/api/busca/links",{tipo:$("s-tipo").value,imovel:$("s-imovel").value,cidade:$("s-regiao").value,extra:$("s-extra").value});$("mb-out").replaceChildren(h("div",{class:"mu",style:"width:100%"},"Busca: "+j.consulta),...j.links.map(l=>h("a",{class:"b sm",href:l.url,target:"_blank",rel:"noopener"},l.rede)))}catch(e){toast(e.message)}};
  $("mb-ler").onclick=async()=>{const t=$("mb-txt").value.trim();if(!t){toast("Cole o texto do anúncio");return}
   try{const r=(await api("POST","/api/busca/colar",{texto:t})).rascunho;sel("mb-tipo",Object.entries(TIPOS),r.tipo);sel("mb-imv",IMOVEIS,r.imovel);$("mb-nome").value="";$("mb-tel").value=r.contato;$("mb-cid").value=r.cidade;$("mb-preco").value=r.preco||"";$("mb-obs").value=r.obs;$("mb-av").textContent=r.avisos.length?"Confira: "+r.avisos.join("; ")+".":"Confira os dados antes de cadastrar.";$("mb-form").hidden=false;MBD=r}catch(e){toast(e.message)}};
@@ -1366,12 +1370,12 @@ function baRelatorio(rel,e){const r=e.relatorio||{};const kids=[h("b",{style:"fo
   kids.push(h("div",{class:"card",style:"margin-top:8px"},h("div",{class:"mu"},it.fonte),h("b",{},it.titulo||it.url),it.resumo?h("div",{class:"mu"},it.resumo):"",linha?h("div",{style:"margin:4px 0"},linha):"",h("div",{class:"row"},...bt)))}
  rel.replaceChildren(h("div",{class:"card"},...kids))}
 function baCadastrar(it){const r=it.rascunho;if(!r)return;sel("mb-tipo",Object.entries(TIPOS),r.tipo);sel("mb-imv",IMOVEIS,r.imovel);$("mb-nome").value=(it.titulo||"").slice(0,70);$("mb-tel").value=r.contato||"";$("mb-cid").value=r.cidade||"";$("mb-preco").value=r.preco||"";$("mb-obs").value=(r.obs||"")+(it.url?"\nFonte: "+it.url:"");$("mb-av").textContent="Confira os dados antes de cadastrar.";$("mb-form").hidden=false;MBD=r;$("mb-form").scrollIntoView({behavior:"smooth",block:"center"})}
-window.baMostrar=baMostrar;
+window.baMostrar=baMostrar;window.baIniciar=baIniciar;
 function preencherBusca(b){if(!b)return;const rr=$q("s-raio");if(rr&&b.raio)rr.value=b.raio;const ex=$q("s-extra");if(ex&&b.extra!=null)ex.value=b.extra;const t=$q("s-tipo"),i=$q("s-imovel"),r=$q("s-regiao");if(t&&b.tipo&&[...t.options].some(o=>o.value===b.tipo))t.value=b.tipo;if(i&&b.imovel&&[...i.options].some(o=>o.value===b.imovel))i.value=b.imovel;if(r&&b.cidade)r.value=b.cidade;const l=$q("s-links");if(l)l.click()}
 async function contratoNaTela(c){for(let i=0;i<40;i++){const m=$q("ct-mod");if(m&&m.options.length&&CT.modelos.length)break;await new Promise(r=>setTimeout(r,100))}
  const m=$q("ct-mod");if(!m||![...m.options].some(o=>o.value===c.modelo))return;m.value=c.modelo;ctrCampos();ctrPreencher(c.dados||{});await ctrVer()}
 function irTela(a){tab=a.tab;render();scrollTo(0,0);if(a.busca)setTimeout(()=>preencherBusca(a.busca),80);if(a.contrato)contratoNaTela(a.contrato).catch(e=>toast(e.message))}
-function rodarAcao(a){if(a.ler){lerWeb(a.ler)}else if(a.url){window.open(a.url,"_blank","noopener")}else if(a.buscaAuto){irTela({tab:"scan"});setTimeout(()=>baMostrar(a.buscaAuto),250)}else if(a.tab){irTela(a)}else if(a.copiar){copy(a.copiar);toast("Copiado")}else if(a.whatsapp){abrirWpp()}}
+function rodarAcao(a){if(a.ler){lerWeb(a.ler)}else if(a.url){window.open(a.url,"_blank","noopener")}else if(a.buscaAuto){irTela({tab:"scan"});setTimeout(()=>window.baMostrar(a.buscaAuto),250)}else if(a.tab){irTela(a)}else if(a.copiar){copy(a.copiar);toast("Copiado")}else if(a.whatsapp){abrirWpp()}}
 function acaoBtn(a,p){const b=document.createElement("button");b.type="button";b.className="b"+(p?" p":"");b.textContent=a.texto;b.onclick=()=>rodarAcao(a);return b}
 // propostas (Permitir / Ignorar) usando as mesmas rotas do assistente
 function propostaBox(p){const box=document.createElement("div");box.style.cssText="margin-top:8px;padding:8px;border:1px solid rgba(125,255,42,.35);border-radius:10px;background:#0b1a0f";
