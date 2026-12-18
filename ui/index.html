@@ -206,6 +206,7 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
  <div class="card" id="ai-card">
   <div class="row" style="justify-content:space-between;align-items:center"><b>Conectar a IA</b><span id="ai-st" class="tag" style="background:var(--q)">Não conectada</span></div>
   <div class="mu" id="ai-msg" style="margin:6px 0">Para o assistente funcionar, cole aqui a chave da IA que você quer usar. A chave fica só neste computador. Você pega a chave no site da empresa da IA (console.anthropic.com para o Claude, platform.openai.com para o ChatGPT).</div>
+  <div class="row" style="margin:2px 0 8px"><button type="button" class="b sm p" id="ai-ext">Não tenho chave: usar meu plano do Claude (baixar extensão)</button></div>
   <div class="grid">
    <div><label for="ai-prov">Qual IA</label><select id="ai-prov"><option value="claude">Claude (Anthropic)</option><option value="openai">ChatGPT (OpenAI)</option><option value="meta">Muse (Meta)</option></select></div>
    <div><label for="ai-key">Chave da IA</label><input id="ai-key" type="password" autocomplete="off" placeholder="cole a chave aqui"></div>
@@ -737,6 +738,7 @@ function savedList(){const box=$("s-saved");if(!buscas.length){box.replaceChildr
 const DICAS={ia:"Converse aqui. Peça o que precisa, em palavras simples, e o assistente faz por você.",leads:"Pessoas que querem comprar, vender ou alugar. Quanto mais “quente” a nota, mais perto de fechar.",parc:"Outros corretores com quem você pode fazer negócio.",scan:"Procure imóveis e clientes na internet. Funciona com IA ou, se preferir, sem IA (busca manual).",cart:"Seus clientes que já estão na carteira.",imv:"Os imóveis que você captou, com fotos, prontos para divulgar.",ag:"Suas visitas e lembretes. O programa avisa na hora.",fin:"O dinheiro que entra e sai, com relatório por data, recibos e notas.",red:"Suas redes sociais, seu WhatsApp e seu site num lugar só.",match:"O programa junta sozinho quem quer comprar com quem quer vender.",ctr:"Escolha o contrato, preencha os campos e imprima.",lic:"Crie as chaves de acesso dos seus parceiros.",cfg:"Ajustes. Tudo já vem pronto: só abra uma seção quando precisar."};
 const SUBS={"Inteligência artificial":"Nome e WhatsApp da imobiliária, chaves da IA, YouTube e Facebook. Aperte Salvar no fim.","Imobiliária":"Nome, WhatsApp e cidade-base.","YouTube (comentários)":"Para ler os comentários dos seus vídeos.","Meus perfis (comentários sem resposta)":"Para ler comentários do Facebook e do Instagram.","Licença deste computador":"Só para quem recebeu uma chave de acesso.","Aparência":"Cores, tema, seu nome e sua foto.","Backup na nuvem":"Guarda uma cópia dos seus dados no Google Drive.","Atualização do programa":"Veja se existe versão nova.","Página de captação":"Uma página para o cliente preencher e chamar você no WhatsApp.","Ensinar outra IA a usar o programa":"Para ChatGPT, Muse e outras.","Conectar ao Claude (sem chave de API)":"Comande o programa conversando no Claude.","Restrição ao setor imobiliário":"Veja o que foi bloqueado.","Sobre o GBI IMOB":"Quem somos."};
 const ORDEM=["Aparência","Inteligência artificial","Backup na nuvem","Conectar ao Claude (sem chave de API)","Ensinar outra IA a usar o programa","Atualização do programa","Página de captação","Inteligência artificial","Meus perfis (comentários sem resposta)","YouTube (comentários)","Licença deste computador","Restrição ao setor imobiliário","Sobre o GBI IMOB"];
+function baixarExtensao(){try{localStorage.setItem("pp-claude","1")}catch(e){}const a=document.createElement("a");a.href="/gbi-imob.mcpb?t="+encodeURIComponent(TOKEN);a.download="GBI-IMOB.mcpb";document.body.append(a);a.click();a.remove();toast("Baixando. Abra o arquivo GBI-IMOB.mcpb (duplo clique) com o Claude Desktop instalado.")}
 let PPIM=null;
 function facilita(){
  // 1) uma frase simples no topo de cada tela
@@ -758,6 +760,7 @@ function ppDesenha(){const pp=$("pp-card");if(!pp)return;const cf=window.CFG||{}
  const itens=[
   [temIA,"Conectar uma IA","Opcional: contatos, agenda, finanças e contratos funcionam sem IA.",()=>{const c=$("ai-card");const d=c.closest("details");if(d)d.open=true;c.scrollIntoView({behavior:"smooth"})}],
   [!!((cf.aparencia||{}).nome||(cf.aparencia||{}).foto),"Colocar seu nome e sua foto","Aparece no canto de cima do programa.",()=>{tab="cfg";render();scrollTo(0,0);const d=[...document.querySelectorAll("#t-cfg details.sec")].find(x=>/Aparência/.test(x.textContent));if(d)d.open=true}],
+  [(()=>{try{return localStorage.getItem("pp-claude")==="1"}catch(e){return false}})(),"Conectar ao Claude, sem chave (opcional)","Baixe a extensão e comande o programa conversando no Claude Desktop.",baixarExtensao],
   [recs.length>0,"Cadastrar o primeiro cliente","Vá em Interessados e toque em Novo.",()=>{tab="leads";render();scrollTo(0,0)}],
   [PPIM.length>0,"Cadastrar um imóvel","Em Imóveis: com foto e valor, fica pronto para divulgar.",()=>{tab="imv";render();scrollTo(0,0)}],
   [!!(cf.backup&&cf.backup.pasta),"Ligar o backup","Para nunca perder seus dados.",()=>{tab="cfg";render();scrollTo(0,0);const d=[...document.querySelectorAll("#t-cfg details.sec")].find(x=>/Backup/.test(x.textContent));if(d)d.open=true}]];
@@ -1179,9 +1182,10 @@ function init(){
  $("c-test").onclick=async()=>{try{const j=await api("POST","/api/testar-ia");toast("IA respondeu: "+j.resposta)}catch(e){toast(e.message)}};
  $("c-mcp").value=JSON.stringify({mcpServers:{"brito-imoveis":{command:"node",args:["CAMINHO\\brito-imoveis\\mcp\\brito-mcp.js"]}}},null,2);
  $("c-mcpcopy").onclick=()=>copy($("c-mcp").value);
+ if($("ai-ext"))$("ai-ext").onclick=baixarExtensao;
  $("mi-copy").onclick=async()=>{try{copy((await api("GET","/api/manual-ia")).texto)}catch(e){toast(e.message)}};
  $("mi-down").onclick=async()=>{try{const t=(await api("GET","/api/manual-ia")).texto,a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/plain;charset=utf-8"}));a.download="GBI-IMOB-comando-de-estudo.txt";document.body.append(a);a.click();a.remove()}catch(e){toast(e.message)}};
- $("c-mcpb").onclick=()=>{const a=document.createElement("a");a.href="/gbi-imob.mcpb?t="+encodeURIComponent(TOKEN);a.download="GBI-IMOB.mcpb";document.body.append(a);a.click();a.remove();toast("Baixando a extensão...")};
+ $("c-mcpb").onclick=baixarExtensao;
  licCarregar().then(()=>api("GET","/api/estado")).then(s=>{TIPOS=s.tipos;const t=Object.entries(TIPOS);sel("s-tipo",t,"quer_comprar");sel("f-tipo",t,"quer_comprar");return load()}).catch(e=>toast(e.message));
  upRefresh();setInterval(upRefresh,60000);setInterval(()=>{api("GET","/api/avisos").then(j=>{if(j.avisos.filter(a=>!a.lido).length!==avisos.filter(a=>!a.lido).length)load()}).catch(()=>{})},60000)}
 init();
