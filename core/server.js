@@ -94,6 +94,20 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-cache' });
         return res.end(fs.readFileSync(path.join(uiDir, 'logo.png')));
       }
+      const fa = /^\/financas-arquivo\/([\w-]+)\/([\w.-]+)$/.exec(url.pathname);
+      if (req.method === 'GET' && fa) {
+        if (url.searchParams.get('t') !== store.token) { res.writeHead(401); return res.end(); }
+        const a = new (require('./financas').Financas)(store).anexoPath(fa[1], fa[2]);
+        if (!a) { res.writeHead(404); return res.end(); }
+        res.writeHead(200, { 'content-type': a.tipo, 'content-disposition': 'inline; filename="' + encodeURIComponent(a.nome) + '"', 'x-content-type-options': 'nosniff' });
+        return fs.createReadStream(a.fp).pipe(res);
+      }
+      if (req.method === 'GET' && (url.pathname === '/financas-relatorio' || url.pathname === '/financas-fluxo.csv')) {
+        if (url.searchParams.get('t') !== store.token) { res.writeHead(401); return res.end(); }
+        const F = new (require('./financas').Financas)(store); const q = url.searchParams;
+        if (url.pathname.endsWith('.csv')) { res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="fluxo-de-caixa.csv"' }); return res.end(F.csv(q.get('de'), q.get('ate'), q.get('conta'))); }
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(require('./financas').relatorioHtml(F.fluxo(q.get('de'), q.get('ate'), q.get('conta')), store.config));
+      }
       const mf = /^\/api\/foto\/([\w-]+)\/([\w.]+)$/.exec(url.pathname);
       if (req.method === 'GET' && mf) { // <img> não envia cabeçalho: o token vai na URL
         if (url.searchParams.get('t') !== store.token) { res.writeHead(401); return res.end(); }
@@ -218,7 +232,12 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'POST' && p === '/api/financas/lancamento') return json(res, 200, { lancamento: fin.add(await body(req)) });
       if (m === 'POST' && p === '/api/financas/guardar') return json(res, 200, { resumo: fin.guardar(await body(req)) });
       if (m === 'POST' && p === '/api/financas/meta') return json(res, 200, { meta: fin.metaSalvar(await body(req)) });
-      if (m === 'POST' && p === '/api/financas/ia') return json(res, 200, await act.financasIA((await body(req)).pergunta, fin.contextoIA()));
+      if (m === 'POST' && p === '/api/financas/ia') { const b = await body(req); return json(res, 200, await act.financasIA(b.pergunta, fin.contextoIA(b.de, b.ate))); }
+      if (m === 'POST' && p === '/api/financas/anotar') return json(res, 200, await act.financasAnotar((await body(req)).texto, fin));
+      if (m === 'GET' && p === '/api/financas/fluxo') return json(res, 200, fin.fluxo(url.searchParams.get('de'), url.searchParams.get('ate'), url.searchParams.get('conta')));
+      if (m === 'POST' && p === '/api/financas/anexo') { const b = await body(req, 12e6); return json(res, 200, { anexo: fin.anexoAdd(b.lancId, b.nome, b.dados) }); }
+      const ax = /^\/api\/financas\/anexo\/([\w-]+)\/([\w.-]+)$/.exec(p);
+      if (m === 'DELETE' && ax) return json(res, 200, { ok: fin.anexoRemove(ax[1], ax[2]) });
       let mfin;
       if (m === 'DELETE' && (mfin = /^\/api\/financas\/lancamento\/([\w-]+)$/.exec(p))) return json(res, 200, { ok: fin.remove(mfin[1]) });
       if (m === 'DELETE' && (mfin = /^\/api\/financas\/meta\/([\w-]+)$/.exec(p))) return json(res, 200, { ok: fin.metaRemover(mfin[1]) });

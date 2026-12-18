@@ -88,3 +88,11 @@ O programa só pesquisa e responde sobre imóveis urbanos e rurais e o trabalho 
 ## Conectar ao Claude (extensão)
 
 Em Configurações → "Conectar ao Claude" há o botão **Baixar extensão**. O arquivo `GBI-IMOB.mcpb` é aberto com duplo clique e o Claude Desktop instala sozinho. Ele usa o seu plano do Claude (sem chave de API) e precisa do GBI IMOB aberto. Gerado por `core/mcpb.js`.
+
+## Finanças: fluxo de caixa, calculadora e notas
+
+- **Fluxo de caixa:** entrou, saiu e saldo por período (hoje, 7 dias, mês, ano ou datas livres), com saldo dia a dia, relatório para imprimir/PDF e planilha CSV.
+- **Anotar com a IA:** escreva "recebi 3500 de comissão, gastei 180 de gasolina" e ela lança no caixa.
+- **Data e hora:** vêm do relógio do computador e ficam gravadas em cada lançamento.
+- **Notas fiscais e recibos:** botão "📎 Nota" em cada lançamento (PDF, foto, XML ou TXT, até 8 MB). Ficam só no computador, na pasta `notas` dos dados do programa, e não vão para o backup na nuvem.
+- **Calculadora** e cálculo rápido de comissão (valor × %).

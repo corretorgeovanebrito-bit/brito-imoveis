@@ -328,9 +328,29 @@ select option{background:var(--card);color:var(--tx)}
 
 <section id="t-fin" hidden>
  <div class="card"><div class="row" style="justify-content:space-between"><b style="font-size:17px">Controle financeiro</b>
-  <div class="row"><input id="fn-mes" type="month" style="width:auto"><div class="seg" id="fn-contas" style="margin:0"></div></div></div>
+  <div class="row"><span class="mu" id="fn-clock"></span><input id="fn-mes" type="month" style="width:auto"><div class="seg" id="fn-contas" style="margin:0"></div></div></div>
   <div class="grid" id="fn-cards" style="margin-top:10px"></div>
   <div id="fn-alertas" style="margin-top:8px"></div></div>
+ <div class="card"><div class="row" style="justify-content:space-between"><b>Fluxo de caixa</b><span class="mu" id="fx-rel">—</span></div>
+  <div class="mu" style="margin-top:4px">O que entrou, o que saiu e o saldo, por data. A data e a hora vêm do relógio do computador.</div>
+  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="b sm" data-p="hoje">Hoje</button><button class="b sm" data-p="sem">7 dias</button><button class="b sm" data-p="mes">Este mês</button><button class="b sm" data-p="ant">Mês passado</button><button class="b sm" data-p="ano">Este ano</button></div>
+  <div class="grid" style="margin-top:8px"><div><label for="fx-de">De</label><input id="fx-de" type="date"></div><div><label for="fx-ate">Até</label><input id="fx-ate" type="date"></div></div>
+  <div class="grid" id="fx-cards" style="margin-top:10px"></div>
+  <div id="fx-dias" style="margin-top:8px"></div>
+  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="b sm p" id="fx-print">Relatório (imprimir / PDF)</button><button class="b sm" id="fx-csv">Baixar planilha (CSV)</button><button class="b sm" id="fx-ia">Resumo da IA deste período</button></div>
+  <div class="res" id="fx-ans"></div></div>
+ <div class="card"><b>Anotar falando com a IA</b>
+  <div class="mu" style="margin-top:4px">Escreva (ou dite pelo teclado do celular/Windows) o que entrou e saiu. A IA lança no caixa.</div>
+  <div class="row" style="margin-top:6px;align-items:flex-start"><textarea id="fx-txt" rows="2" style="flex:1" placeholder="Ex.: recebi 3500 de comissão hoje, gastei 180 de gasolina ontem e 90 de mercado"></textarea><button class="b p" id="fx-anotar">Anotar</button></div>
+  <div class="res" id="fx-res"></div></div>
+ <div class="card"><b>Calculadora</b>
+  <input id="cal-v" readonly style="font-size:22px;text-align:right;margin-top:8px" value="0">
+  <div class="mu" id="cal-e" style="text-align:right;min-height:18px"></div>
+  <div id="cal-k" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px"></div>
+  <div class="row" style="margin-top:8px;flex-wrap:wrap"><button class="b sm" id="cal-lanc">Usar como valor do lançamento</button></div>
+  <div class="mu" style="margin-top:8px">Comissão rápida: valor do negócio × %</div>
+  <div class="grid" style="margin-top:4px"><div><label for="cm-v">Valor do negócio (R$)</label><input id="cm-v" inputmode="decimal" placeholder="500000"></div><div><label for="cm-p">Comissão (%)</label><input id="cm-p" inputmode="decimal" placeholder="6"></div></div>
+  <div class="mu" id="cm-r" style="margin-top:4px"></div></div>
  <div class="card"><b>Novo lançamento</b>
   <div class="grid" style="margin-top:8px">
    <div><label for="fn-tipo">Tipo</label><select id="fn-tipo"><option value="entrada">Entrada (dinheiro que entrou)</option><option value="saida">Saída (gasto)</option></select></div>
@@ -911,7 +931,7 @@ let FN=null,FNCONTA="todas";
 const FCAT={comissao:"Comissão",aluguel_recebido:"Aluguel recebido",salario:"Salário / retirada",outros:"Outros",moradia:"Moradia",alimentacao:"Alimentação",transporte:"Transporte",saude:"Saúde",educacao:"Educação",lazer:"Lazer",anuncios:"Anúncios",combustivel:"Combustível",taxas_creci:"CRECI / taxas",contador:"Contador",impostos:"Impostos"};
 const fdata=d=>d.split("-").reverse().join("/");
 function fnCats(){const t=$("fn-tipo").value;sel("fn-cat",(FN?FN.categorias[t]:[]).map(k=>[k,FCAT[k]||k]));$("fn-imv-box").hidden=t!=="entrada"}
-async function fnRender(){
+async function fnRender(){fxRender();
  if(!$("fn-mes").value){const d=new Date();$("fn-mes").value=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");$("fn-data").value=d.toLocaleDateString("sv-SE");fnBind()}
  try{FN=await api("GET","/api/financas?mes="+$("fn-mes").value+"&conta="+FNCONTA)}catch(e){toast(e.message);return}
  const r=FN.resumo,c=FN.config;
@@ -924,8 +944,8 @@ async function fnRender(){
  fnCats();
  const L=FN.lancamentos;
  $("fn-lista").replaceChildren(...(L.length?L.map(l=>h("div",{class:"row",style:"margin:6px 0;justify-content:space-between;gap:8px"},
-  h("div",null,h("b",{style:"color:"+(l.tipo==="saida"?"var(--q)":"var(--ac)")},(l.tipo==="saida"?"− ":"+ ")+brl(l.valor)),h("span",{class:"mu"}," · "+fdata(l.data)+" · "+(FCAT[l.categoria]||l.categoria)+" · "+(l.conta==="pessoal"?"pessoal":"imobiliária")+(l.imposto?" · imposto "+brl(l.imposto):"")),l.descricao?h("div",{class:"mu"},l.descricao):null),
-  h("div",{class:"row"},l.sugestao?h("button",{class:"b sm p",onclick:()=>fnSug(l)},"Dividir"):null,h("button",{class:"b sm",onclick:async()=>{if(!confirm("Apagar este lançamento?"))return;await api("DELETE","/api/financas/lancamento/"+l.id);fnRender()}},"Apagar")))):[h("div",{class:"mu"},"Nenhum lançamento neste período.")]));
+  h("div",null,h("b",{style:"color:"+(l.tipo==="saida"?"var(--q)":"var(--ac)")},(l.tipo==="saida"?"− ":"+ ")+brl(l.valor)),h("span",{class:"mu"}," · "+fdata(l.data)+" · "+(FCAT[l.categoria]||l.categoria)+(l.hora?" "+l.hora:"")+" · "+(l.conta==="pessoal"?"pessoal":"imobiliária")+(l.imposto?" · imposto "+brl(l.imposto):"")),l.descricao?h("div",{class:"mu"},l.descricao):null,...(l.anexos||[]).map(a=>h("div",{class:"row",style:"gap:6px"},h("a",{href:"/financas-arquivo/"+l.id+"/"+a.id+"?t="+encodeURIComponent(TOKEN),target:"_blank",class:"mu"},"📎 "+a.nome),h("button",{class:"b sm",onclick:async()=>{if(!confirm("Remover este arquivo?"))return;await api("DELETE","/api/financas/anexo/"+l.id+"/"+a.id);fnRender()}},"×")))),
+  h("div",{class:"row"},l.sugestao?h("button",{class:"b sm p",onclick:()=>fnSug(l)},"Dividir"):null,h("button",{class:"b sm",title:"Guardar nota fiscal ou recibo",onclick:()=>fnAnexar(l)},"📎 Nota"),h("button",{class:"b sm",onclick:async()=>{if(!confirm("Apagar este lançamento?"))return;await api("DELETE","/api/financas/lancamento/"+l.id);fnRender()}},"Apagar")))):[h("div",{class:"mu"},"Nenhum lançamento neste período.")]));
  $("fn-metas").replaceChildren(...(r.metas.length?r.metas.map(m=>h("div",{style:"margin:8px 0"},h("div",{class:"row",style:"justify-content:space-between"},h("b",null,m.nome),h("span",{class:"mu"},brl(m.guardado)+" de "+brl(m.alvo)+" · falta "+brl(m.falta)+(m.prazo?" · até "+fdata(m.prazo):""))),
   h("div",{style:"height:10px;border-radius:9px;background:var(--ac2);overflow:hidden;margin:4px 0"},h("div",{style:"height:100%;width:"+m.pct+"%;background:linear-gradient(90deg,var(--ac),var(--gold))"})),
   h("button",{class:"b sm",onclick:async()=>{if(!confirm("Remover a meta? O valor guardado vai para a reserva."))return;await api("DELETE","/api/financas/meta/"+m.id);fnRender()}},"Remover"))):[h("div",{class:"mu"},"Você ainda não criou metas.")]));
@@ -942,7 +962,45 @@ function fnSug(l){const s=l.sugestao,box=$("fn-sug");box.hidden=false;
  box.replaceChildren(h("div",{class:"warn"},h("b",null,"Divisão sugerida para "+brl(l.valor)),h("div",{class:"mu"},"Primeiro o imposto, depois o resto. Mude os percentuais em Ajustes financeiros."),lin("Imposto (separe agora)",s.imposto),lin("Reserva de emergência",s.reserva),lin("Contas do mês",s.contas),lin("Investir",s.investir),lin("Metas",s.metas),lin("Lazer",s.lazer),
   h("div",{class:"row",style:"margin-top:8px"},h("button",{class:"b p sm",onclick:async()=>{try{await api("POST","/api/financas/lancamento/"+l.id+"/aplicar",{});box.hidden=true;toast("Guardado: imposto, reserva, investimento e metas");fnRender()}catch(e){toast(e.message)}}},"Aplicar e guardar"),h("button",{class:"b sm",onclick:()=>{box.hidden=true}},"Depois"))));box.scrollIntoView({behavior:"smooth",block:"nearest"})}
 async function fnAsk(){const q=$("fn-q").value.trim();if(!q)return;{const m=await escopoMsg(q,"financas");if(m){$("fn-ans").textContent=m;return}}$("fn-ans").textContent="Pensando…";$("fn-ask").disabled=true;try{$("fn-ans").textContent=(await api("POST","/api/financas/ia",{pergunta:q})).resposta}catch(e){$("fn-ans").textContent="";toast(e.message)}$("fn-ask").disabled=false}
-function fnBind(){
+
+// ---- fluxo de caixa, calculadora, anotar com IA e notas fiscais ----
+function isoLocal(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function fxPeriodo(p){const n=new Date(),a=new Date(n);let d=new Date(n);if(p==="sem")d.setDate(n.getDate()-6);else if(p==="mes")d=new Date(n.getFullYear(),n.getMonth(),1);else if(p==="ant"){d=new Date(n.getFullYear(),n.getMonth()-1,1);a.setTime(new Date(n.getFullYear(),n.getMonth(),0).getTime())}else if(p==="ano")d=new Date(n.getFullYear(),0,1);$("fx-de").value=isoLocal(d);$("fx-ate").value=isoLocal(a);fxRender()}
+function fxQs(){return "de="+$("fx-de").value+"&ate="+$("fx-ate").value+"&conta="+FNCONTA}
+async function fxRender(){if(!$("fx-de").value)return;let x;try{x=await api("GET","/api/financas/fluxo?"+fxQs())}catch(e){toast(e.message);return}
+ const c=(t,v,cl)=>h("div",{class:"card",style:"margin:0"},h("div",{class:"mu"},t),h("b",{style:cl?"color:var(--"+cl+")":""},brl(v)));
+ $("fx-cards").replaceChildren(c("Saldo inicial",x.saldoInicial),c("Entrou",x.entradas,"ac"),c("Saiu",x.saidas,"q"),c("Saldo final",x.saldoFinal));
+ $("fx-dias").replaceChildren(...(x.dias.length?x.dias.map(d=>h("div",{class:"row",style:"justify-content:space-between;margin:3px 0"},h("span",{class:"mu"},fdata(d.data)),h("span",null,h("span",{style:"color:var(--ac)"},"+"+brl(d.entrou)),"  ",h("span",{style:"color:var(--q)"},"−"+brl(d.saiu)),"  ",h("b",null,brl(d.saldo))))):[h("div",{class:"mu"},"Sem lançamentos neste período.")]))}
+function fxClock(){const e=$("fn-clock");if(e)e.textContent=new Date().toLocaleString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"});const r=$("fx-rel");if(r)r.textContent=e?e.textContent:""}
+setInterval(fxClock,15000);
+// calculadora: avalia a expressão sem eval (só números e + − × ÷ ( ) %)
+function calcAvalia(s){const t=s.replace(/×/g,"*").replace(/÷/g,"/").replace(/−/g,"-").replace(/,/g,".").replace(/\s+/g,"");if(!/^[0-9+\-*/().%]+$/.test(t))throw 0;let i=0;
+ const pk=()=>t[i],num=()=>{let m=/^\d*\.?\d+/.exec(t.slice(i));if(!m)throw 0;i+=m[0].length;let v=parseFloat(m[0]);while(pk()==="%"){i++;v/=100}return v},
+ fat=()=>{if(pk()==="-"){i++;return-fat()}if(pk()==="+"){i++;return fat()}if(pk()==="("){i++;const v=exp();if(pk()!==")")throw 0;i++;let r=v;while(pk()==="%"){i++;r/=100}return r}return num()},
+ ter=()=>{let v=fat();while(pk()==="*"||pk()==="/"){const o=t[i++],b=fat();v=o==="*"?v*b:v/b}return v},
+ exp=()=>{let v=ter();while(pk()==="+"||pk()==="-"){const o=t[i++],b=ter();v=o==="+"?v+b:v-b}return v};
+ const r=exp();if(i!==t.length||!Number.isFinite(r))throw 0;return Math.round(r*1e8)/1e8}
+function calcInit(){if($("cal-k").children.length)return;let ex="";const tela=()=>{$("cal-v").value=ex||"0"};
+ const tec=["C","(",")","÷","7","8","9","×","4","5","6","−","1","2","3","+","0",",","%","="];
+ $("cal-k").replaceChildren(...tec.map(k=>h("button",{class:"b"+(k==="="?" p":""),type:"button",onclick:()=>{$("cal-e").textContent="";
+  if(k==="C"){ex="";tela();return}
+  if(k==="="){try{const r=calcAvalia(ex||"0");ex=String(r).replace(".",",");tela()}catch(e){$("cal-e").textContent="Conta inválida"}return}
+  ex+=k;tela()}},k)));
+ $("cal-lanc").onclick=()=>{let v;try{v=calcAvalia(ex||"0")}catch(e){return toast("Termine a conta primeiro (=)")}$("fn-valor").value=String(v).replace(".",",");$("fn-valor").scrollIntoView({behavior:"smooth",block:"center"});toast("Valor passado para o lançamento")};
+ const cm=()=>{const v=Number(String($("cm-v").value).replace(",",".")),p=Number(String($("cm-p").value).replace(",","."));$("cm-r").textContent=v>0&&p>0?"Comissão: "+brl(v*p/100):""};$("cm-v").oninput=cm;$("cm-p").oninput=cm}
+function fxBind(){calcInit();fxClock();
+ for(const b of document.querySelectorAll("[data-p]"))b.onclick=()=>fxPeriodo(b.dataset.p);
+ $("fx-de").onchange=$("fx-ate").onchange=fxRender;
+ $("fx-print").onclick=()=>window.open("/financas-relatorio?t="+encodeURIComponent(TOKEN)+"&"+fxQs(),"_blank");
+ $("fx-csv").onclick=()=>{const a=document.createElement("a");a.href="/financas-fluxo.csv?t="+encodeURIComponent(TOKEN)+"&"+fxQs();document.body.append(a);a.click();a.remove()};
+ $("fx-ia").onclick=async()=>{$("fx-ans").textContent="Analisando...";try{const j=await api("POST","/api/financas/ia",{pergunta:"Faça o relatório final deste período: o que entrou, o que saiu, onde mais gastei e 3 dicas práticas.",de:$("fx-de").value,ate:$("fx-ate").value});$("fx-ans").textContent=j.resposta}catch(e){$("fx-ans").textContent=e.message}};
+ $("fx-anotar").onclick=async()=>{const t=$("fx-txt").value.trim();if(!t)return;{const m=await escopoMsg(t,"financas");if(m){$("fx-res").textContent=m;return}}$("fx-anotar").disabled=true;$("fx-res").textContent="Anotando...";
+  try{const j=await api("POST","/api/financas/anotar",{texto:t});$("fx-txt").value="";$("fx-res").replaceChildren(h("b",null,"Anotei "+j.anotados.length+":"),...j.anotados.map(l=>h("div",null,(l.tipo==="saida"?"− ":"+ ")+brl(l.valor)+" · "+fdata(l.data)+" · "+(FCAT[l.categoria]||l.categoria)+(l.descricao?" · "+l.descricao:""))),h("div",{class:"mu"},"Errou algo? Apague na lista de lançamentos abaixo."));fnRender()}catch(e){$("fx-res").textContent=e.message}$("fx-anotar").disabled=false};
+ if(!$("fx-de").value)fxPeriodo("mes")}
+function arqBase64(f){return new Promise((ok,er)=>{const r=new FileReader();r.onerror=()=>er(new Error("Não consegui ler o arquivo"));r.onload=()=>ok(String(r.result).split(",")[1]);r.readAsDataURL(f)})}
+function fnAnexar(l){const i=document.createElement("input");i.type="file";i.accept=".pdf,.jpg,.jpeg,.png,.webp,.xml,.txt,image/*";i.onchange=async()=>{const f=i.files[0];if(!f)return;if(f.size>8*1024*1024)return toast("Arquivo grande demais (máximo 8 MB)");try{await api("POST","/api/financas/anexo",{lancId:l.id,nome:f.name,dados:await arqBase64(f)});toast("Arquivo guardado");fnRender()}catch(e){toast(e.message)}};i.click()}
+
+function fnBind(){fxBind();
  $("fn-mes").onchange=fnRender;$("fn-tipo").onchange=fnCats;
  $("fn-imv").onchange=()=>{const i=FN.imoveis.find(x=>x.id===$("fn-imv").value);if(i){$("fn-valor").value=String(i.nossa).replace(".",",");$("fn-cat").value="comissao";$("fn-desc").value="Comissão: "+i.titulo}};
  $("fn-salvar").onclick=async()=>{try{const j=await api("POST","/api/financas/lancamento",{tipo:$("fn-tipo").value,conta:$("fn-conta").value,valor:$("fn-valor").value,categoria:$("fn-cat").value,data:$("fn-data").value,descricao:$("fn-desc").value,imovelId:$("fn-imv").value});$("fn-valor").value="";$("fn-desc").value="";await fnRender();toast("Lançado");if(j.lancamento.sugestao&&j.lancamento.comissao)fnSug(j.lancamento)}catch(e){toast(e.message)}};

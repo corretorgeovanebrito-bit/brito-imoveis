@@ -51,6 +51,8 @@ function fakeFetch(url, opts) {
     else if (msg.startsWith('publica')) text = JSON.stringify({ resposta: 'Vou publicar.', consultas: [], propostas: [{ ferramenta: 'publicar_facebook', args: { imovelId: msg.split(' ')[1], texto: 'Sítio lindo', comFotos: false }, descricao: 'Publicar no Facebook' }] });
     else if (msg.startsWith('cadastra')) text = JSON.stringify({ resposta: 'Cadastrando.', consultas: [], propostas: [{ ferramenta: 'cadastrar_pessoa', args: { nome: 'Pessoa da IA', tipo: 'quer_comprar', imovel: 'casa', cidade: 'Guaranésia MG' }, descricao: 'Cadastrar' }, { ferramenta: 'apagar_tudo', args: {}, descricao: 'x' }] });
     else text = JSON.stringify({ resposta: 'Não entendi.', consultas: [], propostas: [] });
+  } else if (p.includes('Extraia TODOS os lançamentos financeiros')) {
+    text = JSON.stringify({ lancamentos: [{ tipo: 'entrada', valor: 3500, data: '2026-03-10', categoria: 'comissao', descricao: 'Venda', conta: 'empresa' }, { tipo: 'saida', valor: 180, data: '2026-03-09', categoria: 'combustivel', descricao: 'Gasolina', conta: 'empresa' }, { tipo: 'saida', valor: 90, data: '2026-03-09', categoria: 'alimentacao', descricao: 'Mercado', conta: 'pessoal' }] });
   } else if (p.includes('educador financeiro')) {
     text = 'FIN: ' + (p.includes('"reserva"') ? 'com dados' : 'sem dados') + (p.includes('NÃO recomende') ? ' regras' : '');
   } else if (p.includes('PUBLICAÇÕES PÚBLICAS')) {
@@ -501,6 +503,31 @@ function fakeFetch(url, opts) {
     // registro das tentativas
     const lg = (await call('GET', '/api/escopo/log')).j.bloqueios;
     assert.ok(lg.length >= proibidos.length + burlas.length && lg[0].trecho && lg[0].motivo, 'tentativas registradas');
+  }
+
+  // ---- fluxo de caixa, anotar com IA, notas fiscais ----
+  {
+    const ia = await call('POST', '/api/financas/anotar', { texto: 'recebi 3500 de comissão, gastei 180 de gasolina e 90 de mercado' });
+    assert.strictEqual(ia.status, 200); assert.strictEqual(ia.j.anotados.length, 3); assert.ok(/^\d{2}:\d{2}$/.test(ia.j.anotados[0].hora), 'hora do computador');
+    assert.strictEqual((await call('POST', '/api/financas/anotar', { texto: 'notícias de política' })).status, 400);
+    const fx = (await call('GET', '/api/financas/fluxo?de=2026-03-01&ate=2026-03-31&conta=todas')).j;
+    assert.strictEqual(fx.entradas, 3500); assert.strictEqual(fx.saidas, 270); assert.strictEqual(fx.saldoFinal, 3230);
+    assert.strictEqual(fx.dias.length, 2); assert.strictEqual(fx.dias[0].data, '2026-03-09'); assert.strictEqual(fx.dias[0].saldo, -270); assert.strictEqual(fx.dias[1].saldo, 3230);
+    const dep = (await call('GET', '/api/financas/fluxo?de=2026-03-10&ate=2026-03-31&conta=todas')).j; assert.strictEqual(dep.saldoInicial, -270); assert.strictEqual(dep.saldoFinal, 3230);
+    const emp = (await call('GET', '/api/financas/fluxo?de=2026-03-01&ate=2026-03-31&conta=empresa')).j; assert.strictEqual(emp.saidas, 180);
+    const lid = ia.j.anotados[0].id; const b64 = Buffer.from('%PDF-1.4 recibo teste').toString('base64');
+    assert.strictEqual((await call('POST', '/api/financas/anexo', { lancId: lid, nome: 'virus.exe', dados: b64 })).status, 400);
+    const an = await call('POST', '/api/financas/anexo', { lancId: lid, nome: 'nota.pdf', dados: b64 }); assert.strictEqual(an.status, 200);
+    const base = 'http://127.0.0.1:' + port;
+    const ar = await fetch(base + '/financas-arquivo/' + lid + '/' + an.j.anexo.id + '?t=' + store.token); assert.strictEqual(ar.status, 200); assert.ok((await ar.text()).includes('recibo teste'));
+    assert.strictEqual((await fetch(base + '/financas-arquivo/' + lid + '/' + an.j.anexo.id + '?t=x')).status, 401);
+    assert.strictEqual((await fetch(base + '/financas-arquivo/' + lid + '/..%2F..%2Fdados.json?t=' + store.token)).status, 404);
+    const csv = await (await fetch(base + '/financas-fluxo.csv?t=' + store.token + '&de=2026-03-01&ate=2026-03-31')).text(); assert.ok(csv.includes('Gasolina') && csv.includes('3500,00'));
+    const rel = await (await fetch(base + '/financas-relatorio?t=' + store.token + '&de=2026-03-01&ate=2026-03-31')).text(); assert.ok(rel.includes('Fluxo de caixa') && rel.includes('3.230,00'));
+    assert.strictEqual((await fetch(base + '/financas-relatorio?t=x')).status, 401);
+    assert.strictEqual((await call('DELETE', '/api/financas/anexo/' + lid + '/' + an.j.anexo.id)).j.ok, true);
+    assert.strictEqual((await fetch(base + '/financas-arquivo/' + lid + '/' + an.j.anexo.id + '?t=' + store.token)).status, 404);
+    const ctx = (await call('POST', '/api/financas/ia', { pergunta: 'resumo do período', de: '2026-03-01', ate: '2026-03-31' })).status; assert.strictEqual(ctx, 200);
   }
 
   // ---- extensão do Claude Desktop (.mcpb) ----

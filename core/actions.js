@@ -532,6 +532,21 @@ ${obs.length ? 'Resultados das consultas já feitas:\n' + obs.map((o) => `${o.fe
     return new Agenda(this.store).save(j);
   }
 
+  // o corretor fala (ou escreve) "recebi 5 mil de comissão, gastei 200 de gasolina ontem" e a IA lança no caixa
+  async financasAnotar(texto, fin) {
+    this.escopo.exigir(texto, 'financas', 'finanças');
+    const t = String(texto || '').trim().slice(0, 800);
+    if (!t) throw new Error('Diga o que entrou ou saiu. Ex.: "recebi 3500 de comissão hoje e gastei 180 de gasolina ontem".');
+    const { hoje, CATEGORIAS } = require('./financas');
+    const d = new Date(); const dia = d.toLocaleDateString('pt-BR', { weekday: 'long' });
+    const j = await this.ai.askJson(`Hoje é ${hoje()} (${dia}), pelo relógio do computador. Extraia TODOS os lançamentos financeiros do texto de um corretor de imóveis. Responda só JSON: {"lancamentos":[{"tipo":"entrada"|"saida","valor":número em reais,"data":"AAAA-MM-DD","categoria":"...","descricao":"curta","conta":"empresa"|"pessoal"}]}.
+Categorias de entrada: ${CATEGORIAS.entrada.join(', ')}. Categorias de saída: ${CATEGORIAS.saida.join(', ')}. "5 mil" = 5000. Sem data dita = hoje; "ontem", "anteontem", "sexta" = a data certa. Gasto pessoal (mercado, farmácia, lazer) = conta "pessoal"; do trabalho (gasolina da visita, anúncio, CRECI, comissão) = "empresa". Se não houver valor claro, não invente: devolva lista vazia.
+TEXTO: ${t}`, { quick: true, maxTokens: 700 });
+    const lista = j && Array.isArray(j.lancamentos) ? j.lancamentos.slice(0, 12) : [];
+    if (!lista.length) throw new Error('Não achei valores nesse texto. Diga, por exemplo: "recebi 3500 de comissão hoje".');
+    return { anotados: lista.map((x) => fin.add(x)) };
+  }
+
   async financasIA(pergunta, ctx) {
     this.escopo.exigir(pergunta, 'financas', 'finanças');
     const q = String(pergunta || '').trim().slice(0, 600);
