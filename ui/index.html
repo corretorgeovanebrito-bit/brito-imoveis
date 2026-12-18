@@ -881,7 +881,7 @@ function asProposta(p){const box=h("div",{style:"margin-top:8px;padding:10px;bor
   h("button",{class:"b p sm",onclick:async e=>{e.target.disabled=true;try{mostrar(await api("POST","/api/assistente/executar",{id:p.id}))}catch(x){box.replaceChildren(h("div",null,"⚠️ "+x.message))}}},"Permitir"),
   h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/assistente/ignorar",{id:p.id});box.replaceChildren(h("div",{class:"mu"},"Ignorado."))}},"Ignorar")));return box}
 async function escopoMsg(t,ctx){try{const j=await api("POST","/api/escopo/verificar",{texto:t,contexto:ctx||"livre"});return j.ok?"":j.mensagem}catch(e){return""}}
-async function asEnviar(t){t=(t||$("as-txt").value).trim();if(!t)return;$("as-txt").value="";$("as-sug").hidden=true;const chat=$("as-chat");chat.append(asBolha("eu",t));{const m=await escopoMsg(t,"livre");if(m){chat.append(asBolha("ia",m));chat.scrollTop=1e9;return}}const esp=asBolha("ia","Pensando...");chat.append(esp);chat.scrollTop=1e9;$("as-go").disabled=true;
+async function asEnviar(t){t=(t||$("as-txt").value).trim();if(!t)return;$("as-txt").value="";$("as-sug").hidden=true;const chat=$("as-chat");chat.append(asBolha("eu",t));const esp=asBolha("ia","Pensando...");chat.append(esp);chat.scrollTop=1e9;$("as-go").disabled=true;
  try{const j=await api("POST","/api/assistente",{mensagem:t,historico:ASH});ASH.push({papel:"eu",texto:t},{papel:"ia",texto:j.resposta});window.imobzinho&&window.imobzinho.falar&&window.imobzinho.falar(j.resposta);esp.replaceWith(asBolha("ia",j.resposta,...(j.propostas||[]).map(asProposta),...((j.acoes||[]).length?[h("div",null,...j.acoes.map(asAcao))]:[]),...(j.modo==="robo"?[h("div",{class:"mu",style:"font-size:12px;margin-top:6px"},"🤖 Gbizinho · modo simples (sem IA)")]:[])))}catch(e){esp.replaceWith(asBolha("ia","⚠️ "+e.message))}$("as-go").disabled=false;chat.scrollTop=1e9}
 
 const AIK={claude:"claudeKey",openai:"openaiKey",meta:"metaKey"},AINOME={claude:"Claude",openai:"ChatGPT",meta:"Muse"};
@@ -1493,12 +1493,13 @@ function renderResp(esp,j){esp.textContent=j.resposta||"";
   const ET={concluida:"✅ Concluída",concluida_parcialmente:"⚠️ Concluída em parte",nao_concluida:"❌ Não concluída",necessita_autorizacao:"🔐 Precisa da sua autorização"};
   if(j.estado&&ET[j.estado]){const e=document.createElement("div");e.className="mu";e.style.cssText="font-size:12px;margin-top:6px";e.textContent=ET[j.estado]+((j.passos||[]).length?" · "+j.passos.map(x=>(x.ok?"✓ ":"✗ ")+x.ferramenta.replace(/_/g," ")).join(", "):"");esp.append(e)}
   const pend=(j.propostas||[]).some(p=>p.estado==="pendente");estado(pend?"":"ok",2500);
+  if(j.resposta&&!j.erro){const fb=document.createElement("div");fb.style.cssText="margin-top:6px;display:flex;gap:6px";for(const[n,ic,tt]of[[5,"👍","Gostei"],[1,"👎","Não gostei"]]){const b=document.createElement("button");b.type="button";b.textContent=ic;b.title=tt;b.style.cssText="border:0;background:rgba(125,255,42,.1);border-radius:8px;padding:2px 8px;cursor:pointer;font-size:13px";b.onclick=async()=>{let c="";if(n===1)c=prompt("O que posso melhorar? (opcional)")||"";try{await api("POST","/api/feedback",{nota:n,comentario:c,resposta:j.resposta.slice(0,300)});fb.textContent=n===5?"Obrigado! 😊":"Anotado, vou melhorar.";}catch(e){toast(e.message)}};fb.append(b)}esp.append(fb)}
   imzIA();falar(j.resposta);
   if(!painel)MINI.classList.add("novo");MS.scrollTop=1e9}
 async function lerWeb(url){abrir();const esp=bolha("ia","Lendo o anúncio na internet…");estado("work");try{renderResp(esp,await api("POST","/api/robo/ler",{url}))}catch(e){esp.textContent="⚠️ "+e.message;estado("err",3000)}}
 async function enviar(t){t=(t||TX.value).trim();if(!t||ocupado)return;cancelarEnvio();pararFala();TX.value="";if(vzComando(t))return;bolha("eu",t);hist.push({p:"eu",t});gravar();
  ocupado=true;estado("work");const esp=bolha("ia","Trabalhando nisso…");
- try{const m=await escopoMsg(t,"livre");if(m){esp.textContent=m;hist.push({p:"ia",t:m});gravar();estado("err",3500);ocupado=false;return}
+ try{
   const j=await api("POST","/api/assistente",{mensagem:t,historico:hist.slice(-9,-1).map(x=>({papel:x.p,texto:x.t}))});
   renderResp(esp,j);
  }catch(e){esp.textContent="⚠️ Encontrei uma dificuldade: "+e.message+" Toque em enviar para tentar de novo.";estado("err",3500)}

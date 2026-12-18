@@ -243,6 +243,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       }
       if (m === 'DELETE' && p === '/api/aparencia/foto') { try { fs.unlinkSync(path.join(dataDir, 'perfil.jpg')); } catch (e) {} store.config.aparencia.foto = 0; store.save(); return json(res, 200, { ok: true }); }
       let mi;
+      if (m === 'POST' && p === '/api/feedback') { const b = await body(req); const d = store.data; d.feedback = d.feedback || []; d.feedback.unshift({ quando: new Date().toISOString(), nota: Number(b.nota) || 0, comentario: String(b.comentario || '').slice(0, 300), resposta: String(b.resposta || '').slice(0, 300) }); d.feedback.length = Math.min(d.feedback.length, 100); store.save({ semBackup: true }); return json(res, 200, { ok: true }); }
       if (m === 'GET' && p === '/api/memoria/status') return json(res, 200, { ...mem.avisarSeCheio(), config: mem.cfg, imoveisLista: store.data.imoveis.map((i) => ({ id: i.id, codigo: mem.codigo(i), titulo: i.titulo })) });
       if (m === 'POST' && p === '/api/memoria/config') { const b = await body(req); store.setConfig({ armazenamento: b.armazenamento || {}, backup: { externo: typeof b.externo === 'string' ? b.externo : undefined } }); return json(res, 200, mem.espaco()); }
       if (m === 'POST' && p === '/api/memoria/organizar') return json(res, 200, { imoveis: mem.organizarTodos() });
