@@ -205,7 +205,7 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
 <section id="t-ia" hidden>
  <div class="card" id="ai-card">
   <div class="row" style="justify-content:space-between;align-items:center"><b>Conectar a IA</b><span id="ai-st" class="tag" style="background:var(--q)">Não conectada</span></div>
-  <div class="mu" id="ai-msg" style="margin:6px 0">Para o assistente funcionar, cole aqui a chave da IA que você quer usar. A chave fica só neste computador. Você pega a chave no site da empresa da IA (console.anthropic.com para o Claude, platform.openai.com para o ChatGPT).</div>
+  <div class="mu" id="ai-msg" style="margin:6px 0">Opcional: para o Imobzinho ficar ainda mais esperto, cole aqui a chave da IA que você quer usar. A chave fica só neste computador. Você pega a chave no site da empresa da IA (console.anthropic.com para o Claude, platform.openai.com para o ChatGPT).</div>
   <div class="grid">
    <div><label for="ai-prov">Qual IA</label><select id="ai-prov"><option value="claude">Claude (Anthropic)</option><option value="openai">ChatGPT (OpenAI)</option><option value="meta">Muse (Meta)</option></select></div>
    <div><label for="ai-key">Chave da IA</label><input id="ai-key" type="password" autocomplete="off" placeholder="cole a chave aqui"></div>
@@ -216,11 +216,14 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
  <div class="card" id="as-card">
   <div class="row" style="justify-content:space-between;align-items:center"><b>Assistente</b>
    <label class="row" style="gap:6px;margin:0;font-size:12px">Ações do programa:<select id="as-modo"><option value="perguntar">Perguntar antes de tudo</option><option value="interno">Fazer sozinho o que é interno</option></select></label></div>
-  <div class="mu">Pergunte ou mande fazer qualquer coisa do programa. Eu proponho e você libera com um toque. O que vai para o público (publicar, responder comentário) ou gasta crédito de IA sempre pede a sua permissão.</div>
-  <div class="row" style="margin-top:8px;gap:8px"><button class="b sm" type="button" id="imz-toggle"></button><span class="mu" style="font-size:12px">O Imobzinho é o assistente que fica no canto da tela. Atalho: Alt + I.</span></div>
+  <div class="mu">Para conversar e mandar fazer as coisas, use o <b>Imobzinho</b> (o robozinho do canto da tela). Ele funciona sem IA. Se você conectar uma IA acima, ele fica ainda mais esperto. O que vai para o público (publicar, responder comentário) sempre pede a sua permissão.</div>
+  <div class="row" style="margin-top:10px;gap:8px"><button class="b p" type="button" id="imz-abrir2">Conversar com o Imobzinho</button><button class="b sm" type="button" id="imz-toggle"></button></div>
+  <div hidden><div class="mu">Pergunte ou mande fazer qualquer coisa do programa. Eu proponho e você libera com um toque. O que vai para o público (publicar, responder comentário) ou gasta crédito de IA sempre pede a sua permissão.</div>
+  <div class="row" style="margin-top:8px;gap:8px"><span class="mu" style="font-size:12px">O Imobzinho é o assistente que fica no canto da tela. Atalho: Alt + I.</span></div>
   <div id="as-chat" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow-y:auto"></div>
   <div class="row" id="as-sug" style="margin-top:8px;gap:6px;flex-wrap:wrap"></div>
   <div class="row" style="margin-top:8px;gap:8px;align-items:flex-end"><textarea id="as-txt" rows="2" style="flex:1;min-height:48px" placeholder="Ex.: quais compradores de sítio eu tenho? / marca visita amanhã às 9h com o João / publica o sítio da Dona Lúcia no Facebook"></textarea><button class="b" id="as-mic" type="button" title="Falar (microfone)" aria-label="Falar" style="padding:0 14px">🎤</button><button class="b p" id="as-go">Enviar</button></div>
+ </div>
  </div>
  <div class="card" hidden>
   <b>Dê um comando</b>
@@ -841,7 +844,7 @@ function aiBind(){if($("ai-save").onclick){aiStatus();return}
   try{const ai={provider:p};if(k)ai[AIK[p]]=k;await api("POST","/api/config",{ai});$("ai-key").value="";await load();$("ai-prov").value=p;aiStatus();$("ai-res").textContent="Conectado. Clique em Testar para confirmar que a chave funciona."}catch(e){toast(e.message)}};
  $("ai-test").onclick=async()=>{$("ai-res").textContent="Testando…";$("ai-test").disabled=true;try{await api("POST","/api/assistente",{mensagem:"responda apenas: ok"});$("ai-res").textContent="✓ A IA respondeu. Está funcionando."}catch(e){$("ai-res").textContent="Não funcionou: "+e.message}$("ai-test").disabled=false}}
 function asInit(){aiBind();if($("as-go").onclick)return;$("as-go").onclick=()=>asEnviar();$("as-txt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();asEnviar()}});
- $("as-mic").onclick=asMic;{const t=$("imz-toggle");const at=()=>{t.textContent=window.imobzinho.modo()==="oculto"?"Mostrar o Imobzinho":"Esconder o Imobzinho"};at();window.imobzinhoModo=at;t.onclick=()=>{window.imobzinho.modo()==="oculto"?window.imobzinho.mostrar():window.imobzinho.ocultar();at()}}
+ $("as-mic").onclick=asMic;{const ab=$("imz-abrir2");if(ab)ab.onclick=()=>window.imobzinho.abrir();const t=$("imz-toggle");const at=()=>{t.textContent=window.imobzinho.modo()==="oculto"?"Mostrar o Imobzinho":"Esconder o Imobzinho"};at();window.imobzinhoModo=at;t.onclick=()=>{window.imobzinho.modo()==="oculto"?window.imobzinho.mostrar():window.imobzinho.ocultar();at()}}
  $("as-sug").replaceChildren(...ASSUG.map(s=>h("button",{class:"b sm",onclick:()=>asEnviar(s)},s)));
  $("as-modo").onchange=async()=>{try{await api("POST","/api/config",{assistente:{modo:$("as-modo").value}});CFG.assistente={modo:$("as-modo").value};toast("Salvo")}catch(e){toast(e.message)}};
  if(!ASH.length)$("as-chat").append(asBolha("ia","Oi! Sou seu assistente. Posso consultar seus dados, cadastrar, agendar, montar contratos e preparar publicações. O que você precisa?"))}
