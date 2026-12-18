@@ -585,6 +585,12 @@ function fakeFetch(url, opts) {
     r = await rb('agenda de amanhã'); assert.ok(sr.act._ctr, 'rascunho guardado ao mudar de assunto');
     r = await rb('gerar assim mesmo'); const ac = r.j.acoes.find((a) => a.contrato); assert.ok(ac && ac.tab === 'ctr' && ac.auto && ac.contrato.modelo === 'compra_venda' && Object.values(ac.contrato.dados).includes('casado')); assert.strictEqual(sr.act._ctr, null);
     r = await rb('quero fazer um contrato'); assert.ok(/Qual contrato/.test(r.j.resposta));
+    // erros de digitação/fala: o robozinho corrige e grava certo
+    r = await rb('cadastra maria aparecida quer comprar situo em guaxupe 35 98888-2222 ate 400 mil'); assert.strictEqual(r.j.propostas[0].estado, 'feito', JSON.stringify(r.j));
+    { const m = sr.store.records.find((x) => x.nome === 'Maria Aparecida'); assert.ok(m && m.imovel === 'sitio' && /Guaxup/.test(m.cidade || ''), JSON.stringify(m)); }
+    r = await rb('marka vizita amanha as 10h com maria'); assert.strictEqual(r.j.propostas[0].estado, 'feito');
+    r = await rb('gastei 90 de gazolina'); assert.strictEqual(r.j.propostas[0].estado, 'feito');
+    assert.strictEqual(require('../core/corrigir').corrigir('pesquiza chacara em muzanbinho'), 'pesquisa chácara em Muzambinho');
     // publicar sempre pede permissão
     r = await rb('publica o sítio de Guaxupé no Facebook'); assert.strictEqual(r.j.propostas[0].estado, 'pendente'); assert.strictEqual(r.j.propostas[0].tipo, 'externo'); assert.ok(!/comiss/i.test(r.j.resposta.split('\n\n')[1] || ''));
     // limites continuam valendo para o robozinho

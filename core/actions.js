@@ -467,12 +467,14 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
   }
 
   temIA() { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey' }[a.provider]; return !!(k && a[k]); }
-  async robo(mensagem) { if (!(this._ctr && !require('./robo_contrato').ehContrato(mensagem))) this.escopo.exigirComando(mensagem, 'robozinho'); const r = await new (require('./robo').Robo)(this).responder(String(mensagem || '').slice(0, 1500)); delete r._orig; if (!r.ajuda && r.acoes && r.acoes[0] && r.acoes[0].tab) r.acoes[0].auto = true; delete r.ajuda; return r; }
+  corrige(mensagem) { try { const nomes = (this.store.records || []).map((r) => r.nome).concat((this.store.data && this.store.data.imoveis || []).map((i) => (i.proprietario || {}).nome)); return require('./corrigir').corrigir(mensagem, nomes); } catch (e) { return String(mensagem || ''); } }
+  async robo(mensagem) { mensagem = this.corrige(mensagem); if (!(this._ctr && !require('./robo_contrato').ehContrato(mensagem))) this.escopo.exigirComando(mensagem, 'robozinho'); const r = await new (require('./robo').Robo)(this).responder(String(mensagem || '').slice(0, 1500)); delete r._orig; if (!r.ajuda && r.acoes && r.acoes[0] && r.acoes[0].tab) r.acoes[0].auto = true; delete r.ajuda; return r; }
 
   async assistente({ mensagem, historico }) {
+    const corr = this.corrige(mensagem);
     const RCt = require('./robo_contrato');
-    if (this._ctr || RCt.ehContrato(mensagem)) return this.robo(mensagem); // contrato assistido (com ou sem IA)
-    this.escopo.exigirComando(mensagem, 'assistente');
+    if (this._ctr || RCt.ehContrato(corr)) return this.robo(mensagem); // contrato assistido (com ou sem IA)
+    this.escopo.exigirComando(corr, 'assistente');
     const msg = String(mensagem || '').trim().slice(0, 3000);
     if (!msg) throw new Error('Escreva a mensagem.');
     if (!this.temIA()) return this.robo(msg); // sem IA conectada: robozinho
