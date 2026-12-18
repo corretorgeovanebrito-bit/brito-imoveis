@@ -27,7 +27,9 @@ function limpaBing(u) { // links do Bing vêm embrulhados (ck/a?u=a1<base64>)
   try { const x = new URL(u); if (/bing\.com$/.test(x.hostname) && x.pathname.startsWith('/ck/')) { const v = x.searchParams.get('u') || ''; if (/^a1/.test(v)) return Buffer.from(v.slice(2).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'); } } catch (e) {}
   return u;
 }
-async function buscar(fetchImpl, consulta, max = 6, nav) {
+const RUIM = /(dicio\.com|dicionario|dicionário|wiktionary|significado|priberam|michaelis|linguee|reverso|translate|tradutor|conjuga)/i;
+async function buscar(fetchImpl, consulta, max = 6, nav) { const r = await _buscar0(fetchImpl, consulta, max + 6, nav); const b = r.filter((x) => !RUIM.test(x.url + ' ' + x.titulo)); if (!b.length && r.length) throw new Error('Os resultados não eram de imóveis.'); return b.slice(0, max); }
+async function _buscar0(fetchImpl, consulta, max = 6, nav) {
   let ultimo = '';
   if (nav && typeof nav.buscar === 'function') { // navegador de verdade (o mesmo do programa): funciona como você pesquisando
     try {

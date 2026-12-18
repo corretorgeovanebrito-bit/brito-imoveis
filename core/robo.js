@@ -49,7 +49,13 @@ function iso(d, h, mi) { const off = -d.getTimezoneOffset(), sg = off >= 0 ? '+'
 const precoDe = (t) => { const m = /(?:por|valor|preco|pre[cç]o|at[eé]|r\$)\s*(?:de\s+)?(?:r\$\s*)?(\d[\d.,]*\s*(?:mil\b|milh\w+|k\b)|\d{1,3}(?:\.\d{3})+(?:,\d{2})?|\d{4,}(?:,\d{2})?)/i.exec(String(t)); return m ? valor(m[1]) : null; };
 const NOME_IMV = { sitio: 'Sítio', fazenda: 'Fazenda', chacara: 'Chácara', casa: 'Casa', apartamento: 'Apartamento', terreno: 'Terreno', comercial: 'Imóvel comercial' };
 const imovelDe = (s) => { const x = n(s); for (const [k, v] of IMV) if (new RegExp('\\b' + k + 's?\\b').test(x)) return v; return ''; };
-const cidadeDe = (t) => { const m = /\bem\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ÿ]+(?:\s+(?:d[aeo]s?\s+)?[A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ÿ]+){0,2})(?:\s*[-/,]?\s*([A-Z]{2})\b)?/.exec(t); return m ? (m[1] + (m[2] ? ' ' + m[2] : '')).trim() : ''; };
+const cidadeDe = (t) => { const m = /\b(?:em|na regi[ãa]o d[eao]|regi[ãa]o d[eao]|perto d[eao]|na cidade d[eao]|cidade d[eao])\s+([A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ÿ]+(?:\s+(?:d[aeo]s?\s+)?[A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ÿ]+){0,2})(?:\s*[-/,]?\s*([A-Z]{2})\b)?/.exec(t); return m ? (m[1] + (m[2] ? ' ' + m[2] : '')).trim() : ''; };
+const consultaWeb = (orig, s, tipo, imovel, cidade) => { // texto que uma pessoa digitaria no Google
+  const alug = /alugar|aluguel|inquilino/.test(s); const pr = /ate\s+(?:r\$\s*)?([\d.,]+)\s*(mil|milhao|milhoes|mi\b)?/.exec(s);
+  let preco = ''; if (pr) { const un = /milh|^mi$/.test(pr[2] || '') ? 'milhões' : (pr[2] ? 'mil' : ''); preco = 'até R$ ' + pr[1] + (un ? ' ' + un : ''); }
+  const ti = imovel && imovel !== 'qualquer' ? imovel : 'imóvel';
+  return [ti, alug ? 'para alugar' : 'à venda', cidade || '', cidade ? '' : (/minas/.test(s) ? 'Minas Gerais' : ''), preco].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+};
 const telDe = (t) => { const m = /(\(?\d{2}\)?\s?9?\d{4}[-\s]?\d{4})/.exec(t); return m ? m[1].trim() : ''; };
 const tipoNeg = (s) => /oferece aluguel|aluga (a |o |um |uma )?(casa|apart|sitio|imovel)|tem (casa|apartamento|imovel) (para|pra) alugar/.test(s) ? 'oferece_aluguel' : /avali/.test(s) ? 'quer_avaliar' : /(quer|querendo|deseja|procura|busca) alugar|inquilino|para alugar/.test(s) ? 'quer_alugar' : /vender|vendedor|vende\b|quer vender|a venda/.test(s) ? 'quer_vender' : /comprar|comprador|compra\b|procura|interessado em/.test(s) ? 'quer_comprar' : '';
 const TIPOTXT = { quer_comprar: 'quer comprar', quer_vender: 'quer vender', quer_alugar: 'quer alugar', oferece_aluguel: 'oferece aluguel', quer_avaliar: 'quer avaliar' };
@@ -172,7 +178,7 @@ class Robo {
       const tipo = tipoNeg(s) || (has(/\b(a venda|venda)\b/) ? 'quer_vender' : 'quer_comprar');
       const cidade = cidadeDe(orig); const r = await this._ler('links_de_busca', { tipo: has(/\b(a venda|venda|vendendo)\b/) ? 'quer_vender' : tipo, imovel: imovelDe(s) || 'qualquer', cidade });
       let web = [], webErro = '';
-      { const w = await this._web(r.consulta + ' imóvel', 5); web = w.web; webErro = w.erro; }
+      { const w = await this._web(consultaWeb(orig, s, tipo, imovelDe(s) || '', cidade), 6); web = w.web; webErro = w.erro; }
       for (const w of web) out.acoes.push({ texto: '🔎 ' + w.titulo.slice(0, 60), url: w.url }), out.acoes.push({ texto: '📥 Ler e cadastrar', ler: w.url });
       out.web = web;
       out.acoes.push({ texto: 'Abrir a Busca', tab: 'scan', auto: true, busca: { tipo: has(/\b(a venda|venda|vendendo)\b/) ? 'quer_vender' : tipo, imovel: imovelDe(s) || '', cidade } });
