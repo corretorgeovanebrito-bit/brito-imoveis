@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="bm-token" content="__BM_TOKEN__">
-<title>GB IMOB</title>
+<title>GBI IMOB</title>
 <style>
 :root{--bg:#f7f4ef;--card:#fff;--tx:#17301c;--mu:#6b7468;--bd:#e6e0d4;--ac:#1f5a2e;--ac2:#eef3e6;--gold:#b8862e;--q:#c2410c;--b:#a16207;--m:#475569;--i:#6b7280;--sh:0 1px 2px rgba(23,48,28,.06),0 6px 18px rgba(23,48,28,.06)}
 
@@ -98,7 +98,7 @@ input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(
  main{padding:16px 14px 60px}
 }
 
-/* ===== GB IMOB: tema escuro moderno ===== */
+/* ===== GBI IMOB: tema escuro moderno ===== */
 :root{--bg:#06130c;--card:#0d2016;--card2:#12291c;--tx:#eaf3ec;--mu:#8fa597;--bd:#1d3828;--ac:#2f8a4a;--ac2:#13301f;--gold:#d4a64a;--q:#fb923c;--b:#facc15;--m:#94a3b8;--i:#9ca3af;--sh:0 10px 30px rgba(0,0,0,.35);--r:18px}
 html[data-tema=claro]{--bg:#f3f1ea;--card:#fff;--card2:#f7f5ee;--tx:#17301c;--mu:#6b7468;--bd:#e3ddcf;--ac:#1f5a2e;--ac2:#eef3e6;--gold:#b8862e;--q:#c2410c;--b:#a16207;--m:#475569;--i:#6b7280;--sh:0 1px 2px rgba(20,30,22,.05),0 8px 24px rgba(20,30,22,.07)}
 body{background:radial-gradient(900px 520px at 8% -8%,rgba(212,166,74,.13),transparent 60%),radial-gradient(1000px 620px at 100% 0,rgba(47,138,74,.20),transparent 60%),var(--bg);background-attachment:fixed;color:var(--tx)}
@@ -155,15 +155,15 @@ select option{background:var(--card);color:var(--tx)}
 </style>
 </head>
 <body>
-<div id="splash"><div class="sp-logo"><img src="/logo.png" alt="GB IMOB"></div><p>Gestão imobiliária completa.</p></div>
+<div id="splash"><div class="sp-logo"><img src="/logo.png" alt="GBI IMOB"></div><p>Gestão imobiliária completa.</p></div>
 <div class="app">
 <aside class="side">
- <div class="brand"><img id="hd-img" src="/logo.png" alt="GB IMOB"></div>
+ <div class="brand"><img id="hd-img" src="/logo.png" alt="GBI IMOB"></div>
  <nav id="tabs"></nav>
  <div class="sidefoot"><span id="ver"></span><br>Desenvolvido por GBI Solutions</div>
 </aside>
 <main>
-<header class="top"><div class="pill" id="top-tit">GB IMOB</div><button class="user" id="us-btn" title="Meu perfil"><span class="av" id="us-av"></span><span class="ut"><b id="us-nome">Meu perfil</b><small id="us-func">Administrador</small></span><span class="chev">›</span></button></header>
+<header class="top"><div class="pill" id="top-tit">GBI IMOB</div><button class="user" id="us-btn" title="Meu perfil"><span class="av" id="us-av"></span><span class="ut"><b id="us-nome">Meu perfil</b><small id="us-func">Administrador</small></span><span class="chev">›</span></button></header>
 <div id="banner"></div>
 
 <section id="t-lic" hidden>
@@ -550,10 +550,10 @@ select option{background:var(--card);color:var(--tx)}
   <div class="row" style="margin-top:6px"><button class="b" id="c-mcpcopy">Copiar</button></div>
  </div>
 <div class="card sobre">
-  <div class="sb-logo"><img src="/logo.png" alt="GB IMOB"></div>
-  <b>Sobre o GB IMOB</b>
+  <div class="sb-logo"><img src="/logo.png" alt="GBI IMOB"></div>
+  <b>Sobre o GBI IMOB</b>
   <p class="sb-lema">Gestão imobiliária completa. Um produto da GBI Solutions.</p>
-  <p>O GB IMOB é um software de gestão para corretores e imobiliárias. Ele reúne em um só lugar o atendimento de clientes, a carteira de imóveis, contratos, agenda, divulgação nas redes sociais e controle financeiro, com uma IA que trabalha junto com você.</p>
+  <p>O GBI IMOB é um software de gestão para corretores e imobiliárias. Ele reúne em um só lugar o atendimento de clientes, a carteira de imóveis, contratos, agenda, divulgação nas redes sociais e controle financeiro, com uma IA que trabalha junto com você.</p>
   <p>O objetivo é tornar o dia a dia mais prático, intuitivo e organizado, para você gastar menos tempo com burocracia e mais tempo fechando negócio.</p>
   <hr class="sep">
   <div class="sb-logo" style="max-width:340px"><img src="/gbi.png" alt="GBI"></div>
@@ -745,7 +745,7 @@ aplicarTema(temaAtual());
 function aplicarAparencia(a,nomePadrao){a=a||{};const r=document.documentElement.style;
  if(a.cor){r.setProperty("--ac",a.cor);r.setProperty("--ac2","color-mix(in srgb,"+a.cor+" 12%,var(--card))")}else{r.removeProperty("--ac");r.removeProperty("--ac2")}
  if(a.cor2)r.setProperty("--gold",a.cor2);else r.removeProperty("--gold");
- document.title="GB IMOB";const nm=a.nome||"Meu perfil";
+ document.title="GBI IMOB";const nm=a.nome||"Meu perfil";
  $("us-nome").textContent=nm;$("us-func").textContent=a.funcao||(typeof LIC!=="undefined"&&LIC.exigida&&!LIC.admin?"Parceiro":"Administrador");
  const av=$("us-av");if(a.foto){av.replaceChildren(h("img",{src:"/perfil.jpg?v="+a.foto,alt:""}));$("ap-prev").src="/perfil.jpg?v="+a.foto}else{av.textContent=nm.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"?";$("ap-prev").removeAttribute("src")}}
 function apBind(){if($("ap-save").onclick)return;
@@ -843,7 +843,7 @@ async function rdRender(){pbBind();$("pb-im").replaceChildren(...(await (async()
  $("rd-lista").replaceChildren(...(L.length?L.map(rdItem):[h("div",{class:"mu"},"Nada para responder agora. Use os botões acima para ler os comentários.")]))}
 let LIC={};
 function travar(st){let o=document.getElementById("lic-lock");if(!o){o=document.createElement("div");o.id="lic-lock";o.style.cssText="position:fixed;inset:0;z-index:99;background:var(--bg);display:grid;place-items:center;padding:20px";
- o.innerHTML='<div class="card" style="max-width:460px;width:100%"><div style="background:#06130c;border-radius:14px;padding:12px;margin-bottom:12px"><img src="/logo.png" alt="GB IMOB" style="width:100%;display:block"></div><b style="font-size:18px">Ativar o programa</b><div class="mu" id="lk-msg" style="margin:6px 0"></div><label>Código deste computador (envie ao administrador)</label><div class="row"><input id="lk-maq" readonly style="flex:1;font-family:monospace"><button class="b sm" id="lk-cp">Copiar</button></div><label style="margin-top:8px" for="lk-em">Seu e-mail</label><input id="lk-em" type="email"><label style="margin-top:8px" for="lk-ch">Chave que o administrador enviou</label><textarea id="lk-ch" rows="4"></textarea><div class="row" style="margin-top:10px"><button class="b p" id="lk-go">Ativar</button></div><div class="mu" id="lk-err" style="margin-top:6px"></div></div>';
+ o.innerHTML='<div class="card" style="max-width:460px;width:100%"><div style="background:#06130c;border-radius:14px;padding:12px;margin-bottom:12px"><img src="/logo.png" alt="GBI IMOB" style="width:100%;display:block"></div><b style="font-size:18px">Ativar o programa</b><div class="mu" id="lk-msg" style="margin:6px 0"></div><label>Código deste computador (envie ao administrador)</label><div class="row"><input id="lk-maq" readonly style="flex:1;font-family:monospace"><button class="b sm" id="lk-cp">Copiar</button></div><label style="margin-top:8px" for="lk-em">Seu e-mail</label><input id="lk-em" type="email"><label style="margin-top:8px" for="lk-ch">Chave que o administrador enviou</label><textarea id="lk-ch" rows="4"></textarea><div class="row" style="margin-top:10px"><button class="b p" id="lk-go">Ativar</button></div><div class="mu" id="lk-err" style="margin-top:6px"></div></div>';
  document.body.append(o);
  $("lk-cp").onclick=async()=>{try{await navigator.clipboard.writeText($("lk-maq").value);toast("Código copiado")}catch(e){}};
  $("lk-go").onclick=async()=>{try{const r=await fetch("/api/licenca/ativar",{method:"POST",headers:{"x-bm-token":TOKEN,"content-type":"application/json"},body:JSON.stringify({email:$("lk-em").value,chave:$("lk-ch").value})});const j=await r.json();if(!r.ok)throw new Error(j.erro);location.reload()}catch(e){$("lk-err").textContent="⚠️ "+e.message}}}
