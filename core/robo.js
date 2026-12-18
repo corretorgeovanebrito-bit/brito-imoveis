@@ -41,6 +41,8 @@ function dataDe(t, base = new Date()) {
 function horaDe(t) {
   const s = n(t); let m = /\b(?:as|a)?\s*(\d{1,2})\s*(?:h|:|horas?)\s*(\d{2})?\b/.exec(s.replace(/\d{1,2}\/\d{1,2}(\/\d+)?/g, ''));
   if (m && +m[1] < 24) return [+m[1], m[2] ? +m[2] : 0];
+  m = /\b(?:as|a)\s+(\d{1,2})(?:\s*(?:e|:)\s*(\d{2}))?(?![\d/]|\s*(?:reais|mil|real|r\$|k\b))/.exec(s.replace(/\d{1,2}\/\d{1,2}(\/\d+)?/g, ''));
+  if (m && +m[1] >= 1 && +m[1] < 24) { let hh = +m[1]; if (hh >= 1 && hh <= 6 && /\b(tarde)\b/.test(s)) hh += 12; return [hh, m[2] ? +m[2] : 0]; }
   if (/meio[- ]dia/.test(s)) return [12, 0];
   if (/de manha/.test(s)) return [9, 0]; if (/a tarde/.test(s)) return [14, 0]; if (/a noite/.test(s)) return [19, 0];
   return null;
@@ -104,7 +106,7 @@ class Robo {
     const regs = (act.store.records || []).filter((x) => x.nome && n(x.nome).split(' ')[0].length >= 3 && k.includes(n(x.nome).split(' ')[0]));
     if (regs.length) act._pessoa = regs[0].nome; else { const c = /cadastr\w+\s+(?:o |a |um |uma )?(?:cliente |comprador |vendedor )?([A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ÿ]+(?:\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wÀ-ÿ]+)?)/.exec(m); if (c) act._pessoa = c[1]; } }
   async _responder1(msg) {
-    const orig = String(msg || '').trim(); const s = n(orig);
+    const orig = (msg && msg.__r) ? String(msg).trim() : require('./sinonimos').simplificar(String(msg || '').trim()); const s = n(orig);
     const out = { resposta: '', propostas: [], acoes: [], modo: 'robo', _orig: orig };
     const R = (t) => { out.resposta = t; return out; };
     const has = (re) => re.test(s);
@@ -150,6 +152,13 @@ class Robo {
       } catch (e) { return R('Não consegui gerar agora: ' + e.message); }
     }
 
+    // legenda / texto de divulgação de um imóvel cadastrado
+    if (has(/\b(legendas?|post|postagem|texto de divulgacao|descricao|texto do anuncio|anuncio)\b/) && has(/\b(gera\w*|faz\w*|cri\w+|escrev\w+|prepar\w+|mont\w+|quero|preciso|elabor\w+)\b/) && !has(/\b(contrato|recibo|mensagem|arte|imagem|video|roteiro)\b/) && !this.act._post) {
+      const lista = await this._ler('listar_imoveis', {}); const pal = s.replace(/\b(gera\w*|faz\w*|cri\w+|escrev\w+|prepar\w+|mont\w+|quero|preciso|elabor\w+|uma|um|legendas?|post|postagem|texto|de|do|da|para|pra|pro|o|a|anuncio|divulgacao|descricao|imovel)\b/g, ' ').split(' ').filter((w) => w.length > 2);
+      const ach = lista.map((i) => ({ i, p: pal.filter((w) => n((i.titulo || '') + ' ' + (i.cidade || '') + ' ' + (i.tipo || '')).includes(w)).length })).filter((x) => x.p > 0).sort((a, b) => b.p - a.p)[0];
+      if (ach) { this._propor(out, 'escrever_legendas', { imovelId: ach.i.id }, 'Escrever as legendas de ' + ach.i.titulo); await this._executarSePuder(out); return R('Escrevi as legendas de "' + ach.i.titulo + '". Elas ficam em Redes › Publicações, e nada é publicado sem você mandar.'); }
+      return R('Me mande a descrição do imóvel do seu jeito (tipo, cidade, tamanho, preço, o que tem de bom) que eu organizo o texto do post com 3 hashtags e pergunto se está ok para postar.');
+    }
     // publicar um imóvel no Facebook (sempre pede a sua permissão)
     if (has(/\b(publica\w*|post[ae]\w*|divulg\w+)\b/)) {
       const lista = await this._ler('listar_imoveis', {}); const palavras = s.replace(/\b(publica\w*|post[ae]\w*|divulg\w+|o|a|os|as|no|na|nos|nas|do|da|de|facebook|instagram|redes?|sociais?|imovel|para|pra|minha|meu|pagina)\b/g, ' ').split(' ').filter((w) => w.length > 2);
@@ -196,12 +205,17 @@ class Robo {
       out.acoes.push({ texto: 'Abrir Agenda', tab: 'ag' });
       return R('Seus compromissos:\n' + lista.map((e) => '• ' + new Date(e.quando).toLocaleString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' — ' + e.titulo + (e.local ? ' (' + e.local + ')' : '')).join('\n'));
     }
+
+    // apagar / remarcar / mudar dados (sempre pede a sua permissão)
+    { const r = await this._editar(orig, s, out, hoje); if (r) return r; }
     // agenda: criar
     if (has(/\b(marc[ae]\w*|agend[ae]\w*|cri[ae]\w* (um )?(compromisso|lembrete|visita)|lembr[ae]\w*|me avis[ae])\b/) && !has(/\b(mensagem|whatsapp)\b/)) {
       const d = dataDe(orig, hoje), h = horaDe(orig);
       if (!d) return R('Para qual dia? Diga, por exemplo: "marca visita amanhã às 9h com o João" ou "dia 20 às 15h".');
       const tipo = has(/\bvisita/) ? 'visita' : has(/assinatura|assinar/) ? 'assinatura' : has(/avalia/) ? 'avaliacao' : has(/reuniao/) ? 'reuniao' : 'outro';
-      let titulo = orig.replace(/^(marc[ae]\w*|agend[ae]\w*|cri[ae]\w*|lembr[ae]\w*|me avis[ae])\s+(para mim |pra mim )?(uma |um |o |a )?/i, '').replace(/\b(amanh[ãa]|hoje|depois de amanh[ãa]|dia \d{1,2}|\d{1,2}\/\d{1,2}(\/\d+)?)\b/gi, '').replace(/\b[àa]s?\s*\d{1,2}\s*(h|:)\s*\d{0,2}\s*(horas?)?/gi, '').replace(/\b\d{1,2}\s*horas?\b/gi, '').replace(/\b(de manh[ãa]|[àa] tarde|[àa] noite|meio[- ]dia)\b/gi, '').replace(/\s+/g, ' ').replace(/^(de |da |do |para |pra )/i, '').trim();
+      let titulo = orig.replace(/^(marc[ae]\w*|agend[ae]\w*|cri[ae]\w*|lembr[ae]\w*|me avis[ae])\s+(para mim |pra mim )?(uma |um |o |a )?/i, '').replace(/(?<![\wÀ-ÿ])(amanh[ãa]|hoje|depois de amanh[ãa])(?![\wÀ-ÿ])/gi, '').replace(/\b(dia \d{1,2}|\d{1,2}\/\d{1,2}(\/\d+)?)\b/gi, '').replace(/(?<![\wÀ-ÿ])[àa]s?\s*\d{1,2}\s*(h|:)\s*\d{0,2}\s*(horas?)?/gi, '').replace(/\b\d{1,2}\s*horas?\b/gi, '').replace(/\b(de manh[ãa]|[àa] tarde|[àa] noite|meio[- ]dia)\b/gi, '').replace(/\s+/g, ' ').replace(/^(de |da |do |para |pra )/i, '').trim();
+      titulo = titulo.replace(/\s+(na|no|em|com|de|do|da|para|pra|as|às|a)$/i, '').replace(/\b(segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo)(-feira)?\b/gi, '').replace(/(?<![\wÀ-ÿ])[àa]s?\s+\d{1,2}(\s*h(oras?)?)?(?![\wÀ-ÿ])/gi, '').replace(/(?<![\wÀ-ÿ])\d{1,2}\s*h(oras?)?(?![\wÀ-ÿ])/gi, '').replace(/\s+/g, ' ').trim();
+      titulo = titulo.replace(/\s+(na|no|em|com|de|do|da|para|pra|as|às|a|na)$/i, '').replace(/^(gostaria de agendar|agendar|marcar)\s+/i, '').trim();
       titulo = titulo.charAt(0).toUpperCase() + titulo.slice(1) || 'Compromisso';
       const hh = h || [9, 0]; const quando = iso(d, hh[0], hh[1]);
       this._propor(out, 'criar_compromisso', { titulo, tipo, quando }, `Marcar "${titulo}" para ${fdata(isoDia(d))} às ${p2(hh[0])}:${p2(hh[1])}`);
@@ -237,7 +251,7 @@ class Robo {
     }
 
     // contratos
-    if (has(/\b(contrato|recibo de|distrato|procuracao|autorizacao)\b/) && has(/\b(fazer|gera\w*|mont\w+|cri\w+|prepar\w+|preciso|quero|novo)\b/)) {
+    if (has(/\b(contrato|recibo de|distrato|procuracao|autorizacao)\b/) && has(/\b(fazer|faz|gera\w*|mont\w+|cri\w+|prepar\w+|preciso|quero|novo)\b/)) {
       const ms = [['locacao', 'locacao_res'], ['aluguel', 'locacao_res'], ['compra e venda', 'compra_venda'], ['venda', 'compra_venda'], ['autorizacao', 'autorizacao'], ['exclusividade', 'exclusividade'], ['avaliacao', 'avaliacao'], ['recibo', 'recibo_sinal'], ['distrato', 'distrato_locacao'], ['permuta', 'permuta'], ['comodato', 'comodato']].find(([k]) => s.includes(k));
       out.acoes.push({ texto: 'Abrir Contratos' + (ms ? ' (' + ms[0] + ')' : ''), tab: 'ctr', modelo: ms ? ms[1] : '' });
       return R('Tem 22 modelos de contrato. Toque no botão, escolha o modelo, preencha os campos e imprima.');
@@ -308,6 +322,25 @@ class Robo {
     out.acoes.push({ texto: 'Abrir Agenda', tab: 'ag' });
     out.resposta = `Seu dia (${fdata(hoje)}):\n` + (ag.length ? ag.map((e) => '• ' + new Date(e.quando).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) + ' — ' + e.titulo).join('\n') : '• Nenhum compromisso hoje') + `\n\nNúmeros: ${g.interessados} interessados, ${g.carteira} na carteira, ${g.parceiros} parceiros, ${g.imoveis} imóveis.\nCaixa do mês: entrou ${brl(fx.entrou)}, saiu ${brl(fx.saiu)}, saldo ${brl(fx.saldoFinal)}.`;
     return out;
+  }
+  _pessoaDe(s) { // acha, entre os cadastrados, quem a frase cita
+    const toks = new Set(s.split(' ').filter((w) => w.length > 1)); let best = null, pts = 0;
+    for (const r of this.act.store.records) { const nm = n(r.nome).split(' ').filter((w) => w.length > 1); if (!nm.length) continue; const ok = nm.filter((w) => toks.has(w)).length; const p = ok === nm.length ? ok + 5 : (ok && nm[0] && toks.has(nm[0]) ? ok : 0); if (p > pts) { pts = p; best = r; } }
+    return best;
+  }
+  async _editar(orig, s, out, hoje) {
+    const R = (t) => { out.resposta = t; return out; }; const has = (re) => re.test(s);
+    const DEL = /^(apag\w+|tir[ae]|remov\w+|exclu\w+|delet\w+|elimin\w+|descart\w+|retir\w+|cancel\w+|joga fora|some com)\b/; const EDIT = /^(mud[ae]\w*|troc\w+|alter\w+|corrig\w+|atualiz\w+|edit\w+|ajust\w+|remarc\w+|reagend\w+|adi[ae]\w*|antecip\w+|transfir\w+|pass[ae]|mov[ae]\w*)\b/;
+    const agendaPal = has(/\b(agenda|compromisso|visita|reuniao|lembrete|consulta|assinatura|avaliacao)\b/);
+    const compromissoDe = async () => { const lista = await this._ler('ver_agenda', { dias: 90 }); const pal = s.replace(/\b(apag\w+|tir[ae]|remov\w+|exclu\w+|delet\w+|cancel\w+|remarc\w+|reagend\w+|adi[ae]\w*|mud[ae]\w*|troc\w+|da|do|de|a|o|na|no|agenda|compromisso|visita|reuniao|lembrete|para|pra|dia|as|amanha|hoje|segunda|terca|quarta|quinta|sexta|sabado|domingo|\d+\w*)\b/g, ' ').split(' ').filter((w) => w.length > 2); const pt = lista.map((e) => ({ e, p: pal.filter((w) => n((e.titulo || '') + ' ' + (e.contatoNome || '')).includes(w)).length })).filter((x) => x.p > 0).sort((a, b) => b.p - a.p); return pt.length ? pt[0].e : (lista.length === 1 ? lista[0] : null); };
+    if (/^(mostra\w*|quem e|dados d\w+|ficha d\w+|qual (e )?o (telefone|contato|numero|zap)|telefone d\w+|contato d\w+|informacoes d\w+|info d\w+)\b/.test(s)) { const r = this._pessoaDe(s); if (r) { const d = L.soDigitos(r.contato); if (d.length >= 10) out.acoes.push({ texto: 'WhatsApp de ' + r.nome.split(' ')[0], url: 'https://wa.me/' + (d.length <= 11 ? '55' + d : d) }); out.acoes.push({ texto: 'Abrir Carteira', tab: 'cart' }); return R(r.nome + '\n• Telefone: ' + (r.contato || 'não informado') + '\n• Procura: ' + (TIPOTXT[r.tipo] || r.tipo || '—') + (r.imovel && r.imovel !== 'qualquer' ? ' ' + r.imovel : '') + '\n• Cidade: ' + (r.cidade || '—') + '\n• Etapa: ' + (r.etapa || 'novo') + (r.obs ? '\n• Obs.: ' + r.obs : '')); } }
+    const agendaPal0 = has(/\b(agenda|compromisso|reuniao|lembrete|consulta|assinatura|avaliacao)\b/) || has(/\bvisita (do|da|de|com)\b/);
+    if (EDIT.test(s) && !agendaPal0 && has(/\b(para|pra)\s+(novo|contatad\w+|visita|proposta|fechad\w+|perdid\w+|negociacao)\b|\betapa\b/)) { const r = this._pessoaDe(s); const et = has(/\bfechad/) ? 'fechado' : has(/\bperdid/) ? 'perdido' : has(/\bproposta|negocia/) ? 'proposta' : has(/\bvisita/) ? 'visita' : has(/\bcontatad/) ? 'contatado' : has(/\bnovo\b/) ? 'novo' : ''; if (r && et) { this._propor(out, 'mudar_etapa', { nome: r.nome, etapa: et }, r.nome + ' → ' + et); await this._executarSePuder(out); return R('Pronto, ' + r.nome + ' agora está em "' + et + '".'); } }
+    if (DEL.test(s) && agendaPal) { const e = await compromissoDe(); if (!e) return R('Qual compromisso? Diga o nome, por exemplo: "cancela a visita do João".'); this._propor(out, 'cancelar_compromisso', { id: e.id }, 'Cancelar "' + e.titulo + '" (' + new Date(e.quando).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) + ')'); return R('Vou cancelar "' + e.titulo + '". Toque em Permitir para confirmar.'); }
+    if (DEL.test(s) && !has(/\b(imovel|imoveis|contrato|busca|conversa|historico|mensagem)\b/)) { const r = this._pessoaDe(s); if (r) { this._propor(out, 'descartar_pessoa', { nome: r.nome }, 'Tirar da lista: ' + r.nome); return R('Vou tirar ' + r.nome + ' da lista (ele fica escondido, não é apagado de vez). Toque em Permitir para confirmar.'); } if (has(/\b(cliente|contato|pessoa|interessado|parceiro)\b/)) return R('Não achei essa pessoa. Diga o nome como está cadastrado.'); }
+    if (EDIT.test(s) && agendaPal && has(/\b(remarc\w+|reagend\w+|adi[ae]\w*|antecip\w+|mud\w+|troc\w+|passa\w*|transfir\w+|mov\w+)\b/)) { const e = await compromissoDe(); const d = dataDe(orig, hoje), h = horaDe(orig); if (!e) return R('Qual compromisso? Diga o nome, por exemplo: "remarca a visita do João para quinta às 10h".'); if (!d && !h) return R('Para quando? Diga, por exemplo: "remarca a visita do João para quinta às 10h".'); const ant = new Date(e.quando); const dd = d || ant; const hh = h || [ant.getHours(), ant.getMinutes()]; const quando = iso(dd, hh[0], hh[1]); this._propor(out, 'remarcar_compromisso', { id: e.id, quando }, 'Remarcar "' + e.titulo + '" para ' + fdata(isoDia(dd)) + ' às ' + p2(hh[0]) + ':' + p2(hh[1])); return R('Vou remarcar "' + e.titulo + '" para ' + fdata(isoDia(dd)) + ' às ' + p2(hh[0]) + ':' + p2(hh[1]) + '. Toque em Permitir.'); }
+    if (EDIT.test(s) && has(/\b(telefone|fone|numero|celular|zap|whats\w*|contato|cidade)\b/) && !agendaPal) { const r = this._pessoaDe(s); const tel = telDe(orig); const cid = has(/\bcidade\b/) ? cidadeDe(orig.replace(/\b(para|pra)\s+/i, 'em ')) : ''; if (r && (tel || cid)) { this._propor(out, 'editar_pessoa', { nome: r.nome, contato: cid ? '' : tel, cidade: cid }, 'Atualizar ' + r.nome + ': ' + (cid ? 'cidade ' + cid : 'telefone ' + tel)); return R('Vou atualizar ' + r.nome + '. Toque em Permitir para confirmar.'); } if (!r) return R('Não achei essa pessoa. Diga o nome como está cadastrado.'); return R('Qual é o novo ' + (cid ? 'nome da cidade' : 'telefone') + '?'); }
+    return null;
   }
   _ajuda(out) {
     out.resposta = 'Eu sou o robozinho do programa, sem IA. Entendo comandos assim:\n• "pesquisa sítio à venda em Guaxupé no Google" (ou OLX, Marketplace, YouTube…)\n• "marca visita amanhã às 9h com o João"\n• "o que tenho na agenda esta semana?"\n• "recebi 3 mil de comissão" / "gastei 180 de gasolina ontem"\n• "quanto entrou este mês?"\n• "cadastra João Silva, quer comprar sítio em Guaxupé, 35 99999-1111, até 500 mil"\n• "cadastra imóvel sítio de 3 alqueires em Guaxupé por 700 mil"\n• "quais compradores de sítio eu tenho?"\n• "cruzar compradores e vendedores"\n• "mensagem de visita para o João"\n• "gera contrato de locação"\n• "resumo do meu dia"';

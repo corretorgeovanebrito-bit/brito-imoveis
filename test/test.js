@@ -633,6 +633,22 @@ function fakeFetch(url, opts) {
       sr.act._iaRuim = 'meta:ruim'; assert.strictEqual(sr.act.temIA(), false);
       sr.store.setConfig({ ai: { provider: 'meta', metaKey: '', claudeKey: '', openaiKey: '' } });
     }
+    // jeitos diferentes de pedir a mesma coisa
+    {
+      r = await rb('adiciona aí para mim na agenda o José Vitor, telefone é 35 99999-9999'); assert.ok(r.j.propostas.some((p) => /Cadastrar cliente José Vitor/.test(p.descricao)), JSON.stringify(r.j).slice(0, 300));
+      r = await rb('põe a Ana Lima 35 97777-6666'); assert.ok(r.j.propostas.some((p) => /Ana Lima/.test(p.descricao)));
+      r = await rb('salva o contato do Roberto 35 96666-5555'); assert.ok(r.j.propostas.some((p) => /Roberto/.test(p.descricao)));
+      r = await rb('coloca uma visita amanhã às 10 com o José Vitor'); assert.ok(r.j.propostas.some((p) => /às 10:00/.test(p.descricao)));
+      r = await rb('bota na agenda dentista terça 8h'); assert.ok(r.j.propostas.some((p) => /"Dentista"/.test(p.descricao)), JSON.stringify(r.j.propostas));
+      r = await rb('ajeita um contrato de compra e venda pra mim'); assert.ok(/preparar|Qual contrato/.test(r.j.resposta)); await rb('cancelar');
+      r = await rb('muda o telefone do José Vitor para 35 91111-2222'); assert.ok(r.j.propostas.some((p) => /Atualizar José Vitor/.test(p.descricao) && p.estado === 'pendente'));
+      r = await rb('cancela a visita do José Vitor'); assert.ok(r.j.propostas.some((p) => /Cancelar/.test(p.descricao) && p.estado === 'pendente'));
+      r = await rb('remarca a visita do José Vitor para quinta às 15h'); assert.ok(r.j.propostas.some((p) => /Remarcar/.test(p.descricao)));
+      r = await rb('tira o José Vitor da lista'); assert.ok(r.j.propostas.some((p) => /Tirar da lista/.test(p.descricao) && p.estado === 'pendente'));
+      r = await rb('quem é o José Vitor'); assert.ok(r.j.resposta.includes('35 99999-9999'));
+      r = await rb('vê se tem algum sítio em Guaxupé'); assert.ok(r.j.acoes.some((a) => a.buscaAuto));
+      r = await rb('caiu na conta 2 mil de comissão'); assert.ok(/entrada de R\$ 2\.000/.test(r.j.resposta));
+    }
     // raciocínio: vários pedidos numa frase, "ele" = última pessoa, "e amanhã?" continua o assunto
     r = await rb('cadastra Carlos Pereira quer comprar fazenda em Guaxupé 35 97777-1111, e marca visita amanhã às 11h com ele');
     assert.strictEqual(r.j.propostas.length, 2, JSON.stringify(r.j)); assert.ok(r.j.resposta.includes('com Carlos Pereira'), r.j.resposta);

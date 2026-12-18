@@ -520,7 +520,7 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
     out.acoes.push({ texto: 'Abrir a página', url });
     return out;
   }
-  corrige(mensagem) { try { const nomes = (this.store.records || []).map((r) => r.nome).concat((this.store.data && this.store.data.imoveis || []).map((i) => (i.proprietario || {}).nome)); return require('./corrigir').corrigir(mensagem, nomes); } catch (e) { return String(mensagem || ''); } }
+  corrige(mensagem) { try { mensagem = require('./sinonimos').simplificar(mensagem); const nomes = (this.store.records || []).map((r) => r.nome).concat((this.store.data && this.store.data.imoveis || []).map((i) => (i.proprietario || {}).nome)); return require('./corrigir').corrigir(mensagem, nomes); } catch (e) { return String(mensagem || ''); } }
   async robo(mensagem) { mensagem = this.corrige(mensagem); if (!((this._ctr || this._post) && !require('./robo_contrato').ehContrato(mensagem))) this.escopo.exigirComando(mensagem, 'robozinho'); const r = await new (require('./robo').Robo)(this).responder(String(mensagem || '').slice(0, 1500)); delete r._orig; if (!r.ajuda && r.acoes && r.acoes[0] && r.acoes[0].tab) r.acoes[0].auto = true; delete r.ajuda; return r; }
 
   async assistente(args) { // se a IA falhar (chave errada, sem crédito, sem internet), o robozinho assume e avisa
