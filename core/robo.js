@@ -174,16 +174,17 @@ class Robo {
       return R('Montei a pesquisa "' + q + '". Toque no botão para abrir no navegador.');
     }
     // buscar imóveis/clientes na internet (sem IA): gera os links
-    if (has(/\b(busca\w*|pesquis\w*|procur\w*|encontr\w*)\b/) && (imovelDe(s) || has(/\bimove(l|is)\b/)) && !has(/\b(carteira|cadastrad)/)) {
+    if (has(/\b(busca\w*|pesquis\w*|procur\w*|encontr\w*|ach(e|ar|a|em)|localiz\w*|consig\w+ (um|uma|achar|encontrar)|veja|ver se tem|mostre|mostra|traga|traz|quero (ver|um|uma)|preciso de (um|uma)|me (arruma|arranja|consegue)|arrum\w+|arranj\w+|raio|\d+\s*km)\b/) && (imovelDe(s) || has(/\b(imove(l|is)|propriedades?|terras?|rural|rurais|area rural)\b/)) && !has(/\b(carteira|cadastrad)/)) {
       const tipo = tipoNeg(s) || (has(/\b(a venda|venda)\b/) ? 'quer_vender' : 'quer_comprar');
       const cidade = cidadeDe(orig); const r = await this._ler('links_de_busca', { tipo: has(/\b(a venda|venda|vendendo)\b/) ? 'quer_vender' : tipo, imovel: imovelDe(s) || 'qualquer', cidade });
-      const tp = has(/\b(a venda|venda|vendendo)\b/) ? 'quer_vender' : tipo; const im = imovelDe(s) || 'qualquer';
+      const pedeCli = has(/\b(clientes?|compradores?|interessad\w+|quem (quer|procura|esta procurando)|pessoas? (que|procurando)|inquilinos?)\b/); const tp = pedeCli ? (has(/\b(alug\w+|inquilin\w+)\b/) ? 'quer_alugar' : 'quer_comprar') : (has(/\b(alug\w+)\b/) ? 'oferece_aluguel' : 'quer_vender'); const im = imovelDe(s) || 'qualquer';
       const rm = /(?:raio|ate|até|uns|cerca de|perto)\D{0,12}(\d{2,3})\s*(?:km|quil[oô]metros?)/i.exec(orig) || /(\d{2,3})\s*(?:km|quil[oô]metros?)/i.exec(orig); const raio = rm ? Number(rm[1]) : 40;
       const extra = (/\b(represa|rio|riacho|nascente|pasto|curral|mata|caf[eé]|gado|alqueires?)\b/i.exec(orig) || [''])[0];
-      const job = this.act.buscaAuto.iniciar({ tipo: tp, imovel: im === 'qualquer' ? '' : im, cidade, raio, extra, parceiros: false, alvo: (tp === 'quer_comprar' || tp === 'quer_alugar') ? 'clientes' : 'imoveis' });
+      const pv = precoDe(orig.replace(/\bBRL\b/i, '').replace(/(\d)\s*reais/i, '$1')) || (/(\d{4,})\s*(?:brl|reais)/i.exec(orig) ? Number(/(\d{4,})\s*(?:brl|reais)/i.exec(orig)[1]) : null); const cid2 = cidade || this.act.store.config.baseCidade || '';
+      const job = this.act.buscaAuto.iniciar({ tipo: tp, imovel: im === 'qualquer' ? '' : im, cidade: cid2, preco: /(^|\s)(ate|até|max\w*|no maximo|no máximo|abaixo de|menos de)(\s|$)/i.test(orig) ? pv : null, raio, extra, parceiros: false, alvo: (tp === 'quer_comprar' || tp === 'quer_alugar') ? 'clientes' : 'imoveis' });
       out.acoes.push({ texto: '📋 Ver a busca andando', buscaAuto: job.id });
-      out.acoes.push({ texto: 'Abrir a Busca', tab: 'scan', busca: { tipo: tp, imovel: im === 'qualquer' ? '' : im, cidade, raio, extra } });
-      return R('Comecei a pesquisar sozinho no Google, Facebook, Instagram e OLX' + (cidade ? ' (' + cidade + ' e cidades até ' + raio + ' km)' : '') + '. Toque em "Ver a busca andando": o relatório aparece em Busca › Busca sem IA, com preço, telefone e cidade de cada anúncio.');
+      out.acoes.push({ texto: 'Abrir a Busca', tab: 'scan', busca: { tipo: tp, imovel: im === 'qualquer' ? '' : im, cidade: cid2, raio, extra } });
+      return R('Comecei a pesquisar sozinho no Google, Facebook, Instagram e OLX' + (cid2 ? ' (' + cid2 + ' e cidades até ' + raio + ' km' + (pv ? ', até R$ ' + pv.toLocaleString('pt-BR') : '') + ')' : '') + '. Toque em "Ver a busca andando": o relatório aparece em Busca › Busca sem IA, com preço, telefone e cidade de cada anúncio.');
     }
 
     // agenda: ver

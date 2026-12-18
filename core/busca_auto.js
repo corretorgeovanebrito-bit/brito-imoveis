@@ -10,7 +10,7 @@ function consultas(b) {
   const alvoCli = b.alvo === 'clientes'; const nome = NOME[b.imovel] || 'imóvel';
   const venda = !['quer_alugar', 'oferece_aluguel'].includes(b.tipo); const cid = String(b.cidade || '').trim();
   const prox = cid && b.raio > 0 ? L.cidadesProximas(cid, b.raio, 5).filter((x) => L.norm(x) !== L.norm(cid)).slice(0, 4) : [];
-  const locais = [cid, ...prox].filter(Boolean); const extra = String(b.extra || '').trim(); const out = [];
+  const locais = [cid, ...prox].filter(Boolean); const extra = [String(b.extra || '').trim(), b.preco ? 'até R$ ' + Number(b.preco).toLocaleString('pt-BR') : ''].filter(Boolean).join(' '); const out = [];
   const base = (c) => alvoCli ? ('procuro ' + (venda ? 'comprar ' : 'alugar ') + nome + ' ' + c) : (nome + (venda ? ' à venda ' : ' para alugar ') + c);
   const L0 = locais.length ? locais : ['Minas Gerais'];
   out.push({ q: base(L0[0]) + (extra ? ' ' + extra : ''), fonte: 'Google' });
