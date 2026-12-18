@@ -206,12 +206,11 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
  <div class="card" id="ai-card">
   <div class="row" style="justify-content:space-between;align-items:center"><b>Conectar a IA</b><span id="ai-st" class="tag" style="background:var(--q)">Não conectada</span></div>
   <div class="mu" id="ai-msg" style="margin:6px 0">Para o assistente funcionar, cole aqui a chave da IA que você quer usar. A chave fica só neste computador. Você pega a chave no site da empresa da IA (console.anthropic.com para o Claude, platform.openai.com para o ChatGPT).</div>
-  <div class="row" style="margin:2px 0 8px"><button type="button" class="b sm p" id="ai-ext">Não tenho chave: usar meu plano do Claude (baixar extensão)</button></div>
   <div class="grid">
    <div><label for="ai-prov">Qual IA</label><select id="ai-prov"><option value="claude">Claude (Anthropic)</option><option value="openai">ChatGPT (OpenAI)</option><option value="meta">Muse (Meta)</option></select></div>
    <div><label for="ai-key">Chave da IA</label><input id="ai-key" type="password" autocomplete="off" placeholder="cole a chave aqui"></div>
   </div>
-  <div class="row" style="margin-top:8px"><button class="b p" id="ai-save">Conectar</button><button class="b" id="ai-test">Testar</button></div>
+  <div class="row" style="margin-top:8px"><button class="b p" id="ai-save">Conectar</button><button class="b" id="ai-test">Testar</button><button type="button" class="b" id="ai-ext" title="Sem chave de API: usa o seu plano do Claude no Claude Desktop">⬇ Baixar extensão do Claude (sem chave)</button></div>
   <div class="mu" id="ai-res" style="margin-top:6px"></div>
  </div>
  <div class="card" id="as-card">
