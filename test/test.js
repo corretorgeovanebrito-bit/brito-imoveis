@@ -77,6 +77,7 @@ function fakeFetch(url, opts) {
   return Promise.resolve({ ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text }], usage: { input_tokens: 1000, output_tokens: 200, server_tool_use: { web_search_requests: 2 } } }) });
 }
 
+const fsRead = (f, e) => require('fs').readFileSync(require('path').join(__dirname, '..', f), e);
 (async () => {
   // lógica pura
   assert.strictEqual(L.findCity('sítio perto de Guaxupé MG')[0], 'Guaxupé');
@@ -358,6 +359,7 @@ function fakeFetch(url, opts) {
     assert.ok(!fsx.existsSync(pth.join(dir, 'fotos', imM.id, fnome))); const fr = await fetch(`http://127.0.0.1:${port}/api/foto/${imM.id}/${fnome}?t=${store.token}`); assert.strictEqual(fr.status, 200, 'foto só na nuvem ainda abre');
     store.setConfig({ backup: { pasta: '', externo: '' } });
   }
+  { const S = require('../core/sinonimos'); for (const t of ['Gbizinho, marca visita amanhã', 'ia gbizinho marca visita amanhã', 'GBI marca visita amanhã', 'gi bi zinho marca visita amanhã']) assert.strictEqual(S.simplificar(t), 'marca visita amanhã', t); assert.ok(fsRead('ui/gbizinho.png') && !/Imobzinho/.test(fsRead('ui/index.html', 'utf8')), 'nome novo em todas as telas'); }
   const as2 = (await call('POST', '/api/assistente', { mensagem: 'marca visita amanhã' })).j;
   assert.strictEqual(as2.propostas[0].estado, 'pendente');
   assert.strictEqual((await call('GET', '/api/agenda')).j.eventos.some((e) => e.titulo === 'Visita teste IA'), false, 'nada acontece sem permissão');
@@ -751,7 +753,7 @@ function fakeFetch(url, opts) {
       const sf = await start({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'gbi-fb-')), port: 48640, fetchImpl: async () => ({ ok: false, status: 401, text: async () => 'Unauthorized', json: async () => ({ error: { message: 'Unauthorized' } }) }) });
       sf.store.setConfig({ assistente: { modo: 'interno' }, ai: { provider: 'meta', metaKey: 'chave-errada' } });
       const rr = await (await fetch('http://127.0.0.1:' + sf.port + '/api/assistente', { method: 'POST', headers: { 'x-bm-token': sf.store.token, 'content-type': 'application/json' }, body: JSON.stringify({ mensagem: 'resumo do meu dia' }) })).json();
-      assert.strictEqual(rr.modo, 'robo', JSON.stringify(rr)); assert.ok(rr.resposta.includes('robozinho') && rr.resposta.includes('Seu dia'));
+      assert.strictEqual(rr.modo, 'robo', JSON.stringify(rr)); assert.ok(rr.resposta.includes('Gbizinho') && rr.resposta.includes('Seu dia'));
       sf.store.setConfig({ ai: { provider: 'claude', metaKey: '' } });
     }
     // arte com IA conectada (ChatGPT: imagem; sem IA: pede para conectar)

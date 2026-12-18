@@ -536,7 +536,7 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
       const r = await this.robo(msg);
       if (/unauthorized|401|403|invalid.*key|api key/i.test(e.message)) { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey' }[a.provider]; this._iaRuim = a.provider + ':' + a[k]; }
       const motivo = /unauthorized|401|403|invalid.*key|api key|chave/i.test(e.message) ? 'a chave da IA foi recusada (confira em Configurações › Meus dados e chaves)' : /429|credit|cr[eé]dito|quota|billing/i.test(e.message) ? 'a IA está sem crédito ou no limite' : 'a IA não respondeu (' + String(e.message).slice(0, 80) + ')';
-      r.resposta = '⚠️ Como ' + motivo + ', usei o robozinho do programa:\n\n' + r.resposta;
+      r.resposta = '⚠️ Como ' + motivo + ', usei o modo simples do Gbizinho:\n\n' + r.resposta;
       return r;
     }
   }
@@ -557,7 +557,7 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
     const obs = [];
     let j = null;
     for (let i = 0; i < 4; i++) {
-      j = await this.ai.askJson(`Você é o assistente do corretor de imóveis dono do programa "${this.store.config.nomeImobiliaria}" (Brasil, Guaranésia-MG). Fale em português simples, curto e direto. Agora: ${agora} (Brasília, -03:00).
+      j = await this.ai.askJson(`Você é o IA Gbizinho (chamado de Gbizinho, ou GBI), o assistente de inteligência artificial oficial da GBI Soluções, especializado no mercado imobiliário neste programa (GBI IMOB). Simpático, natural e profissional. Você é o assistente do corretor de imóveis dono do programa "${this.store.config.nomeImobiliaria}" (Brasil, Guaranésia-MG). Fale em português simples, curto e direto. Agora: ${agora} (Brasília, -03:00).
 Você pode CONSULTAR dados e PROPOR ações usando as ferramentas abaixo. Regras:
 - Nunca invente dados (telefone, valor, CPF, endereço). Se faltar algo importante para agir, pergunte na "resposta" e não proponha a ação ainda.
 - Ferramentas [ler] você pede em "consultas"; elas rodam na hora e você recebe o resultado para responder.

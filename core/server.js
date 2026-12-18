@@ -75,9 +75,9 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(html);
       }
-      if (req.method === 'GET' && url.pathname === '/imobzinho.png') {
+      if (req.method === 'GET' && (url.pathname === '/gbizinho.png' || url.pathname === '/imobzinho.png')) {
         res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' });
-        return res.end(fs.readFileSync(path.join(uiDir, 'imobzinho.png')));
+        return res.end(fs.readFileSync(path.join(uiDir, 'gbizinho.png')));
       }
       if (req.method === 'GET' && url.pathname === '/gbi.png') {
         res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-cache' });

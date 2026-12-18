@@ -16,7 +16,9 @@ function simplificar(orig) {
 function um(orig) {
   let t = String(orig || '').trim(); if (!t) return t;
   // enchimentos que não mudam o sentido
-  t = t.replace(/^\s*(oi|ola|ei|ô|opa|bom dia|boa tarde|boa noite)[,!.\s]+(imobzinho|robozinho)?[,!.\s]*/i, '').replace(/^\s*(imobzinho|robozinho)[,!.\s]+/i, '');
+  const NOME = '(?:ia\\s+)?(?:gbizinho|gbi|imobzinho|robozinho)';
+  t = t.replace(/\b(?:g\.?\s?b\.?\s?i\.?\s?zinho|gi\s?bi\s?zinho|ji\s?bi\s?zinho|gebizinho|gbisinho|jibizinho|gibizinho)\b/gi, 'gbizinho');
+  t = t.replace(new RegExp('^\\s*(oi|ola|ei|ô|opa|bom dia|boa tarde|boa noite)[,!.\\s]+(?:' + NOME + ')?[,!.\\s]*', 'i'), '').replace(new RegExp('^\\s*' + NOME + '(?=[\\s,!.:]|$)[,!.:\\s]*', 'i'), '');
   t = t.replace(/(?<![\wÀ-ÿ])(por favor|pfv|pf|rapidinho|rapido|a[ií]|l[aá]|ent[aã]o|tipo assim|assim)(?![\wÀ-ÿ])[,]?/gi, ' ').replace(/(?<![\wÀ-ÿ])(para|pra) mim(?![\wÀ-ÿ])/gi, ' ').replace(/\s+/g, ' ').trim();
   t = t.replace(/^(eu )?(queria|quero|gostaria de|preciso|pode|poderia|consegue|voce pode|vc pode|da pra|dá pra|tem como|bora|vamos)( que (voce|vc))?\s+(?=(?:(?:' + ADD + '|' + MAKE + '|agende|agendar|marque|marcar|reserve|reservar|programe|programar|abrir|ir|ver)\b))/i, '');
   t = t.replace(/^(agende|agendar|marque|marcar|reserve|reservar|programe|programar)\b/i, 'marca').replace(/^(vai|v[aá]|ir|entra|entre|me leva|leva)\s+(para|pra|na|no|em)\s+(a |o |as |os )?/i, 'abre ').replace(/^(abrir)\s+/i, 'abre ');

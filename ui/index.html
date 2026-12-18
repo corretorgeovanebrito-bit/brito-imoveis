@@ -205,7 +205,7 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
 <section id="t-ia" hidden>
  <div class="card" id="ai-card">
   <div class="row" style="justify-content:space-between;align-items:center"><b>Conectar a IA</b><span id="ai-st" class="tag" style="background:var(--q)">Não conectada</span></div>
-  <div class="mu" id="ai-msg" style="margin:6px 0">Opcional: para o Imobzinho ficar ainda mais esperto, cole aqui a chave da IA que você quer usar. A chave fica só neste computador. Você pega a chave no site da empresa da IA (console.anthropic.com para o Claude, platform.openai.com para o ChatGPT).</div>
+  <div class="mu" id="ai-msg" style="margin:6px 0">Opcional: para o Gbizinho ficar ainda mais esperto, cole aqui a chave da IA que você quer usar. A chave fica só neste computador. Você pega a chave no site da empresa da IA (console.anthropic.com para o Claude, platform.openai.com para o ChatGPT).</div>
   <div class="grid">
    <div><label for="ai-prov">Qual IA</label><select id="ai-prov"><option value="claude">Claude (Anthropic)</option><option value="openai">ChatGPT (OpenAI)</option><option value="meta">Muse (Meta)</option></select></div>
    <div><label for="ai-key">Chave da IA</label><input id="ai-key" type="password" autocomplete="off" placeholder="cole a chave aqui"></div>
@@ -216,10 +216,10 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
  <div class="card" id="as-card">
   <div class="row" style="justify-content:space-between;align-items:center"><b>Assistente</b>
    <label class="row" style="gap:6px;margin:0;font-size:12px">Ações do programa:<select id="as-modo"><option value="perguntar">Perguntar antes de tudo</option><option value="interno">Fazer sozinho o que é interno</option></select></label></div>
-  <div class="mu">Para conversar e mandar fazer as coisas, use o <b>Imobzinho</b> (o robozinho do canto da tela). Ele funciona sem IA. Se você conectar uma IA acima, ele fica ainda mais esperto. O que vai para o público (publicar, responder comentário) sempre pede a sua permissão.</div>
-  <div class="row" style="margin-top:10px;gap:8px"><button class="b p" type="button" id="imz-abrir2">Conversar com o Imobzinho</button><button class="b sm" type="button" id="imz-toggle"></button></div>
+  <div class="mu">Para conversar e mandar fazer as coisas, use o <b>Gbizinho</b> (o assistente do canto da tela). Ele funciona sem IA. Se você conectar uma IA acima, ele fica ainda mais esperto. O que vai para o público (publicar, responder comentário) sempre pede a sua permissão.</div>
+  <div class="row" style="margin-top:10px;gap:8px"><button class="b p" type="button" id="imz-abrir2">Conversar com o Gbizinho</button><button class="b sm" type="button" id="imz-toggle"></button></div>
   <div hidden><div class="mu">Pergunte ou mande fazer qualquer coisa do programa. Eu proponho e você libera com um toque. O que vai para o público (publicar, responder comentário) ou gasta crédito de IA sempre pede a sua permissão.</div>
-  <div class="row" style="margin-top:8px;gap:8px"><span class="mu" style="font-size:12px">O Imobzinho é o assistente que fica no canto da tela. Atalho: Alt + I.</span></div>
+  <div class="row" style="margin-top:8px;gap:8px"><span class="mu" style="font-size:12px">O Gbizinho é o assistente que fica no canto da tela. Atalho: Alt + I.</span></div>
   <div id="as-chat" style="margin-top:10px;display:flex;flex-direction:column;gap:8px;max-height:56vh;overflow-y:auto"></div>
   <div class="row" id="as-sug" style="margin-top:8px;gap:6px;flex-wrap:wrap"></div>
   <div class="row" style="margin-top:8px;gap:8px;align-items:flex-end"><textarea id="as-txt" rows="2" style="flex:1;min-height:48px" placeholder="Ex.: quais compradores de sítio eu tenho? / marca visita amanhã às 9h com o João / publica o sítio da Dona Lúcia no Facebook"></textarea><button class="b" id="as-mic" type="button" title="Falar (microfone)" aria-label="Falar" style="padding:0 14px">🎤</button><button class="b p" id="as-go">Enviar</button></div>
@@ -290,7 +290,7 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
  </div>
  <div id="s-log"></div>
   <div class="card"><b style="font-size:17px">2. Resultado da busca</b>
-  <div class="mu">Toque em "Buscar" lá em cima (ou peça ao Imobzinho por voz ou texto): eu pesquiso sozinho no Google, Facebook, Instagram, OLX, portais (ZAP, VivaReal, Lugar Certo…) e sites de imobiliárias, leio os anúncios, cruzo com seus clientes e monto o relatório aqui. Com a IA conectada, ela ajuda ainda mais. Achou um anúncio por fora? Cole o texto abaixo e eu preencho o cadastro.</div>
+  <div class="mu">Toque em "Buscar" lá em cima (ou peça ao Gbizinho por voz ou texto): eu pesquiso sozinho no Google, Facebook, Instagram, OLX, portais (ZAP, VivaReal, Lugar Certo…) e sites de imobiliárias, leio os anúncios, cruzo com seus clientes e monto o relatório aqui. Com a IA conectada, ela ajuda ainda mais. Achou um anúncio por fora? Cole o texto abaixo e eu preencho o cadastro.</div>
   <label for="ba-livre" style="margin-top:8px">Pesquisa manual (escreva do seu jeito)</label>
   <div class="row"><input id="ba-livre" style="flex:1;min-width:200px" placeholder="ex.: sítio com represa perto de Guaxupé até 600 mil"><button class="b p" id="ba-go" type="button">Pesquisar</button></div>
   <div id="ba-box" style="margin:8px 0"></div>
@@ -614,7 +614,7 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
  </div>
  <div class="card" id="gm-card">
   <b>💾 Armazenamento e memória</b>
-  <div class="mu" style="margin-top:6px">Seu computador, a nuvem e o HD externo trabalhando juntos. As conversas com o Imobzinho ficam guardadas em arquivos e ele consulta quando você pergunta “lembra daquela fazenda?”.</div>
+  <div class="mu" style="margin-top:6px">Seu computador, a nuvem e o HD externo trabalhando juntos. As conversas com o Gbizinho ficam guardadas em arquivos e ele consulta quando você pergunta “lembra daquela fazenda?”.</div>
   <div id="gm-barra" style="height:12px;border-radius:8px;background:var(--ac2);margin-top:10px;overflow:hidden"><div id="gm-b" style="height:100%;width:0;background:var(--ac)"></div></div>
   <div class="mu" id="gm-disco" style="margin-top:6px"></div>
   <div class="mu" id="gm-alerta" style="margin-top:4px;font-weight:600"></div>
@@ -764,7 +764,7 @@ function savedList(){const box=$("s-saved");if(!buscas.length){box.replaceChildr
 
 
 // ---- deixar o programa fácil para quem não entende ----
-const DICAS={ia:"Converse aqui. Peça o que precisa, em palavras simples, e o assistente faz por você.",leads:"Clientes achados pela Busca. Pessoas que querem comprar, vender ou alugar. Quanto mais “quente” a nota, mais perto de fechar.",parc:"Outros corretores com quem você pode fazer negócio.",scan:"Procure imóveis e clientes na internet. Toque em Buscar (ou peça ao Imobzinho) e veja o relatório, as combinações e as mensagens prontas de WhatsApp.",cart:"Seus clientes que já estão na carteira.",imv:"Os imóveis que você captou, com fotos, prontos para divulgar.",ag:"Suas visitas e lembretes. O programa avisa na hora.",fin:"O dinheiro que entra e sai, com relatório por data, recibos e notas.",red:"Suas redes sociais, seu WhatsApp e seu site num lugar só.",match:"O programa junta sozinho quem quer comprar com quem quer vender.",ctr:"Escolha o contrato, preencha os campos e imprima.",lic:"Crie as chaves de acesso dos seus parceiros.",cfg:"Ajustes. Tudo já vem pronto: só abra uma seção quando precisar."};
+const DICAS={ia:"Converse aqui. Peça o que precisa, em palavras simples, e o assistente faz por você.",leads:"Clientes achados pela Busca. Pessoas que querem comprar, vender ou alugar. Quanto mais “quente” a nota, mais perto de fechar.",parc:"Outros corretores com quem você pode fazer negócio.",scan:"Procure imóveis e clientes na internet. Toque em Buscar (ou peça ao Gbizinho) e veja o relatório, as combinações e as mensagens prontas de WhatsApp.",cart:"Seus clientes que já estão na carteira.",imv:"Os imóveis que você captou, com fotos, prontos para divulgar.",ag:"Suas visitas e lembretes. O programa avisa na hora.",fin:"O dinheiro que entra e sai, com relatório por data, recibos e notas.",red:"Suas redes sociais, seu WhatsApp e seu site num lugar só.",match:"O programa junta sozinho quem quer comprar com quem quer vender.",ctr:"Escolha o contrato, preencha os campos e imprima.",lic:"Crie as chaves de acesso dos seus parceiros.",cfg:"Ajustes. Tudo já vem pronto: só abra uma seção quando precisar."};
 const SUBS={"💾 Armazenamento e memória":"Espaço do computador, nuvem, HD externo e conversas guardadas.","Inteligência artificial":"Nome e WhatsApp da imobiliária, chaves da IA, YouTube e Facebook. Aperte Salvar no fim.","Imobiliária":"Nome, WhatsApp e cidade-base.","YouTube (comentários)":"Para ler os comentários dos seus vídeos.","Meus perfis (comentários sem resposta)":"Para ler comentários do Facebook e do Instagram.","Licença deste computador":"Só para quem recebeu uma chave de acesso.","Aparência":"Cores, tema, seu nome e sua foto.","Backup na nuvem":"Guarda uma cópia dos seus dados no Google Drive.","Atualização do programa":"Veja se existe versão nova.","Página de captação":"Uma página para o cliente preencher e chamar você no WhatsApp.","Ensinar outra IA a usar o programa":"Para ChatGPT, Muse e outras.","Conectar ao Claude (sem chave de API)":"Comande o programa conversando no Claude.","Restrição ao setor imobiliário":"Veja o que foi bloqueado.","Sobre o GBI IMOB":"Quem somos."};
 const ORDEM=["Aparência","Inteligência artificial","Backup na nuvem","💾 Armazenamento e memória","Conectar ao Claude (sem chave de API)","Ensinar outra IA a usar o programa","Atualização do programa","Página de captação","Inteligência artificial","Meus perfis (comentários sem resposta)","YouTube (comentários)","Licença deste computador","Restrição ao setor imobiliário","Sobre o GBI IMOB"];
 function baixarExtensao(){try{localStorage.setItem("pp-claude","1")}catch(e){}const a=document.createElement("a");a.href="/gbi-imob.mcpb?t="+encodeURIComponent(TOKEN);a.download="GBI-IMOB.mcpb";document.body.append(a);a.click();a.remove();toast("Baixando. Abra o arquivo GBI-IMOB.mcpb (duplo clique) com o Claude Desktop instalado.")}
@@ -865,7 +865,7 @@ function asProposta(p){const box=h("div",{style:"margin-top:8px;padding:10px;bor
   h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/assistente/ignorar",{id:p.id});box.replaceChildren(h("div",{class:"mu"},"Ignorado."))}},"Ignorar")));return box}
 async function escopoMsg(t,ctx){try{const j=await api("POST","/api/escopo/verificar",{texto:t,contexto:ctx||"livre"});return j.ok?"":j.mensagem}catch(e){return""}}
 async function asEnviar(t){t=(t||$("as-txt").value).trim();if(!t)return;$("as-txt").value="";$("as-sug").hidden=true;const chat=$("as-chat");chat.append(asBolha("eu",t));{const m=await escopoMsg(t,"livre");if(m){chat.append(asBolha("ia",m));chat.scrollTop=1e9;return}}const esp=asBolha("ia","Pensando...");chat.append(esp);chat.scrollTop=1e9;$("as-go").disabled=true;
- try{const j=await api("POST","/api/assistente",{mensagem:t,historico:ASH});ASH.push({papel:"eu",texto:t},{papel:"ia",texto:j.resposta});esp.replaceWith(asBolha("ia",j.resposta,...(j.propostas||[]).map(asProposta),...((j.acoes||[]).length?[h("div",null,...j.acoes.map(asAcao))]:[]),...(j.modo==="robo"?[h("div",{class:"mu",style:"font-size:12px;margin-top:6px"},"🤖 Robozinho (sem IA)")]:[])))}catch(e){esp.replaceWith(asBolha("ia","⚠️ "+e.message))}$("as-go").disabled=false;chat.scrollTop=1e9}
+ try{const j=await api("POST","/api/assistente",{mensagem:t,historico:ASH});ASH.push({papel:"eu",texto:t},{papel:"ia",texto:j.resposta});esp.replaceWith(asBolha("ia",j.resposta,...(j.propostas||[]).map(asProposta),...((j.acoes||[]).length?[h("div",null,...j.acoes.map(asAcao))]:[]),...(j.modo==="robo"?[h("div",{class:"mu",style:"font-size:12px;margin-top:6px"},"🤖 Gbizinho · modo simples (sem IA)")]:[])))}catch(e){esp.replaceWith(asBolha("ia","⚠️ "+e.message))}$("as-go").disabled=false;chat.scrollTop=1e9}
 
 const AIK={claude:"claudeKey",openai:"openaiKey",meta:"metaKey"},AINOME={claude:"Claude",openai:"ChatGPT",meta:"Muse"};
 async function verificarIAUi(quieto){const r=$("ai-res");if(r&&!quieto)r.textContent="Testando a chave…";window.IAVER=1;let j;try{j=await api("POST","/api/ia/verificar",{})}catch(e){j={ok:false,erro:e.message}}
@@ -879,7 +879,7 @@ function aiBind(){if($("ai-save").onclick){aiStatus();return}
   try{const ai={provider:p};if(k)ai[AIK[p]]=k;await api("POST","/api/config",{ai});$("ai-key").value="";await load();$("ai-prov").value=p;aiStatus();await verificarIAUi()}catch(e){toast(e.message)}};
  $("ai-test").onclick=async()=>{$("ai-test").disabled=true;await verificarIAUi();$("ai-test").disabled=false}}
 function asInit(){aiBind();if($("as-go").onclick)return;$("as-go").onclick=()=>asEnviar();$("as-txt").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();asEnviar()}});
- $("as-mic").onclick=asMic;{const ab=$("imz-abrir2");if(ab)ab.onclick=()=>window.imobzinho.abrir();const t=$("imz-toggle");const at=()=>{t.textContent=window.imobzinho.modo()==="oculto"?"Mostrar o Imobzinho":"Esconder o Imobzinho"};at();window.imobzinhoModo=at;t.onclick=()=>{window.imobzinho.modo()==="oculto"?window.imobzinho.mostrar():window.imobzinho.ocultar();at()}}
+ $("as-mic").onclick=asMic;{const ab=$("imz-abrir2");if(ab)ab.onclick=()=>window.imobzinho.abrir();const t=$("imz-toggle");const at=()=>{t.textContent=window.imobzinho.modo()==="oculto"?"Mostrar o Gbizinho":"Esconder o Gbizinho"};at();window.imobzinhoModo=at;t.onclick=()=>{window.imobzinho.modo()==="oculto"?window.imobzinho.mostrar():window.imobzinho.ocultar();at()}}
  $("as-sug").replaceChildren(...ASSUG.map(s=>h("button",{class:"b sm",onclick:()=>asEnviar(s)},s)));
  $("as-modo").onchange=async()=>{try{await api("POST","/api/config",{assistente:{modo:$("as-modo").value}});CFG.assistente={modo:$("as-modo").value};toast("Salvo")}catch(e){toast(e.message)}};
  if(!ASH.length)$("as-chat").append(asBolha("ia","Oi! Sou seu assistente. Posso consultar seus dados, cadastrar, agendar, montar contratos e preparar publicações. O que você precisa?"))}
@@ -1175,7 +1175,7 @@ function gmBind(){if(!$("gm-save")||$("gm-save").dataset.ok)return;$("gm-save").
  $("gm-save").onclick=async()=>{try{await api("POST","/api/memoria/config",{armazenamento:{aviso:+$("gm-l1").value,atencao:+$("gm-l2").value,critico:+$("gm-l3").value},externo:$("gm-ext").value});toast("Salvo");gmCarregar()}catch(e){toast(e.message)}};
  $("gm-un").onclick=async()=>{try{const u=(await api("GET","/api/memoria/unidades")).unidades;$("gm-uns").replaceChildren(...(u.length?u.map(x=>h("button",{class:"b sm",onclick:()=>{$("gm-ext").value=x}},"Usar "+x)):[h("span",{class:"mu"},"Nenhuma unidade extra encontrada. Conecte o HD/pendrive.")]))}catch(e){toast(e.message)}};
  $("gm-org").onclick=async()=>{try{const r=await api("POST","/api/memoria/organizar");toast("Pastas organizadas: "+r.imoveis+" imóveis")}catch(e){toast(e.message)}};
- $("gm-ok").onclick=async()=>{try{const a=(await api("POST","/api/memoria/buscar",{q:$("gm-q").value})).achados;$("gm-res").replaceChildren(...(a.length?a.map(x=>h("div",{class:"mu",style:"margin:6px 0;padding:6px;border-radius:8px;background:var(--ac2)"},h("b",null,new Date(x.quando).toLocaleString("pt-BR")),h("div",null,"Você: "+x.voce.slice(0,160)),h("div",null,"Imobzinho: "+x.imobzinho.slice(0,260)))):[h("div",{class:"mu"},"Não achei nada nas conversas guardadas com isso.")]))}catch(e){toast(e.message)}};
+ $("gm-ok").onclick=async()=>{try{const a=(await api("POST","/api/memoria/buscar",{q:$("gm-q").value})).achados;$("gm-res").replaceChildren(...(a.length?a.map(x=>h("div",{class:"mu",style:"margin:6px 0;padding:6px;border-radius:8px;background:var(--ac2)"},h("b",null,new Date(x.quando).toLocaleString("pt-BR")),h("div",null,"Você: "+x.voce.slice(0,160)),h("div",null,"Gbizinho: "+x.imobzinho.slice(0,260)))):[h("div",{class:"mu"},"Não achei nada nas conversas guardadas com isso.")]))}catch(e){toast(e.message)}};
  $("gm-q").addEventListener("keydown",e=>{if(e.key==="Enter")$("gm-ok").click()});
  $("gm-lib").onclick=async()=>{try{const c=(await api("GET","/api/memoria/liberar")).candidatos;const box=$("gm-libbox");if(!c.length){box.replaceChildren(h("div",{class:"mu"},"Nada para liberar agora. Só aparecem arquivos que já estão na pasta da nuvem, conferidos um a um (mesmo tamanho e conteúdo). Faça o backup primeiro."));return}
   const marc=c.map(x=>({x,i:h("input",{type:"checkbox"})}));
@@ -1267,11 +1267,11 @@ init();
 #imz .fig img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
 #imz .head{position:absolute;inset:0;clip-path:inset(0 0 41% 0);transform-origin:50% 58%;animation:imzHead 6s ease-in-out infinite;transition:transform .45s ease}
 #imz .tab{position:absolute;inset:0;clip-path:inset(50% 0 14% 61%);transform-origin:62% 85%;animation:imzTab 5s ease-in-out infinite}
-#imz .eye{position:absolute;top:34.5%;height:10.5%;background:#050806;border-radius:50%;opacity:0}
-#imz .eye.l{left:27%;width:14%}#imz .eye.r{left:50.5%;width:14%}
+#imz .eye{position:absolute;top:35.2%;height:9%;background:#050806;border-radius:50%;opacity:0}
+#imz .eye.l{left:27.5%;width:14%}#imz .eye.r{left:51.5%;width:12%}
 #imz .eye::after{content:"";position:absolute;left:8%;right:8%;top:50%;height:7%;background:#7dff2a;border-radius:4px;box-shadow:0 0 6px #7dff2a}
 #imz .blink .eye{animation:imzBlink 5s infinite}
-#imz .scr{position:absolute;left:66%;top:52%;width:25%;height:27%;border-radius:6%;transform:rotate(11deg);pointer-events:none;opacity:0;background:linear-gradient(180deg,transparent 0,rgba(125,255,42,.55) 50%,transparent 100%);background-size:100% 40%;background-repeat:no-repeat;box-shadow:inset 0 0 14px rgba(125,255,42,.6)}
+#imz .scr{position:absolute;left:71.5%;top:53%;width:20%;height:23%;border-radius:6%;transform:rotate(10deg);pointer-events:none;opacity:0;background:linear-gradient(180deg,transparent 0,rgba(125,255,42,.55) 50%,transparent 100%);background-size:100% 40%;background-repeat:no-repeat;box-shadow:inset 0 0 14px rgba(125,255,42,.6)}
 #imz .ring{position:absolute;left:50%;top:44%;width:58%;aspect-ratio:1;margin:-29% 0 0 -29%;border-radius:50%;border:2px solid #7dff2a;opacity:0;pointer-events:none}
 #imz .bars{position:absolute;left:50%;top:-4px;transform:translateX(-50%);display:none;gap:3px;align-items:flex-end;height:22px;background:rgba(5,10,6,.85);padding:4px 8px;border-radius:12px;border:1px solid #7dff2a}
 #imz .bars i{width:4px;background:#7dff2a;border-radius:2px;height:6px;animation:imzBar .7s ease-in-out infinite}
@@ -1302,13 +1302,13 @@ init();
 @keyframes imzNod{0%,100%{transform:rotate(0)}30%{transform:rotate(0) translateY(4%)}60%{transform:translateY(-1%)}}
 @keyframes imzPop{0%{transform:scale(0)}70%{transform:scale(1.25)}100%{transform:scale(1)}}
 @keyframes imzShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-#imz-mini{position:fixed;z-index:95;width:58px;height:58px;border-radius:50%;border:2px solid #7dff2a;background:#08110a url(/imobzinho.png) no-repeat;background-size:250% auto;background-position:42% 34%;box-shadow:0 0 14px rgba(125,255,42,.55),0 6px 16px rgba(0,0,0,.45);cursor:grab;touch-action:none;padding:0}
+#imz-mini{position:fixed;z-index:95;width:58px;height:58px;border-radius:50%;border:2px solid #7dff2a;background:#08110a url(/gbizinho.png?v=2) no-repeat;background-size:250% auto;background-position:47% 31%;box-shadow:0 0 14px rgba(125,255,42,.55),0 6px 16px rgba(0,0,0,.45);cursor:grab;touch-action:none;padding:0}
 #imz-mini.novo::after{content:"";position:absolute;right:0;top:0;width:13px;height:13px;border-radius:50%;background:#7dff2a;box-shadow:0 0 8px #7dff2a}
 #imz-edge{position:fixed;right:0;bottom:150px;z-index:94;border:1px solid #7dff2a;border-right:0;background:#08110a;color:#7dff2a;border-radius:10px 0 0 10px;padding:8px 6px;cursor:pointer;font-size:12px;writing-mode:vertical-rl;box-shadow:0 0 10px rgba(125,255,42,.4)}
 #imz-panel{position:fixed;z-index:96;width:min(360px,calc(100vw - 20px));max-height:min(520px,calc(100vh - 20px));display:flex;flex-direction:column;background:#08110a;color:#e8f5ea;border:1px solid #7dff2a;border-radius:18px;box-shadow:0 0 22px rgba(125,255,42,.3),0 14px 40px rgba(0,0,0,.55);overflow:hidden;animation:imzIn .22s ease-out}
 @keyframes imzIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
 #imz-panel header{position:static;margin:0;width:auto;left:auto;top:auto;height:auto;display:flex;align-items:center;gap:8px;padding:9px 10px;background:linear-gradient(90deg,#0d2012,#08110a);border-bottom:1px solid rgba(125,255,42,.25)}
-#imz-panel header .av{width:34px;height:34px;border-radius:50%;border:1.5px solid #7dff2a;background:#08110a url(/imobzinho.png) no-repeat;background-size:250% auto;background-position:42% 34%;flex:none}
+#imz-panel header .av{width:34px;height:34px;border-radius:50%;border:1.5px solid #7dff2a;background:#08110a url(/gbizinho.png?v=2) no-repeat;background-size:250% auto;background-position:47% 31%;flex:none}
 #imz-panel header b{flex:1;font-size:14px}#imz-panel header small{display:block;font-weight:400;opacity:.65;font-size:11px}
 #imz-panel button{font:inherit;color:inherit}
 #imz-panel .ib{border:0;background:rgba(125,255,42,.1);color:#7dff2a;width:30px;height:30px;border-radius:9px;cursor:pointer;font-size:15px;line-height:1}
@@ -1333,17 +1333,17 @@ init();
 @media (max-width:640px){#imz{width:110px}}
 @media (prefers-reduced-motion:reduce){#imz *{animation:none!important}}
 </style>
-<div id="imz" hidden aria-label="Imobzinho, assistente virtual"><div class="fig" id="imz-fig">
- <img src="/imobzinho.png" alt="Imobzinho" draggable="false">
- <div class="tab"><img src="/imobzinho.png" alt="" draggable="false"><span id="imz-ia" hidden></span></div>
- <div class="head blink"><img src="/imobzinho.png" alt="" draggable="false"><span class="eye l"></span><span class="eye r"></span></div>
+<div id="imz" hidden aria-label="Gbizinho, assistente virtual"><div class="fig" id="imz-fig">
+ <img src="/gbizinho.png?v=2" alt="Gbizinho" draggable="false">
+ <div class="tab"><img src="/gbizinho.png?v=2" alt="" draggable="false"><span id="imz-ia" hidden></span></div>
+ <div class="head blink"><img src="/gbizinho.png?v=2" alt="" draggable="false"><span class="eye l"></span><span class="eye r"></span></div>
  <div class="scr"></div><div class="ring"></div>
 </div><div class="bars"><i></i><i></i><i></i><i></i><i></i></div><div class="dots"><i></i><i></i><i></i></div><div class="badge" id="imz-badge">✓</div></div>
-<button id="imz-mini" type="button" hidden title="Abrir o Imobzinho" aria-label="Abrir o Imobzinho"></button>
-<button id="imz-edge" type="button" hidden title="Mostrar o Imobzinho">Imobzinho</button>
-<div id="imz-panel" hidden role="dialog" aria-label="Conversa com o Imobzinho">
- <header><div class="av"></div><b><span id="imz-nome">Imobzinho</span><small id="imz-modo">Assistente do GBI IMOB</small></b>
-  <button class="ib" id="imz-limpar" type="button" title="Limpar a conversa">🗑</button><button class="ib" id="imz-ocultar" type="button" title="Esconder o Imobzinho">👁</button><button class="ib" id="imz-rest" type="button" title="Voltar ao mascote grande" hidden>⤢</button><button class="ib" id="imz-min" type="button" title="Minimizar">–</button></header>
+<button id="imz-mini" type="button" hidden title="Abrir o Gbizinho" aria-label="Abrir o Gbizinho"></button>
+<button id="imz-edge" type="button" hidden title="Mostrar o Gbizinho">Gbizinho</button>
+<div id="imz-panel" hidden role="dialog" aria-label="Conversa com o Gbizinho">
+ <header><div class="av"></div><b><span id="imz-nome">IA Gbizinho</span><small id="imz-modo">Assistente do GBI IMOB</small></b>
+  <button class="ib" id="imz-limpar" type="button" title="Limpar a conversa">🗑</button><button class="ib" id="imz-ocultar" type="button" title="Esconder o Gbizinho">👁</button><button class="ib" id="imz-rest" type="button" title="Voltar ao mascote grande" hidden>⤢</button><button class="ib" id="imz-min" type="button" title="Minimizar">–</button></header>
  <div id="imz-msgs"></div><div id="imz-chips"></div>
  <div id="imz-prev"><span id="imz-prev-t"></span><button class="ib" id="imz-prev-x" type="button" title="Cancelar o envio">✕</button></div>
  <footer><input id="imz-txt" placeholder="Fale ou escreva o que precisa…" autocomplete="off"><button class="ib" id="imz-mic" type="button" title="Falar" style="width:38px;height:38px">🎤</button><button class="ib" id="imz-go" type="button" title="Enviar" style="width:38px;height:38px">➤</button></footer>
@@ -1358,7 +1358,7 @@ const SUG=["Quais compradores de sítio eu tenho?","O que tenho na agenda amanh�
 function clamp(el,x,y){const w=el.offsetWidth||150,hh=el.offsetHeight||150;return[Math.max(6,Math.min(innerWidth-w-6,x)),Math.max(6,Math.min(innerHeight-hh-6,y))]}
 function pôr(el,p,def){let x,y;if(p){x=p.x;y=p.y}else{const w=el.offsetWidth||150,hh=el.offsetHeight||150;x=innerWidth-w-def[0];y=innerHeight-hh-def[1]}[x,y]=clamp(el,x,y);el.style.left=x+"px";el.style.top=y+"px"}
 function estado(s,ms){M.classList.remove("s-listen","s-work","s-ok","s-err");clearTimeout(estT);if(s){M.classList.add("s-"+s);if(s==="ok"){$q("imz-badge").textContent="✓"}if(s==="err"){$q("imz-badge").textContent="!"}if(ms)estT=setTimeout(()=>estado(""),ms)}}
-function imzIA(){const a=(window.CFG||{}).ai||{},on=!!window.IAATIVA;$q("imz-ia").hidden=!on;$q("imz-nome").textContent=on?"Imobzinho IA":"Imobzinho";$q("imz-modo").textContent=on?"Com IA · "+AINOME[a.provider]+" conectada":"Modo simples (sem IA)";return on}
+function imzIA(){const a=(window.CFG||{}).ai||{},on=!!window.IAATIVA;$q("imz-ia").hidden=!on;$q("imz-nome").textContent="IA Gbizinho";$q("imz-modo").textContent=on?"Com IA · "+AINOME[a.provider]+" conectada":"Modo simples (sem IA)";return on}
 function mostrar(){imzIA();$q("imz-rest").hidden=modo!=="mini";$q("imz-min").hidden=modo==="mini";M.hidden=modo!=="normal";MINI.hidden=modo!=="mini";EDGE.hidden=modo!=="oculto";P.hidden=!(painel&&modo!=="oculto");
  if(modo==="normal")pôr(M,pos,[16,92]);if(modo==="mini")pôr(MINI,posMini,[18,92]);if(!P.hidden)posPainel()}
 function posPainel(){const r=(modo==="normal"?M:MINI).getBoundingClientRect(),w=P.offsetWidth;let x,yb;
@@ -1374,7 +1374,7 @@ function abrir(){painel=true;if(modo==="oculto")modo="normal";LS.s("imz-modo",mo
 function fechar(){painel=false;mostrar()}
 function bolha(papel,txt,extra){const d=document.createElement("div");d.className="m "+papel;d.append(document.createTextNode(txt||""));(extra||[]).forEach(e=>d.append(e));MS.append(d);MS.scrollTop=1e9;return d}
 function gravar(){LS.s("imz-hist",hist.slice(-20))}
-function saudar(){hist.slice(-8).forEach(m=>bolha(m.p,m.t));bolha("ia","Olá! Sou o Imobzinho, seu assistente do GBI IMOB. O que vamos fazer hoje?");renderChips()}
+function saudar(){hist.slice(-8).forEach(m=>bolha(m.p,m.t));bolha("ia","Olá! Eu sou o Gbizinho, seu assistente inteligente da GBI Soluções. Estou aqui para ajudar você a encontrar informações, organizar tarefas e aproveitar ao máximo as ferramentas do sistema. O que vamos fazer hoje?");renderChips()}
 function renderChips(){const c=$q("imz-chips");c.replaceChildren(...(imzIA()?SUG.slice(0,2).concat(SUG_IA):SUG.slice(0,4)).map(s=>{const b=document.createElement("button");b.type="button";b.textContent=s;b.onclick=()=>enviar(s);return b}))}
 // arrastar (mascote e botão pequeno); clique curto abre
 function arrastar(el,get,set){let sx,sy,ox,oy,mov=false,id=null;
@@ -1387,7 +1387,7 @@ arrastar(M,()=>pos,p=>{pos=p;LS.s("imz-pos",p)});arrastar(MINI,()=>posMini,p=>{p
 $q("imz-min").onclick=()=>{painel=false;setModo("mini")};
 $q("imz-rest").onclick=()=>{setModo("normal");painel=true;mostrar()};
 MINI.addEventListener("dblclick",()=>{setModo("normal")});
-$q("imz-ocultar").onclick=()=>{setModo("oculto");toast("Imobzinho escondido. Toque na aba verde na borda da tela para chamar de volta.")};
+$q("imz-ocultar").onclick=()=>{setModo("oculto");toast("Gbizinho escondido. Toque na aba verde na borda da tela para chamar de volta.")};
 EDGE.onclick=()=>{modo="normal";LS.s("imz-modo","normal");abrir()};
 $q("imz-limpar").onclick=()=>{hist=[];gravar();MS.replaceChildren();saudar()};
 addEventListener("resize",()=>{mostrar()});
@@ -1455,7 +1455,7 @@ function propostaBox(p){const box=document.createElement("div");box.style.cssTex
  box.append(r,d,ok,ig);return box}
 function renderResp(esp,j){esp.textContent=j.resposta||"";
   if(j.arte){const src="data:"+(j.arte.tipo==="svg"?"image/svg+xml":"image/png")+";base64,"+j.arte.base64;const im=document.createElement("img");im.src=src;im.alt="Arte gerada";im.style.cssText="display:block;width:100%;border-radius:10px;margin-top:8px";esp.append(im);
-   const a=document.createElement("a");a.href=src;a.download="arte-imobzinho."+j.arte.tipo;a.className="b p";a.textContent="Baixar a arte";a.style.cssText="display:inline-block;text-decoration:none;margin-top:6px";esp.append(a)}hist.push({p:"ia",t:j.resposta||""});gravar();
+   const a=document.createElement("a");a.href=src;a.download="arte-gbizinho."+j.arte.tipo;a.className="b p";a.textContent="Baixar a arte";a.style.cssText="display:inline-block;text-decoration:none;margin-top:6px";esp.append(a)}hist.push({p:"ia",t:j.resposta||""});gravar();
   (j.propostas||[]).forEach(p=>esp.append(propostaBox(p)));
   const ac=j.acoes||[];if(ac.length){const w=document.createElement("div");ac.forEach((a,i)=>w.append(acaoBtn(a,i===0&&a.tab)));esp.append(w);const au=ac.find(a=>a.auto);if(au)rodarAcao(au)}
   const ET={concluida:"✅ Concluída",concluida_parcialmente:"⚠️ Concluída em parte",nao_concluida:"❌ Não concluída",necessita_autorizacao:"🔐 Precisa da sua autorização"};

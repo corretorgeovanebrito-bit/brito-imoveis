@@ -123,7 +123,7 @@ class Robo {
     if (RW.ehResposta(s)) return R(RW.responder(this, orig, s, out, HP));
     if (/\b(continu\w+|retom\w+)\b.*\bcontrato\b/.test(s)) return R(RC.retomar(this.act, out));
     if (RC.ehContrato(orig)) return R(RC.comecar(this.act, orig, s, out, precoDe));
-    if (has(/^(oi|ola|bom dia|boa tarde|boa noite|e ai)\b/) && s.split(' ').length <= 3) return R('Olá! Sou o robozinho do GBI IMOB. Pode me pedir, por exemplo: "marca visita amanhã às 9h com o João", "recebi 3 mil de comissão", "pesquisa sítio em Guaxupé no Google" ou "resumo do meu dia".');
+    if (has(/^(oi|ola|bom dia|boa tarde|boa noite|e ai|gbizinho|ia gbizinho|gbi)\b/) && s.split(' ').length <= 3) return R('Olá! Eu sou o Gbizinho, seu assistente inteligente da GBI Soluções. Pode me pedir, por exemplo: "marca visita amanhã às 9h com o João", "recebi 3 mil de comissão", "pesquisa sítio em Guaxupé no Google" ou "resumo do meu dia".');
     if (has(/\b(ajuda|o que voce (faz|sabe)|comandos)\b/)) return this._ajuda(out);
 
     // dúvidas sobre o programa: explica em passos
@@ -355,7 +355,7 @@ class Robo {
     return null;
   }
   _ajuda(out) {
-    out.resposta = 'Eu sou o robozinho do programa, sem IA. Entendo comandos assim:\n• "pesquisa sítio à venda em Guaxupé no Google" (ou OLX, Marketplace, YouTube…)\n• "marca visita amanhã às 9h com o João"\n• "o que tenho na agenda esta semana?"\n• "recebi 3 mil de comissão" / "gastei 180 de gasolina ontem"\n• "quanto entrou este mês?"\n• "cadastra João Silva, quer comprar sítio em Guaxupé, 35 99999-1111, até 500 mil"\n• "cadastra imóvel sítio de 3 alqueires em Guaxupé por 700 mil"\n• "quais compradores de sítio eu tenho?"\n• "cruzar compradores e vendedores"\n• "mensagem de visita para o João"\n• "gera contrato de locação"\n• "resumo do meu dia"';
+    out.resposta = 'Eu sou o Gbizinho, no modo simples (sem IA). Entendo comandos assim:\n• "pesquisa sítio à venda em Guaxupé no Google" (ou OLX, Marketplace, YouTube…)\n• "marca visita amanhã às 9h com o João"\n• "o que tenho na agenda esta semana?"\n• "recebi 3 mil de comissão" / "gastei 180 de gasolina ontem"\n• "quanto entrou este mês?"\n• "cadastra João Silva, quer comprar sítio em Guaxupé, 35 99999-1111, até 500 mil"\n• "cadastra imóvel sítio de 3 alqueires em Guaxupé por 700 mil"\n• "quais compradores de sítio eu tenho?"\n• "cruzar compradores e vendedores"\n• "mensagem de visita para o João"\n• "gera contrato de locação"\n• "resumo do meu dia"';
     return out;
   }
   _naoEntendi(out) { const a = AJ.buscar(out._orig || ''); if (a) { out.ajuda = true; out.acoes.push({ texto: 'Abrir ' + TELA[a.tab], tab: a.tab }); out.resposta = 'Não tenho certeza do que você quer fazer, mas talvez isto ajude:\n\n' + a.t + ':\n' + a.r + '\n\nSe não era isso, tente de outro jeito (digite "ajuda" para ver os comandos).'; return out; } out.resposta = 'Não entendi esse comando. Tente de outro jeito, por exemplo: "marca visita amanhã às 9h", "recebi 3 mil de comissão" ou "pesquisa casa em Guaxupé no Google". Digite "ajuda" para ver tudo o que eu sei fazer. Se quiser conversar sem regras, conecte uma IA.'; return out; }
