@@ -691,7 +691,7 @@ async function load(){
  recs=(await api("GET","/api/registros?descartados=1")).registros;
  buscas=(await api("GET","/api/buscas")).buscas;avisos=(await api("GET","/api/avisos")).avisos;
  $("cidades").replaceChildren(...s.cidades.map(c=>h("option",{value:c})));
- const cf=s.config;window.CFG=cf;aplicarAparencia(cf.aparencia,cf.nomeImobiliaria);$("c-prov").value=cf.ai.provider;$("c-cmodel").value=cf.ai.claudeModel;$("c-cquick").value=cf.ai.claudeQuickModel;$("c-omodel").value=cf.ai.openaiModel;$("c-oquick").value=cf.ai.openaiQuickModel;$("c-mmodel").value=cf.ai.metaModel;$("c-mquick").value=cf.ai.metaQuickModel;$("c-limite").value=cf.limiteMensalUSD;$("c-base").value=cf.baseCidade;$("c-raiop").value=cf.raioPadrao;$("c-nome").value=cf.nomeImobiliaria;$("c-wa").value=cf.whatsappImobiliaria;$("c-yvid").value=cf.youtube.videosPorCanal;$("c-ycan").value=(cf.youtube.canais||[]).join("\n");$("c-mpage").value=cf.metaPerfil.pageId;$("c-mig").value=cf.metaPerfil.igId;
+ const cf=s.config;window.CFG=cf;try{window.imobzinho&&window.imobzinho.atualizarIA()}catch(e){}aplicarAparencia(cf.aparencia,cf.nomeImobiliaria);$("c-prov").value=cf.ai.provider;$("c-cmodel").value=cf.ai.claudeModel;$("c-cquick").value=cf.ai.claudeQuickModel;$("c-omodel").value=cf.ai.openaiModel;$("c-oquick").value=cf.ai.openaiQuickModel;$("c-mmodel").value=cf.ai.metaModel;$("c-mquick").value=cf.ai.metaQuickModel;$("c-limite").value=cf.limiteMensalUSD;$("c-base").value=cf.baseCidade;$("c-raiop").value=cf.raioPadrao;$("c-nome").value=cf.nomeImobiliaria;$("c-wa").value=cf.whatsappImobiliaria;$("c-yvid").value=cf.youtube.videosPorCanal;$("c-ycan").value=(cf.youtube.canais||[]).join("\n");$("c-mpage").value=cf.metaPerfil.pageId;$("c-mig").value=cf.metaPerfil.igId;
  $("c-ckey").placeholder=cf.ai.claudeKey||"cole a chave";$("c-okey").placeholder=cf.ai.openaiKey||"cole a chave";$("c-mkey").placeholder=cf.ai.metaKey||"cole a chave";$("c-ykey").placeholder=cf.youtube.apiKey||"cole a chave";$("c-mtok").placeholder=cf.metaPerfil.token||"cole o token";
  $("c-uso").textContent="Gasto estimado no mês: US$ "+s.uso.usd.toFixed(2)+" · "+s.uso.calls+" chamadas · "+s.uso.searches+" buscas na web";
  if(!$("m-base").dataset.set){$("m-base").value=cf.baseCidade;$("m-raio").value=cf.raioPadrao;$("s-regiao").value=cf.baseCidade;$("f-cidade").value=cf.baseCidade;$("m-base").dataset.set=1}
@@ -1218,6 +1218,9 @@ init();
 #imz .dots{position:absolute;left:50%;top:-6px;transform:translateX(-50%);display:none;gap:5px;background:rgba(5,10,6,.85);padding:6px 9px;border-radius:12px;border:1px solid #7dff2a}
 #imz .dots i{width:6px;height:6px;border-radius:50%;background:#7dff2a;box-shadow:0 0 6px #7dff2a;animation:imzDot 1s infinite}
 #imz .dots i:nth-child(2){animation-delay:.2s}#imz .dots i:nth-child(3){animation-delay:.4s}
+#imz .tabia{position:absolute;left:67.5%;top:62%;width:22%;text-align:center;transform:rotate(11deg);font:800 clamp(14px,2.2vw,22px)/1 Arial,sans-serif;color:#06130a;background:#7dff2a;border-radius:8px;padding:.18em 0;box-shadow:0 0 12px #7dff2a,0 0 24px rgba(125,255,42,.6);animation:imzGlow 2s ease-in-out infinite}
+@keyframes imzGlow{50%{box-shadow:0 0 5px #7dff2a}}
+#imz .iachip{position:absolute;left:4px;top:2px;background:linear-gradient(135deg,#7dff2a,#2fd17a);color:#06130a;font-weight:800;font-size:11px;padding:3px 8px;border-radius:10px;box-shadow:0 0 10px rgba(125,255,42,.7)}
 #imz .badge{position:absolute;right:6px;top:2px;width:30px;height:30px;border-radius:50%;display:none;place-items:center;font-weight:800;color:#06130a;font-size:17px}
 #imz.s-ok .badge{display:grid;background:#7dff2a;animation:imzPop .4s ease-out}
 #imz.s-err .badge{display:grid;background:#ffb020;animation:imzPop .4s ease-out}
@@ -1273,14 +1276,14 @@ init();
 </style>
 <div id="imz" hidden aria-label="Imobzinho, assistente virtual"><div class="fig" id="imz-fig">
  <img src="/imobzinho.png" alt="Imobzinho" draggable="false">
- <div class="tab"><img src="/imobzinho.png" alt="" draggable="false"></div>
+ <div class="tab"><img src="/imobzinho.png" alt="" draggable="false"><span class="tabia" id="imz-ia" hidden>IA</span></div>
  <div class="head blink"><img src="/imobzinho.png" alt="" draggable="false"><span class="eye l"></span><span class="eye r"></span></div>
  <div class="scr"></div><div class="ring"></div>
 </div><div class="bars"><i></i><i></i><i></i><i></i><i></i></div><div class="dots"><i></i><i></i><i></i></div><div class="badge" id="imz-badge">✓</div></div>
 <button id="imz-mini" type="button" hidden title="Abrir o Imobzinho" aria-label="Abrir o Imobzinho"></button>
 <button id="imz-edge" type="button" hidden title="Mostrar o Imobzinho">Imobzinho</button>
 <div id="imz-panel" hidden role="dialog" aria-label="Conversa com o Imobzinho">
- <header><div class="av"></div><b>Imobzinho<small id="imz-modo">Assistente do GBI IMOB</small></b>
+ <header><div class="av"></div><b><span id="imz-nome">Imobzinho</span><small id="imz-modo">Assistente do GBI IMOB</small></b>
   <button class="ib" id="imz-limpar" type="button" title="Limpar a conversa">🗑</button><button class="ib" id="imz-ocultar" type="button" title="Esconder o Imobzinho">👁</button><button class="ib" id="imz-rest" type="button" title="Voltar ao mascote grande" hidden>⤢</button><button class="ib" id="imz-min" type="button" title="Minimizar">–</button></header>
  <div id="imz-msgs"></div><div id="imz-chips"></div>
  <div id="imz-prev"><span id="imz-prev-t"></span><button class="ib" id="imz-prev-x" type="button" title="Cancelar o envio">✕</button></div>
@@ -1291,11 +1294,13 @@ init();
 const $q=id=>document.getElementById(id),LS={g(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},s(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const M=$q("imz"),MINI=$q("imz-mini"),P=$q("imz-panel"),EDGE=$q("imz-edge"),MS=$q("imz-msgs"),TX=$q("imz-txt");
 let modo=LS.g("imz-modo","normal"),pos=LS.g("imz-pos",null),posMini=LS.g("imz-pos-mini",null),hist=LS.g("imz-hist",[]),estT=0,painel=false,ocupado=false,timerEnvio=0;
+const SUG_IA=["Gera uma arte do sítio de Guaxupé","Cria um roteiro de vídeo do sítio"];
 const SUG=["Quais compradores de sítio eu tenho?","O que tenho na agenda amanhã?","Como estão minhas finanças?","Procura fazenda em Minas Gerais","Quero cadastrar um imóvel","Quero gerar um contrato"];
 function clamp(el,x,y){const w=el.offsetWidth||150,hh=el.offsetHeight||150;return[Math.max(6,Math.min(innerWidth-w-6,x)),Math.max(6,Math.min(innerHeight-hh-6,y))]}
 function pôr(el,p,def){let x,y;if(p){x=p.x;y=p.y}else{const w=el.offsetWidth||150,hh=el.offsetHeight||150;x=innerWidth-w-def[0];y=innerHeight-hh-def[1]}[x,y]=clamp(el,x,y);el.style.left=x+"px";el.style.top=y+"px"}
 function estado(s,ms){M.classList.remove("s-listen","s-work","s-ok","s-err");clearTimeout(estT);if(s){M.classList.add("s-"+s);if(s==="ok"){$q("imz-badge").textContent="✓"}if(s==="err"){$q("imz-badge").textContent="!"}if(ms)estT=setTimeout(()=>estado(""),ms)}}
-function mostrar(){$q("imz-rest").hidden=modo!=="mini";$q("imz-min").hidden=modo==="mini";M.hidden=modo!=="normal";MINI.hidden=modo!=="mini";EDGE.hidden=modo!=="oculto";P.hidden=!(painel&&modo!=="oculto");
+function imzIA(){const a=(window.CFG||{}).ai||{},k=AIK[a.provider],on=!!(k&&a[k]);$q("imz-ia").hidden=!on;$q("imz-nome").textContent=on?"Imobzinho IA":"Imobzinho";$q("imz-modo").textContent=on?"Com IA · "+AINOME[a.provider]+" conectada":"Modo simples (sem IA)";return on}
+function mostrar(){imzIA();$q("imz-rest").hidden=modo!=="mini";$q("imz-min").hidden=modo==="mini";M.hidden=modo!=="normal";MINI.hidden=modo!=="mini";EDGE.hidden=modo!=="oculto";P.hidden=!(painel&&modo!=="oculto");
  if(modo==="normal")pôr(M,pos,[16,92]);if(modo==="mini")pôr(MINI,posMini,[18,92]);if(!P.hidden)posPainel()}
 function posPainel(){const r=(modo==="normal"?M:MINI).getBoundingClientRect(),w=P.offsetWidth;let x,yb;
  const acima=r.top-8;
@@ -1311,7 +1316,7 @@ function fechar(){painel=false;mostrar()}
 function bolha(papel,txt,extra){const d=document.createElement("div");d.className="m "+papel;d.append(document.createTextNode(txt||""));(extra||[]).forEach(e=>d.append(e));MS.append(d);MS.scrollTop=1e9;return d}
 function gravar(){LS.s("imz-hist",hist.slice(-20))}
 function saudar(){hist.slice(-8).forEach(m=>bolha(m.p,m.t));bolha("ia","Olá! Sou o Imobzinho, seu assistente do GBI IMOB. O que vamos fazer hoje?");renderChips()}
-function renderChips(){const c=$q("imz-chips");c.replaceChildren(...SUG.slice(0,4).map(s=>{const b=document.createElement("button");b.type="button";b.textContent=s;b.onclick=()=>enviar(s);return b}))}
+function renderChips(){const c=$q("imz-chips");c.replaceChildren(...(imzIA()?SUG.slice(0,2).concat(SUG_IA):SUG.slice(0,4)).map(s=>{const b=document.createElement("button");b.type="button";b.textContent=s;b.onclick=()=>enviar(s);return b}))}
 // arrastar (mascote e botão pequeno); clique curto abre
 function arrastar(el,get,set){let sx,sy,ox,oy,mov=false,id=null;
  el.addEventListener("pointerdown",e=>{if(e.button)return;id=e.pointerId;sx=e.clientX;sy=e.clientY;const r=el.getBoundingClientRect();ox=r.left;oy=r.top;mov=false;el.setPointerCapture(id)});
@@ -1342,11 +1347,13 @@ function propostaBox(p){const box=document.createElement("div");box.style.cssTex
  const ok=document.createElement("button");ok.type="button";ok.className="b p";ok.textContent="Permitir";ok.onclick=async e=>{e.target.disabled=true;estado("work");try{fim(await api("POST","/api/assistente/executar",{id:p.id}))}catch(x){box.textContent="⚠️ "+x.message;estado("err",3000)}};
  const ig=document.createElement("button");ig.type="button";ig.className="b";ig.textContent="Ignorar";ig.onclick=async()=>{await api("POST","/api/assistente/ignorar",{id:p.id});box.textContent="Ignorado."};
  box.append(r,d,ok,ig);return box}
-function renderResp(esp,j){esp.textContent=j.resposta||"";hist.push({p:"ia",t:j.resposta||""});gravar();
+function renderResp(esp,j){esp.textContent=j.resposta||"";
+  if(j.arte){const src="data:"+(j.arte.tipo==="svg"?"image/svg+xml":"image/png")+";base64,"+j.arte.base64;const im=document.createElement("img");im.src=src;im.alt="Arte gerada";im.style.cssText="display:block;width:100%;border-radius:10px;margin-top:8px";esp.append(im);
+   const a=document.createElement("a");a.href=src;a.download="arte-imobzinho."+j.arte.tipo;a.className="b p";a.textContent="Baixar a arte";a.style.cssText="display:inline-block;text-decoration:none;margin-top:6px";esp.append(a)}hist.push({p:"ia",t:j.resposta||""});gravar();
   (j.propostas||[]).forEach(p=>esp.append(propostaBox(p)));
   const ac=j.acoes||[];if(ac.length){const w=document.createElement("div");ac.forEach((a,i)=>w.append(acaoBtn(a,i===0&&a.tab)));esp.append(w);const au=ac.find(a=>a.auto);if(au)rodarAcao(au)}
   const pend=(j.propostas||[]).some(p=>p.estado==="pendente");estado(pend?"":"ok",2500);
-  $q("imz-modo").textContent=j.modo==="robo"?"Modo simples (sem IA)":"Com inteligência artificial";
+  imzIA();
   if(!painel)MINI.classList.add("novo");MS.scrollTop=1e9}
 async function lerWeb(url){abrir();const esp=bolha("ia","Lendo o anúncio na internet…");estado("work");try{renderResp(esp,await api("POST","/api/robo/ler",{url}))}catch(e){esp.textContent="⚠️ "+e.message;estado("err",3000)}}
 async function enviar(t){t=(t||TX.value).trim();if(!t||ocupado)return;cancelarEnvio();TX.value="";bolha("eu",t);hist.push({p:"eu",t});gravar();
@@ -1405,7 +1412,7 @@ function vozParar(cancelar){if(VOZ.nativo){vozPararNativo(cancelar);return}VOZ.q
 $q("imz-mic").onclick=()=>VOZ.ativo?vozParar(false):vozLigar();
 
 // ligar/desligar pelas telas do programa
-window.imobzinho={acao:rodarAcao,abrir,mostrar:()=>{if(modo==="oculto")setModo("normal");else mostrar()},ocultar:()=>setModo("oculto"),modo:()=>modo,enviar};
+window.imobzinho={atualizarIA:imzIA,acao:rodarAcao,abrir,mostrar:()=>{if(modo==="oculto")setModo("normal");else mostrar()},ocultar:()=>setModo("oculto"),modo:()=>modo,enviar};
 document.addEventListener("keydown",e=>{if(e.altKey&&(e.key==="i"||e.key==="I")){e.preventDefault();painel&&!P.hidden?fechar():abrir()}if(e.key==="Escape"&&!P.hidden)fechar()});
 function iniciar(){if(!document.getElementById("app")&&!$q("as-card")){}setTimeout(mostrar,300);let n=0;const iv=setInterval(()=>{const it=document.getElementById("intro"),sp=document.getElementById("splash");const livre=(!it||it.hidden||getComputedStyle(it).display==="none")&&(!sp||getComputedStyle(sp).display==="none"||getComputedStyle(sp).opacity==="0");if(livre||++n>90){clearInterval(iv);if(livre&&modo!=="oculto"&&!LS.g("imz-visto",0)){LS.s("imz-visto",1);setTimeout(abrir,600)}}},1000)}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",iniciar);else iniciar();

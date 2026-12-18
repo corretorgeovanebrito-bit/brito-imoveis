@@ -128,6 +128,19 @@ class Robo {
     // abrir WhatsApp / site
     if (has(/\b(abr[ae]|abrir|ir (no|para o)|va (no|para o))\b/) && has(/\bwhats\w*|\bzap\b/)) { out.acoes.push({ texto: 'Abrir WhatsApp', whatsapp: true }); return R('Toque para abrir o WhatsApp aqui dentro. Eu deixo as mensagens prontas; quem aperta enviar é você.'); }
     if (has(/\b(abr[ae]|abrir|ir (no|para o)|va (no|para o))\b/) && has(/\b(meu )?site\b/)) { const u = (this.act.store.config.redes || {}).site; if (!u) return R('Você ainda não cadastrou o seu site. Vá em Redes › Meu site e cole o endereço.'); out.acoes.push({ texto: 'Abrir meu site', url: /^https?:/i.test(u) ? u : 'https://' + u }); return R('Pronto, toque para abrir o seu site.'); }
+    // arte e roteiro de vídeo (precisam de IA)
+    if (has(/\b(arte|imagem|banner|capa|criativo|roteiro|video|reels|story|stories)\b/) && has(/\b(gera\w*|cri[ae]\w*|faz\w*|mont\w+|quero|preciso|prepar\w+)\b/) && !has(/\b(contrato|recibo)\b/)) {
+      const video = has(/\b(roteiro|video|reels)\b/);
+      if (!this.act.temIA()) return R('Gerar ' + (video ? 'roteiro de vídeo' : 'arte') + ' precisa de uma IA conectada. Conecte uma em Assistente › Conectar a IA' + (video ? '.' : ' (com a chave do ChatGPT eu faço uma imagem; com Claude ou Muse eu desenho uma arte com o texto do anúncio).') + '\nEnquanto isso, posso organizar o texto da postagem: mande a descrição do imóvel.');
+      const lista = await this._ler('listar_imoveis', {}); const pal = s.replace(/\b(gera\w*|cri[ae]\w*|faz\w*|mont\w+|quero|preciso|prepar\w+|uma|um|arte|imagem|banner|capa|criativo|roteiro|video|reels|story|stories|para|pra|do|da|de|o|a|imovel|divulgar|divulgacao)\b/g, ' ').split(' ').filter((w) => w.length > 2);
+      const ach = lista.map((i) => ({ i, p: pal.filter((w) => n((i.titulo || '') + ' ' + (i.cidade || '') + ' ' + (i.tipo || '')).includes(w)).length })).filter((x) => x.p > 0).sort((a, b) => b.p - a.p)[0];
+      try {
+        if (video) { const t = await this.act.roteiroVideo({ imovelId: ach && ach.i.id, instrucao: orig }); out.acoes.push({ texto: 'Copiar o roteiro', copiar: t }); return R('Roteiro de vídeo' + (ach ? ' — ' + ach.i.titulo : '') + ':\n\n' + t + '\n\nObs.: eu escrevo o roteiro; o vídeo em si você grava (ou usa um editor/gerador de vídeo).'); }
+        out.arte = await this.act.gerarArte({ imovelId: ach && ach.i.id, instrucao: orig });
+        return R('Pronto! Fiz esta arte' + (ach ? ' para "' + ach.i.titulo + '"' : '') + '. Confira, e se quiser mudar é só pedir (ex.: "gera outra arte do sítio com tom mais claro"). Para postar, baixe a imagem e use o texto organizado da postagem.');
+      } catch (e) { return R('Não consegui gerar agora: ' + e.message); }
+    }
+
     // publicar um imóvel no Facebook (sempre pede a sua permissão)
     if (has(/\b(publica\w*|post[ae]\w*|divulg\w+)\b/)) {
       const lista = await this._ler('listar_imoveis', {}); const palavras = s.replace(/\b(publica\w*|post[ae]\w*|divulg\w+|o|a|os|as|no|na|nos|nas|do|da|de|facebook|instagram|redes?|sociais?|imovel|para|pra|minha|meu|pagina)\b/g, ' ').split(' ').filter((w) => w.length > 2);

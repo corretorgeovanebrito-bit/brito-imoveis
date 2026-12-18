@@ -632,6 +632,15 @@ function fakeFetch(url, opts) {
       assert.strictEqual(rr.modo, 'robo', JSON.stringify(rr)); assert.ok(rr.resposta.includes('robozinho') && rr.resposta.includes('Seu dia'));
       sf.store.setConfig({ ai: { provider: 'claude', metaKey: '' } });
     }
+    // arte com IA conectada (ChatGPT: imagem; sem IA: pede para conectar)
+    r = await rb('gera uma arte do sítio da Dona Lúcia'); assert.ok(/conecte uma IA|IA conectada/.test(r.j.resposta) && !r.j.arte, r.j.resposta);
+    {
+      const sa = await start({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'gbi-art-')), port: 48650, fetchImpl: async (url) => { assert.ok(/images\/generations/.test(url)); return { ok: true, status: 200, json: async () => ({ data: [{ b64_json: 'UE5H' }] }) }; } });
+      sa.store.setConfig({ ai: { provider: 'openai', openaiKey: 'sk-teste' } });
+      const ra = await (await fetch('http://127.0.0.1:' + sa.port + '/api/assistente', { method: 'POST', headers: { 'x-bm-token': sa.store.token, 'content-type': 'application/json' }, body: JSON.stringify({ mensagem: 'gera uma arte do sítio de Guaxupé' }) })).json();
+      assert.strictEqual(ra.modo, 'robo'); assert.deepStrictEqual(ra.arte, { tipo: 'png', base64: 'UE5H' });
+      sa.store.setConfig({ ai: { provider: 'claude', openaiKey: '' } });
+    }
     // publicar sempre pede permissão
     r = await rb('publica o sítio de Guaxupé no Facebook'); assert.strictEqual(r.j.propostas[0].estado, 'pendente'); assert.strictEqual(r.j.propostas[0].tipo, 'externo'); assert.ok(!/comiss/i.test(r.j.resposta.split('\n\n')[1] || ''));
     // limites continuam valendo para o robozinho

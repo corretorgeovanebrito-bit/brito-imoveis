@@ -466,6 +466,38 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
     return r;
   }
 
+  // ---------- artes e roteiros (precisam de IA conectada) ----------
+  async gerarArte({ imovelId, instrucao }) {
+    if (!this.temIA()) throw new Error('Para gerar arte, conecte uma IA em Assistente › Conectar a IA.');
+    this.escopo.exigir(instrucao || 'arte de divulgação de imóvel', 'compl', 'arte');
+    const { Imoveis } = require('./imoveis'); const i = imovelId ? new Imoveis(this.store, this.store.dir).get(imovelId) : null;
+    const un = i && { m2: 'm²', alqueire: 'alqueires', hectare: 'hectares' }[i.areaUnidade];
+    const dados = i ? `${i.tipo} em ${[i.bairro, i.cidade].filter(Boolean).join(', ')}${i.area ? ', ' + i.area + ' ' + un : ''}${i.preco ? ', ' + i.preco.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }) : ''}` : String(instrucao || '').slice(0, 300);
+    const key = (this.store.config.ai || {}).openaiKey;
+    if (key) { // ChatGPT: imagem de verdade
+      const prompt = `Arte de divulgação de imóvel para redes sociais, estilo moderno e elegante, fotografia realista do imóvel (${dados}), sem textos escritos na imagem, sem pessoas, luz de fim de tarde. ${String(instrucao || '').slice(0, 200)}`;
+      for (const modelo of ['gpt-image-1', 'dall-e-3']) {
+        const body = modelo === 'dall-e-3' ? { model: modelo, prompt, size: '1024x1024', response_format: 'b64_json' } : { model: modelo, prompt, size: '1024x1024' };
+        const r = await this.fetch('https://api.openai.com/v1/images/generations', { method: 'POST', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        const j = await r.json().catch(() => ({})); const b64 = j && j.data && j.data[0] && j.data[0].b64_json;
+        if (r.ok && b64) return { tipo: 'png', base64: b64 };
+        if (modelo === 'dall-e-3') throw new Error('A geração de imagem falhou: ' + ((j.error && j.error.message) || r.status));
+      }
+    }
+    // Claude/Muse não geram foto: desenham uma arte vetorial (SVG) com o texto do anúncio
+    const wa = L.soDigitos(this.store.config.whatsappImobiliaria); const emp = this.store.config.nomeImobiliaria || '';
+    const svg = (await this.ai.ask(`Crie uma arte quadrada de divulgação de imóvel em SVG (viewBox="0 0 1080 1080", xmlns="http://www.w3.org/2000/svg"), moderna e elegante, fundo escuro com detalhes em verde neon (#7dff2a), formas geométricas simples sugerindo casa/campo, tipografia limpa (font-family Arial). Escreva no SVG SÓ estes textos: o título curto do imóvel, a cidade${i && i.preco ? ', o preço' : ''}${wa ? ', e o WhatsApp ' + wa : ''}${emp ? ' e o nome ' + emp : ''}. Dados: ${dados}. Não use imagens externas nem scripts. Responda SOMENTE com o código SVG.`, { maxTokens: 3000 })).trim();
+    const m = /<svg[\s\S]*<\/svg>/i.exec(svg); if (!m) throw new Error('A IA não conseguiu desenhar a arte. Tente de novo.');
+    const limpo = m[0].replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+\s*=\s*("[^"]*"|'[^']*')/gi, '').replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '').replace(/(href|xlink:href)\s*=\s*("(?!#)[^"]*"|'(?!#)[^']*')/gi, '');
+    return { tipo: 'svg', base64: Buffer.from(limpo, 'utf8').toString('base64') };
+  }
+  async roteiroVideo({ imovelId, instrucao }) {
+    if (!this.temIA()) throw new Error('Para criar roteiro de vídeo, conecte uma IA em Assistente › Conectar a IA.');
+    this.escopo.exigir(instrucao || 'roteiro de vídeo de imóvel', 'compl', 'roteiro');
+    const { Imoveis } = require('./imoveis'); const i = imovelId ? new Imoveis(this.store, this.store.dir).get(imovelId) : null;
+    const dados = i ? `${i.tipo} em ${i.cidade}${i.area ? ', ' + i.area + ' ' + i.areaUnidade : ''}${i.preco ? ', R$ ' + i.preco : ''}. ${i.descricao || ''}` : String(instrucao || '').slice(0, 400);
+    return (await this.ai.ask(`Crie um roteiro de vídeo vertical de 30 a 40 segundos para divulgar um imóvel (Brasil, português, sem inventar dados). Liste cena por cena (o que filmar e a fala), termine com chamada para o WhatsApp e sugira 3 hashtags. NÃO cite o nome do dono nem comissão. Dados: ${dados}`, { quick: true, maxTokens: 700 })).trim();
+  }
   temIA() { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey' }[a.provider]; return !!(k && a[k]); }
   async roboLer(url) { // lê um anúncio da internet e prepara o cadastro (sem IA)
     const W = require('./web'); const { Robo } = require('./robo'); const { lerAnuncio } = require('./manual');
@@ -498,7 +530,7 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
     const corr = this.corrige(mensagem);
     const RCt = require('./robo_contrato');
     const nz = String(corr).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    if (this._ctr || this._post || RCt.ehContrato(corr) || require('./robo_post').ehDescricao(corr, nz)) return this.robo(mensagem); // contrato assistido (com ou sem IA)
+    if (this._ctr || this._post || /\b(arte|imagem|banner|criativo|roteiro|reels)\b/.test(nz) && /\b(gera\w*|cri[ae]\w*|faz\w*|mont\w+|quero|preciso)\b/.test(nz) || RCt.ehContrato(corr) || require('./robo_post').ehDescricao(corr, nz)) return this.robo(mensagem); // contrato assistido (com ou sem IA)
     this.escopo.exigirComando(corr, 'assistente');
     const msg = String(mensagem || '').trim().slice(0, 3000);
     if (!msg) throw new Error('Escreva a mensagem.');
