@@ -12,6 +12,7 @@ const { paginaCaptacao } = require('./captacao');
 const Contratos = require('./contratos');
 const { Backup } = require('./backup');
 const { Licenca } = require('./licenca');
+const manual = require('./manual');
 const { Financas, REGIMES, CATEGORIAS } = require('./financas');
 const { Agenda, TIPOS: TIPOS_AGENDA } = require('./agenda');
 const { Imoveis, TIPOS: TIPOS_IMOVEL, STATUS: STATUS_IMOVEL } = require('./imoveis');
@@ -192,6 +193,8 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       }
       if (m === 'POST' && p === '/api/backup/agora') return json(res, 200, await bk.executar());
       if (m === 'POST' && p === '/api/backup/restaurar') { if ((await body(req)).confirmar !== true) return json(res, 400, { erro: 'Confirme a restauração.' }); return json(res, 200, bk.restaurar()); }
+      if (m === 'POST' && p === '/api/busca/links') return json(res, 200, manual.linksBusca(await body(req)));
+      if (m === 'POST' && p === '/api/busca/colar') return json(res, 200, { rascunho: manual.lerAnuncio((await body(req)).texto) });
       if (m === 'GET' && p === '/api/financas') return json(res, 200, { resumo: fin.resumo(url.searchParams.get('mes'), url.searchParams.get('conta')), lancamentos: fin.lista(url.searchParams.get('mes') || new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7), fin.cfg.modo === 'junto' ? 'todas' : url.searchParams.get('conta')), config: store.config.financas, regimes: REGIMES, categorias: CATEGORIAS, imoveis: imv.list().filter((i) => i.comissaoCalc).map((i) => ({ id: i.id, titulo: i.titulo, nossa: i.comissaoCalc.nossa, status: i.status })) });
       if (m === 'POST' && p === '/api/financas/lancamento') return json(res, 200, { lancamento: fin.add(await body(req)) });
       if (m === 'POST' && p === '/api/financas/guardar') return json(res, 200, { resumo: fin.guardar(await body(req)) });

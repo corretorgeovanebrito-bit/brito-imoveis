@@ -246,6 +246,22 @@ select option{background:var(--card);color:var(--tx)}
 </section>
 
 <section id="t-scan" hidden>
+ <div class="card"><b>Busca manual (sem IA, sem internet paga)</b>
+  <div class="mu">Escolha mais abaixo o que procurar, o imóvel e a região (os mesmos campos da busca com IA). Eu monto os links de busca e você abre no navegador. Achou um anúncio ou post? Cole o texto aqui e eu preencho o cadastro, sem usar IA.</div>
+  <div class="row" style="margin-top:8px"><button class="b p" id="mb-links">Gerar links de busca</button></div>
+  <div class="row" id="mb-out" style="margin-top:8px"></div>
+  <label for="mb-txt" style="margin-top:10px">Colar anúncio ou post</label>
+  <textarea id="mb-txt" rows="4" placeholder="Cole aqui o texto do anúncio (com telefone, preço, cidade…)"></textarea>
+  <div class="row" style="margin-top:6px"><button class="b" id="mb-ler">Ler anúncio</button></div>
+  <div id="mb-form" hidden style="margin-top:10px">
+   <div class="grid"><div><label for="mb-nome">Nome</label><input id="mb-nome" placeholder="nome de quem anunciou"></div><div><label for="mb-tel">Telefone</label><input id="mb-tel"></div>
+    <div><label for="mb-tipo">Tipo</label><select id="mb-tipo"></select></div><div><label for="mb-imv">Imóvel</label><select id="mb-imv"></select></div>
+    <div><label for="mb-cid">Cidade</label><input id="mb-cid" list="cidades"></div><div><label for="mb-preco">Preço (R$)</label><input id="mb-preco" inputmode="numeric"></div></div>
+   <div style="margin-top:6px"><label for="mb-obs">Observações</label><textarea id="mb-obs" rows="2"></textarea></div>
+   <div class="mu" id="mb-av" style="margin-top:6px"></div>
+   <div class="row" style="margin-top:6px"><button class="b p" id="mb-cad">Cadastrar</button></div>
+  </div>
+ </div>
  <div class="card">
   <div class="grid">
    <div><label for="s-tipo">O que procurar</label><select id="s-tipo"></select></div>
@@ -659,7 +675,7 @@ function render(){
  if(tab==="parc"){const f=$("pa-f").value;const L=recs.filter(r=>isParc(r)&&!r.descartado&&(!f||(r.parceria||"possivel")===f));$("parc").replaceChildren(...(L.length?L.map(r=>card(r)):[h("div",{class:"card mu"},"Nenhum parceiro ainda. A busca traz corretores que procuram imóvel para cliente, e você também pode adicionar acima.")]))}
  if(tab==="cart"){const L=segmentos("cart",recs.filter(r=>r.origem!=="varredura"&&!isParc(r)));$("cart").replaceChildren(...(L.length?L.map(r=>card(r,true)):[h("div",{class:"card mu"},"Carteira vazia. Cadastre clientes e imóveis acima.")]))}
  if(tab==="scan")savedList();
- if(tab==="match")renderMatch();if(tab==="ctr")ctrInit();if(tab==="imv")ivRender();if(tab==="red")rdRender();if(tab==="ag")agRender();if(tab==="fin")fnRender();if(tab==="cfg")cfgExtras();if(tab==="lic")licAdmin();if(tab==="ia"){asInit();if(window.CFG&&CFG.assistente)$("as-modo").value=CFG.assistente.modo}}
+ if(tab==="match")renderMatch();if(tab==="ctr")ctrInit();if(tab==="imv")ivRender();if(tab==="red")rdRender();if(tab==="ag")agRender();if(tab==="fin")fnRender();if(tab==="scan")mbBind();if(tab==="cfg")cfgExtras();if(tab==="lic")licAdmin();if(tab==="ia"){asInit();if(window.CFG&&CFG.assistente)$("as-modo").value=CFG.assistente.modo}}
 
 async function renderMatch(){const box=$("match");let m;try{m=await api("GET","/api/cruzamentos"+mq())}catch(e){box.replaceChildren(h("div",{class:"card mu"},e.message));return}
  if(m.erro){box.replaceChildren(h("div",{class:"card mu"},m.erro));return}
@@ -862,6 +878,15 @@ const IVTIPOS={casa:"Casas",apartamento:"Apartamentos",terreno:"Terrenos",sitio:
 const IVST={captado:"Captado",anunciado:"Anunciado",em_negociacao:"Em negociação",vendido:"Vendido",suspenso:"Suspenso"};
 const brl=n=>n==null?"—":Number(n).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 
+
+/* ===== Busca manual (sem IA) ===== */
+function mbBind(){if($("mb-links").onclick)return;
+ $("mb-links").onclick=async()=>{try{const j=await api("POST","/api/busca/links",{tipo:$("s-tipo").value,imovel:$("s-imovel").value,cidade:$("s-regiao").value,extra:$("s-extra").value});$("mb-out").replaceChildren(h("div",{class:"mu",style:"width:100%"},"Busca: "+j.consulta),...j.links.map(l=>h("a",{class:"b sm",href:l.url,target:"_blank",rel:"noopener"},l.rede)))}catch(e){toast(e.message)}};
+ $("mb-ler").onclick=async()=>{const t=$("mb-txt").value.trim();if(!t){toast("Cole o texto do anúncio");return}
+  try{const r=(await api("POST","/api/busca/colar",{texto:t})).rascunho;sel("mb-tipo",Object.entries(TIPOS),r.tipo);sel("mb-imv",IMOVEIS,r.imovel);$("mb-nome").value="";$("mb-tel").value=r.contato;$("mb-cid").value=r.cidade;$("mb-preco").value=r.preco||"";$("mb-obs").value=r.obs;$("mb-av").textContent=r.avisos.length?"Confira: "+r.avisos.join("; ")+".":"Confira os dados antes de cadastrar.";$("mb-form").hidden=false;MBD=r}catch(e){toast(e.message)}};
+ $("mb-cad").onclick=async()=>{const nome=$("mb-nome").value.trim();if(!nome){toast("Digite o nome de quem anunciou");return}
+  try{await api("POST","/api/registros",{nome,contato:$("mb-tel").value,tipo:$("mb-tipo").value,imovel:$("mb-imv").value,cidade:$("mb-cid").value,preco:Number(String($("mb-preco").value).replace(/\D/g,""))||null,areaMin:MBD&&MBD.areaMin,obs:$("mb-obs").value,origem:"busca"});toast("Cadastrado em Interessados");$("mb-form").hidden=true;$("mb-txt").value=""}catch(e){toast(e.message)}}}
+let MBD=null;
 /* ===== Finanças ===== */
 let FN=null,FNCONTA="todas";
 const FCAT={comissao:"Comissão",aluguel_recebido:"Aluguel recebido",salario:"Salário / retirada",outros:"Outros",moradia:"Moradia",alimentacao:"Alimentação",transporte:"Transporte",saude:"Saúde",educacao:"Educação",lazer:"Lazer",anuncios:"Anúncios",combustivel:"Combustível",taxas_creci:"CRECI / taxas",contador:"Contador",impostos:"Impostos"};

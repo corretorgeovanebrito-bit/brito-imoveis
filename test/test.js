@@ -350,7 +350,8 @@ function fakeFetch(url, opts) {
 
   // contratos
   const cl = (await call('GET', '/api/contratos')).j;
-  assert.strictEqual(cl.modelos.length, 6);
+  assert.strictEqual(cl.modelos.length, 22);
+  { const C2 = require('../core/contratos'); for (const mo of C2.listar()) { const r = C2.montar(mo.id, {}, {}); assert.ok(r.texto.length > 300 && !r.texto.includes('{{') && r.corpo.includes('<h3>') || mo.id.startsWith('recibo'), 'modelo ' + mo.id); } }
   const g = (await call('POST', '/api/contratos/gerar', { modelo: 'locacao_res', dados: { inq_nome: 'Maria Souza', aluguel: '1500', garantia: 'caução' }, telefoneChave: 'inq_telefone' })).j;
   assert.ok(g.texto.includes('58.786.306/0001-03') && g.texto.includes('MGJ0010781') && g.texto.includes('Maria Souza'));
   assert.ok(g.texto.includes('mil e quinhentos reais'), 'valor por extenso');
@@ -439,6 +440,31 @@ function fakeFetch(url, opts) {
     assert.strictEqual((await call('DELETE', '/api/financas/meta/' + mt.id)).j.ok, true);
     assert.strictEqual((await call('GET', '/api/financas')).j.resumo.baldes.reserva, 2910, 'dinheiro da meta removida vai para a reserva');
     assert.strictEqual((await call('DELETE', '/api/financas/lancamento/' + e1.id)).j.ok, true);
+  }
+
+  // ---- busca manual e funcionamento sem IA / sem internet ----
+  {
+    const lk = (await call('POST', '/api/busca/links', { tipo: 'quer_vender', imovel: 'sitio', cidade: 'Guaranésia MG' })).j;
+    assert.ok(lk.links.length >= 6 && lk.links[0].url.includes('google.com/search?q=') && lk.consulta.includes('sítio'));
+    const rr = (await call('POST', '/api/busca/colar', { texto: 'VENDO sítio de 3 alqueires em Guaranésia MG, com represa. R$ 850 mil. Contato (35) 99876-5432' })).j.rascunho;
+    assert.strictEqual(rr.tipo, 'quer_vender'); assert.strictEqual(rr.imovel, 'sitio'); assert.strictEqual(rr.preco, 850000); assert.strictEqual(rr.areaMin, 3); assert.strictEqual(rr.contato, '35 99876-5432'); assert.ok(rr.cidade.startsWith('Guaranésia'));
+    const rc = (await call('POST', '/api/busca/colar', { texto: 'Procuro casa para alugar em Guaxupé' })).j.rascunho;
+    assert.strictEqual(rc.tipo, 'quer_alugar'); assert.ok(rc.avisos.some((a) => a.includes('telefone')));
+    // servidor novo: sem chave de IA e sem internet
+    const dirOff = fs.mkdtempSync(path.join(os.tmpdir(), 'brito-off-'));
+    const off = await start({ dataDir: dirOff, port: 48500, fetchImpl: () => Promise.reject(new Error('sem internet')) });
+    const co = async (m, p, b) => { const r = await fetch(`http://127.0.0.1:${off.port}${p}`, { method: m, headers: { 'x-bm-token': off.store.token, 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, j: await r.json() }; };
+    await off.store.setConfig({ baseCidade: 'Guaranésia MG' });
+    assert.strictEqual((await co('POST', '/api/registros', { nome: 'Comprador Offline', tipo: 'quer_comprar', imovel: 'sitio', cidade: 'Guaranésia MG', preco: 800000, contato: '35 99999-0000' })).status, 200);
+    assert.strictEqual((await co('POST', '/api/registros', { nome: 'Vendedor Offline', tipo: 'quer_vender', imovel: 'sitio', cidade: 'Guaxupé MG', preco: 750000, contato: '35 98888-0000' })).status, 200);
+    assert.ok(((await co('GET', '/api/cruzamentos')).j.pares || []).length >= 1, 'cruzamento funciona sem IA');
+    assert.strictEqual((await co('POST', '/api/agenda', { titulo: 'Visita', tipo: 'visita', quando: new Date(Date.now() + 864e5).toISOString() })).status, 200);
+    assert.strictEqual((await co('POST', '/api/financas/lancamento', { tipo: 'entrada', valor: 5000, categoria: 'comissao' })).j.lancamento.imposto, 300);
+    assert.strictEqual((await co('POST', '/api/imoveis', { titulo: 'Sítio X', tipo: 'sitio', preco: 500000, comissaoPct: 5 })).status, 200);
+    assert.strictEqual((await co('POST', '/api/contratos/gerar', { modelo: 'recibo_aluguel', dados: { aluguel: '1500' } })).status, 200);
+    assert.strictEqual((await co('POST', '/api/busca/colar', { texto: 'vendo casa Guaxupé R$ 300 mil 35 99999-1111' })).status, 200);
+    assert.ok((await co('POST', '/api/financas/ia', { pergunta: 'oi' })).status >= 400, 'IA sem chave avisa erro, sem travar');
+    off.server.close();
   }
 
   server.close();

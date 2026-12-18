@@ -209,6 +209,313 @@ M.avaliacao = {
   assinam: ['cont', 'imobiliaria'],
 };
 
+// ===== modelos adicionais =====
+const P = (p) => PESSOA(p, 'x').map((c) => c[0]);
+const IMV = ['imovel_desc', 'imovel_end', 'imovel_matricula', 'imovel_cartorio', 'imovel_cadastro'];
+const ASS = ['local_data', 't1_nome', 't1_cpf', 't2_nome', 't2_cpf'];
+const IMOV2 = 'Imóvel 2: {{imovel2_desc}}, situado em {{imovel2_end}}, matriculado sob o nº {{imovel2_matricula}} (doravante "IMÓVEL 2").';
+
+M.proposta_compra = {
+  titulo: 'Proposta de Compra de Imóvel',
+  resumo: 'O interessado formaliza, por escrito, quanto oferece e como pretende pagar.',
+  campos: [...P('comp'), ...P('vend'), ...IMV, 'valor', 'sinal', 'forma_pagamento', 'validade_proposta', 'data_posse', 'comissao', 'comissao_pagador', ...ASS],
+  partes: [pessoa('comp', 'PROPONENTE (COMPRADOR[A])'), pessoa('vend', 'PROPRIETÁRIO(A) (VENDEDOR[A])'), IMOBILIARIA('INTERMEDIADORA')],
+  abertura: 'O(A) PROPONENTE apresenta, por intermédio da INTERMEDIADORA, a presente PROPOSTA DE COMPRA, nos termos dos arts. 427 a 435 do Código Civil, mediante as condições seguintes:',
+  clausulas: [
+    ['Objeto', [`O(A) PROPONENTE propõe comprar o ${IMOVEL}`]],
+    ['Preço e forma de pagamento', ['Valor oferecido: {{valor}} ({{valor_extenso}}).', 'Sinal e princípio de pagamento (arras): {{sinal}} ({{sinal_extenso}}), a ser pago em até 2 (dois) dias após a aceitação, mediante recibo.', 'Saldo e forma de pagamento: {{forma_pagamento}}.', 'Se o pagamento depender de financiamento bancário, a aprovação do crédito é condição do negócio e o(a) PROPONENTE declara ter ciência de que a avaliação do banco pode diferir do preço ofertado.']],
+    ['Validade e aceitação', ['Esta proposta é irrevogável e obriga o(a) PROPONENTE por {{validade_proposta}} dias a contar de sua assinatura (art. 427 do Código Civil). Aceita por escrito pelo(a) PROPRIETÁRIO(A) dentro desse prazo, as partes assinarão o contrato de promessa de compra e venda em até 5 (cinco) dias. Não aceita no prazo, a proposta perde a eficácia, sem direito a qualquer indenização.']],
+    ['Posse e documentos', ['Entrega da posse: {{data_posse}}.', 'O(A) PROPRIETÁRIO(A) apresentará matrícula atualizada, certidões negativas e comprovantes de quitação de IPTU/ITR e condomínio, e declara que o IMÓVEL está livre de ônus, salvo o que informar por escrito.']],
+    ['Comissão', ['A comissão de corretagem é de {{comissao}}% sobre o valor da venda, a cargo do(a) {{comissao_pagador}}, devida com a aceitação da proposta ou o pagamento do sinal, ainda que o negócio depois não se conclua por arrependimento das partes (art. 725 do Código Civil).']],
+    ['Aceite do(a) proprietário(a)', ['O(A) PROPRIETÁRIO(A), ao assinar abaixo, declara ter lido e ACEITA integralmente esta proposta, comprometendo-se a firmar o contrato definitivo nas condições acima.']],
+    LGPD, FINAIS(),
+  ],
+  assinam: ['comp', 'vend', 'imobiliaria'],
+};
+
+M.recibo_sinal = {
+  titulo: 'Recibo de Sinal e Princípio de Pagamento (Arras)',
+  resumo: 'Comprovante do sinal pago na compra de um imóvel.',
+  campos: [...P('comp'), ...P('vend'), ...IMV, 'valor', 'sinal', 'forma_pagamento', 'forma_recebimento', 'data_pgto', ...ASS],
+  partes: [pessoa('vend', 'RECEBEDOR(A) (VENDEDOR[A])'), pessoa('comp', 'PAGADOR(A) (COMPRADOR[A])'), IMOBILIARIA('INTERMEDIADORA')],
+  abertura: 'O(A) RECEBEDOR(A) declara, para todos os fins de direito, que recebeu do(a) PAGADOR(A) a quantia abaixo, a título de SINAL E PRINCÍPIO DE PAGAMENTO (arras confirmatórias, arts. 417 a 420 do Código Civil):',
+  clausulas: [
+    ['Valor recebido', ['Valor do sinal: {{sinal}} ({{sinal_extenso}}), recebido em {{data_pgto}}, por {{forma_recebimento}}, dando-se plena e geral quitação do valor recebido.']],
+    ['Negócio a que se refere', [`O sinal refere-se à compra do ${IMOVEL}`, 'Preço total ajustado: {{valor}} ({{valor_extenso}}). Saldo e forma de pagamento: {{forma_pagamento}}.']],
+    ['Efeitos do sinal', ['O sinal é parte do preço. Se o(a) PAGADOR(A) desistir, perde o valor dado; se o(a) RECEBEDOR(A) desistir ou der causa à rescisão, devolverá o sinal em dobro, corrigido monetariamente (art. 418 do Código Civil). O contrato definitivo de promessa de compra e venda será firmado em até 5 (cinco) dias.']],
+    LGPD, FINAIS(false),
+  ],
+  assinam: ['vend', 'comp', 'imobiliaria'],
+};
+
+M.recibo_aluguel = {
+  titulo: 'Recibo de Aluguel',
+  resumo: 'Comprovante de pagamento do aluguel de um mês.',
+  campos: [...P('loc'), ...P('inq'), 'imovel_desc', 'imovel_end', 'aluguel', 'mes_ref', 'data_pgto', 'forma_recebimento', 'encargos_valor', ...ASS],
+  partes: [pessoa('loc', 'LOCADOR(A)'), pessoa('inq', 'LOCATÁRIO(A)'), IMOBILIARIA('ADMINISTRADORA')],
+  abertura: 'Declaramos ter recebido do(a) LOCATÁRIO(A) a importância abaixo, referente ao aluguel do imóvel locado, na forma da Lei nº 8.245/1991:',
+  clausulas: [
+    ['Pagamento', ['Valor do aluguel de {{mes_ref}}: {{aluguel}} ({{aluguel_extenso}}); encargos/outros valores pagos junto: {{encargos_valor}}.', 'Recebido em {{data_pgto}}, por {{forma_recebimento}}, dando-se quitação do valor recebido.']],
+    ['Imóvel', ['Imóvel: {{imovel_desc}}, situado em {{imovel_end}}.', 'Este recibo comprova apenas o pagamento aqui descrito e não quita períodos anteriores ou posteriores, nem outros débitos eventualmente existentes. A quitação de um mês não presume a de meses anteriores.']],
+  ],
+  assinam: ['imobiliaria'],
+};
+
+M.recibo_comissao = {
+  titulo: 'Recibo de Comissão de Corretagem',
+  resumo: 'A imobiliária comprova o recebimento da comissão.',
+  campos: [...P('cont'), ...IMV, 'valor', 'comissao', 'referente', 'data_pgto', 'forma_recebimento', ...ASS],
+  partes: [pessoa('cont', 'PAGADOR(A)'), IMOBILIARIA('RECEBEDORA')],
+  abertura: 'A RECEBEDORA declara ter recebido do(a) PAGADOR(A) a importância abaixo, a título de comissão de corretagem (arts. 722 a 729 do Código Civil e Lei nº 6.530/1978):',
+  clausulas: [
+    ['Valor', ['Valor recebido: {{valor}} ({{valor_extenso}}), em {{data_pgto}}, por {{forma_recebimento}}, dando-se plena quitação do valor recebido.']],
+    ['Referência', ['Refere-se à intermediação: {{referente}} (comissão de {{comissao}}%).', `Imóvel: {{imovel_desc}}, situado em {{imovel_end}}.`]],
+  ],
+  assinam: ['imobiliaria'],
+};
+
+M.locacao_temporada = {
+  titulo: 'Contrato de Locação por Temporada',
+  resumo: 'Aluguel de curta duração (até 90 dias), para férias, eventos ou obras.',
+  campos: [...P('loc'), ...P('inq'), 'imovel_desc', 'imovel_end', 'imovel_matricula', 'imovel_cartorio', 'imovel_cadastro', 'periodo_ini', 'periodo_fim', 'valor_temp', 'caucao', 'lotacao', 'finalidade_temp', 'multa_rescisao', 'adm', ...ASS],
+  partes: [pessoa('loc', 'LOCADOR(A)'), pessoa('inq', 'LOCATÁRIO(A)'), IMOBILIARIA('INTERMEDIADORA')],
+  abertura: 'As partes abaixo qualificadas celebram o presente CONTRATO DE LOCAÇÃO POR TEMPORADA, regido pelos arts. 48 a 50 da Lei nº 8.245/1991 (Lei do Inquilinato), mediante as cláusulas seguintes:',
+  clausulas: [
+    ['Objeto e finalidade', [`O(A) LOCADOR(A) dá em locação por temporada ao(à) LOCATÁRIO(A) o ${IMOVEL}`, 'A locação destina-se exclusivamente a: {{finalidade_temp}} (por exemplo, lazer, férias, eventos, reforma da residência do locatário), sendo vedado outro uso.']],
+    ['Prazo', ['A locação é por prazo certo, de {{periodo_ini}} a {{periodo_fim}}, não superior a 90 (noventa) dias (art. 48 da Lei nº 8.245/1991), encerrando-se na data final independentemente de aviso. A permanência após o fim sem oposição não converte a locação em contrato por prazo indeterminado com direito a renovação.']],
+    ['Preço e pagamento', ['O valor total da temporada é de {{valor_temp}} ({{valor_temp_extenso}}), podendo ser cobrado antecipadamente, assim como os encargos (art. 49 da Lei nº 8.245/1991).', 'Caução (garantia contra danos e débitos de consumo): {{caucao}} ({{caucao_extenso}}), devolvida em até 7 (sete) dias após a vistoria de saída, descontados os danos e débitos comprovados.']],
+    ['Lotação e uso', ['Fica limitada a {{lotacao}} pessoas. É vedada sublocação, festas não autorizadas, animais sem consentimento e perturbação do sossego, devendo ser respeitado o regulamento do condomínio e da vizinhança.']],
+    ['Entrega, vistoria e devolução', ['O imóvel e os bens que o guarnecem são entregues conforme vistoria assinada na entrada e devem ser devolvidos no mesmo estado, na data final, limpos e com as chaves. Danos e extravios serão ressarcidos pelo(a) LOCATÁRIO(A).']],
+    ['Encargos e despesas', ['Salvo ajuste em contrário, as contas de consumo extraordinário, o IPTU e as taxas ordinárias do condomínio são do(a) LOCADOR(A); o(a) LOCATÁRIO(A) paga o consumo que exceder o razoável e as despesas decorrentes do seu uso.']],
+    ['Rescisão e multa', ['Havendo desistência do(a) LOCATÁRIO(A), serão retidos {{multa_rescisao}}% do valor total a título de multa compensatória, devolvendo-se o restante. Descumprida qualquer cláusula, o(a) LOCADOR(A) poderá rescindir e reaver o imóvel, sendo devida a multa e a reparação de danos.']],
+    ['Intermediação', ['A INTERMEDIADORA fez a aproximação das partes e fará jus à comissão de {{adm}}% sobre o valor total da temporada, a cargo do(a) LOCADOR(A), salvo ajuste diverso por escrito.']],
+    LGPD, FINAIS(),
+  ],
+  assinam: ['loc', 'inq', 'imobiliaria'],
+};
+
+M.adm_locacao = {
+  titulo: 'Contrato de Administração e Autorização para Locação de Imóvel',
+  resumo: 'O proprietário contrata a imobiliária para alugar e administrar o imóvel.',
+  campos: [...P('prop'), ...IMV, 'aluguel', 'adm', 'comissao_loc', 'prazo_meses', 'indice', 'dia_repasse', 'garantia', 'ressalvas', ...ASS],
+  partes: [pessoa('prop', 'PROPRIETÁRIO(A)/LOCADOR(A)'), IMOBILIARIA('ADMINISTRADORA')],
+  abertura: 'As partes abaixo qualificadas celebram o presente CONTRATO DE ADMINISTRAÇÃO E AUTORIZAÇÃO PARA LOCAÇÃO DE IMÓVEL, regido pelos arts. 653 e seguintes e 722 a 729 do Código Civil, pela Lei nº 6.530/1978 e pela Lei nº 8.245/1991, mediante as cláusulas seguintes:',
+  clausulas: [
+    ['Objeto', [`O(A) PROPRIETÁRIO(A) autoriza a ADMINISTRADORA a divulgar, intermediar a locação e administrar o ${IMOVEL}`, 'Aluguel mensal pretendido: {{aluguel}} ({{aluguel_extenso}}), que poderá ser ajustado conforme o mercado, mediante aprovação do(a) PROPRIETÁRIO(A). Garantias aceitas: {{garantia}}.']],
+    ['Poderes', ['A ADMINISTRADORA poderá: selecionar e analisar candidatos, preparar e assinar contratos de locação em nome do(a) PROPRIETÁRIO(A), fazer vistorias de entrada e saída, receber aluguéis e encargos, cobrar inadimplentes, reajustar o aluguel conforme o índice {{indice}}, contratar pequenos reparos de urgência e pagar despesas autorizadas, prestando contas.', 'Reformas, ações judiciais e despesas extraordinárias acima de valor razoável dependem de autorização prévia do(a) PROPRIETÁRIO(A). A ADMINISTRADORA não é fiadora do locatário.']],
+    ['Remuneração', ['Taxa de administração: {{adm}}% sobre o aluguel efetivamente recebido, mensalmente.', 'Intermediação da locação: {{comissao_loc}} (por exemplo, um aluguel integral, uma única vez) sobre o primeiro contrato e novos contratos, a ser descontada do primeiro repasse.', 'Eventuais despesas de cobrança e honorários judiciais correm por conta do(a) locatário(a) inadimplente e, na impossibilidade, do(a) PROPRIETÁRIO(A).']],
+    ['Prestação de contas e repasse', ['A ADMINISTRADORA repassará o aluguel líquido ao(à) PROPRIETÁRIO(A) até o dia {{dia_repasse}} de cada mês, após o recebimento do locatário, enviando extrato mensal. Não se obriga ao repasse de valores não recebidos, salvo se tiver garantido o pagamento por escrito.']],
+    ['Prazo e rescisão', ['O contrato vigora por {{prazo_meses}} meses, renovando-se por igual período se nenhuma parte se opuser por escrito com 30 dias de antecedência. Pode ser rescindido a qualquer tempo, com aviso de 30 dias, sem prejuízo das comissões e taxas já devidas e dos contratos de locação em curso, que a ADMINISTRADORA continuará administrando até seu fim, salvo acordo diverso.']],
+    ['Obrigações do(a) proprietário(a)', ['Entregar o imóvel em condições de uso, manter IPTU e seguros em dia quando a seu cargo, fornecer documentos e informar qualquer fato que afete o imóvel. Ressalvas conhecidas: {{ressalvas}}.']],
+    LGPD, FINAIS(),
+  ],
+  assinam: ['prop', 'imobiliaria'],
+};
+
+M.distrato_locacao = {
+  titulo: 'Distrato de Contrato de Locação',
+  resumo: 'Locador e locatário encerram a locação de comum acordo.',
+  campos: [...P('loc'), ...P('inq'), 'imovel_desc', 'imovel_end', 'data_original', 'data_distrato', 'data_entrega', 'valor_acerto', 'forma_acerto', ...ASS],
+  partes: [pessoa('loc', 'LOCADOR(A)'), pessoa('inq', 'LOCATÁRIO(A)'), IMOBILIARIA('ADMINISTRADORA')],
+  abertura: 'As partes abaixo qualificadas celebram o presente DISTRATO DE LOCAÇÃO, por acordo mútuo (art. 9º, I, da Lei nº 8.245/1991 e art. 472 do Código Civil), mediante as cláusulas seguintes:',
+  clausulas: [
+    ['Objeto', ['As partes firmaram, em {{data_original}}, contrato de locação do imóvel {{imovel_desc}}, situado em {{imovel_end}}, e resolvem encerrá-lo de comum acordo, em {{data_distrato}}.']],
+    ['Entrega do imóvel', ['O(A) LOCATÁRIO(A) entregará o imóvel e as chaves em {{data_entrega}}, após vistoria de saída, sendo responsável por eventuais danos acima do desgaste natural e pelos consumos e encargos até a data da entrega.']],
+    ['Acerto financeiro', ['Valor do acerto (aluguéis, encargos, multa, caução, conforme combinado): {{valor_acerto}} ({{valor_acerto_extenso}}). Forma: {{forma_acerto}}. A multa de rescisão antecipada {{multa_distrato}}.']],
+    ['Quitação', ['Cumpridas as obrigações acima, as partes se dão mútua e plena quitação, nada mais havendo a reclamar quanto à locação, ressalvados débitos de consumo e encargos posteriores não conhecidos e danos ocultos que venham a ser verificados.']],
+    LGPD, FINAIS(),
+  ],
+  assinam: ['loc', 'inq', 'imobiliaria'],
+};
+CAMPOS.multa_distrato = { k: 'multa_distrato', rotulo: 'Multa no distrato (ex.: fica dispensada / será de X aluguéis)', padrao: 'fica dispensada', tipo: 'texto' };
+M.distrato_locacao.campos.push('multa_distrato');
+
+M.distrato_compra = {
+  titulo: 'Distrato de Promessa de Compra e Venda de Imóvel',
+  resumo: 'Vendedor e comprador desfazem o negócio e acertam a devolução de valores.',
+  campos: [...P('vend'), ...P('comp'), ...IMV, 'data_original', 'valor', 'valor_pago', 'retencao_pct', 'devolucao_forma', 'prazo_devolucao', 'comissao_distrato', ...ASS],
+  partes: [pessoa('vend', 'VENDEDOR(A)'), pessoa('comp', 'COMPRADOR(A)'), IMOBILIARIA('INTERMEDIADORA')],
+  abertura: 'As partes abaixo qualificadas celebram o presente DISTRATO, que obedece à mesma forma do contrato desfeito (art. 472 do Código Civil), mediante as cláusulas seguintes:',
+  clausulas: [
+    ['Objeto', [`As partes firmaram, em {{data_original}}, promessa de compra e venda do ${IMOVEL}`, 'Resolvem, de comum acordo, desfazer o negócio, que fica sem efeito, bem como cancelar eventual procuração, posse ou registro dele decorrente.']],
+    ['Valores pagos e devolução', ['Preço original: {{valor}}. Valores já pagos pelo(a) COMPRADOR(A): {{valor_pago}} ({{valor_pago_extenso}}).', 'Do valor pago, o(a) VENDEDOR(A) reterá {{retencao_pct}}% a título de despesas e compensação pela rescisão, observado o que a lei determinar para o tipo de negócio, e devolverá o restante {{devolucao_forma}}, em até {{prazo_devolucao}} dias.']],
+    ['Devolução do imóvel', ['Se houve entrega da posse, o(a) COMPRADOR(A) devolverá o imóvel livre de pessoas e coisas, nas condições em que o recebeu, quitando taxas e tributos do período em que o ocupou.']],
+    ['Comissão', ['Quanto à comissão da INTERMEDIADORA: {{comissao_distrato}}.']],
+    ['Quitação', ['Cumpridas as obrigações acima, as partes se dão plena e mútua quitação, nada mais tendo a reclamar uma da outra quanto ao negócio desfeito.']],
+    LGPD, FINAIS(),
+  ],
+  assinam: ['vend', 'comp', 'imobiliaria'],
+};
+CAMPOS.comissao_distrato = { k: 'comissao_distrato', rotulo: 'Comissão no distrato (ex.: mantida / devolvida / dispensada)', padrao: 'mantida, por já ter sido alcançado o resultado útil da intermediação (art. 725 do Código Civil)', tipo: 'texto' };
+
+M.aditivo_locacao = {
+  titulo: 'Aditivo de Prorrogação e Reajuste de Locação',
+  resumo: 'Renova o prazo e/ou muda o aluguel de uma locação existente.',
+  campos: [...P('loc'), ...P('inq'), ...P('fia'), 'imovel_desc', 'imovel_end', 'data_original', 'novo_aluguel', 'dia_venc', 'nova_vigencia', 'indice', 'alteracoes', ...ASS],
+  partes: [pessoa('loc', 'LOCADOR(A)'), pessoa('inq', 'LOCATÁRIO(A)'), pessoa('fia', 'FIADOR(A) (quando houver)'), IMOBILIARIA('ADMINISTRADORA')],
+  abertura: 'As partes abaixo qualificadas, que firmaram em {{data_original}} contrato de locação do imóvel {{imovel_desc}}, situado em {{imovel_end}}, celebram o presente ADITIVO, mediante as cláusulas seguintes:',
+  clausulas: [
+    ['Prorrogação', ['O prazo da locação fica prorrogado por mais {{nova_vigencia}}, mantidas as demais cláusulas.']],
+    ['Novo aluguel', ['A partir da data da prorrogação, o aluguel mensal passa a ser de {{novo_aluguel}} ({{novo_aluguel_extenso}}), com vencimento todo dia {{dia_venc}}, reajustável anualmente pelo índice {{indice}}, respeitada a periodicidade mínima legal de 12 meses (Lei nº 10.192/2001).']],
+    ['Outras alterações', ['{{alteracoes}}']],
+    ['Garantia', ['O(A) FIADOR(A), se houver, declara estar ciente e de acordo com esta prorrogação e permanece responsável por todas as obrigações do contrato, inclusive neste período, renunciando ao benefício do art. 835 do Código Civil enquanto durar a locação, nos termos do contrato original.']],
+    ['Ratificação', ['Ficam ratificadas todas as demais cláusulas e condições do contrato original que não tenham sido alteradas por este aditivo, que dele passa a fazer parte integrante.']],
+    FINAIS(),
+  ],
+  assinam: ['loc', 'inq', 'fia', 'imobiliaria'],
+};
+CAMPOS.alteracoes = { k: 'alteracoes', rotulo: 'Outras alterações (escreva "Não há outras alterações." se não houver)', padrao: 'Não há outras alterações.', tipo: 'texto' };
+
+M.vistoria = {
+  titulo: 'Termo de Vistoria do Imóvel',
+  resumo: 'Registra o estado do imóvel na entrada ou na saída do inquilino.',
+  campos: [...P('inq'), 'imovel_desc', 'imovel_end', 'vistoria_tipo', 'data_vistoria', 'vistoria_itens', 'chaves', 'medidores', 'observacoes', ...ASS],
+  partes: [pessoa('inq', 'LOCATÁRIO(A)'), IMOBILIARIA('ADMINISTRADORA')],
+  abertura: 'Foi realizada a VISTORIA DE {{vistoria_tipo}} do imóvel abaixo, em {{data_vistoria}}, na forma dos arts. 22, V, e 23, III, da Lei nº 8.245/1991, com o seguinte resultado:',
+  clausulas: [
+    ['Imóvel', ['{{imovel_desc}}, situado em {{imovel_end}}.']],
+    ['Estado de conservação', ['Descrição por cômodo e item (paredes, pintura, pisos, portas, janelas, instalações elétricas e hidráulicas, louças, armários, quintal etc.): {{vistoria_itens}}']],
+    ['Chaves e medidores', ['Chaves entregues: {{chaves}}. Leitura dos medidores (água, energia, gás): {{medidores}}.']],
+    ['Observações', ['{{observacoes}}']],
+    ['Valor do termo', ['Este termo, assinado pelas partes e acompanhado de fotografias (anexas ou arquivadas pela ADMINISTRADORA), faz parte do contrato de locação. Na devolução do imóvel, ele será comparado com a vistoria de saída para apuração de eventuais reparos, observado o desgaste natural do uso.']],
+  ],
+  assinam: ['inq', 'imobiliaria'],
+};
+CAMPOS.vistoria_tipo = { k: 'vistoria_tipo', rotulo: 'Vistoria de (ENTRADA ou SAÍDA)', padrao: 'ENTRADA', tipo: 'texto' };
+CAMPOS.vistoria_itens = { k: 'vistoria_itens', rotulo: 'Estado do imóvel (cômodo por cômodo)', padrao: '', tipo: 'texto' };
+CAMPOS.observacoes = { k: 'observacoes', rotulo: 'Observações', padrao: 'Sem observações.', tipo: 'texto' };
+
+M.parceria_corretores = {
+  titulo: 'Contrato de Parceria entre Corretores (partilha de comissão)',
+  resumo: 'Dois corretores ou imobiliárias dividem a comissão de um negócio.',
+  campos: [...P('parc'), 'parc_creci', ...IMV, 'valor', 'comissao', 'divisao_pct', 'prazo_dias', 'forma_divisao', 'tipo_negocio', ...ASS],
+  partes: [IMOBILIARIA('PARCEIRO(A) 1 — CAPTADOR(A) OU ADMINISTRADOR(A) DO IMÓVEL'), pessoa('parc', 'PARCEIRO(A) 2'), 'Registro do(a) PARCEIRO(A) 2 no CRECI sob o nº {{parc_creci}}'],
+  abertura: 'As partes abaixo qualificadas, corretores de imóveis regularmente inscritos, celebram o presente CONTRATO DE PARCERIA PARA INTERMEDIAÇÃO IMOBILIÁRIA, nos termos dos arts. 722 a 729 do Código Civil e da Lei nº 6.530/1978, mediante as cláusulas seguintes:',
+  clausulas: [
+    ['Objeto', [`As partes unem esforços para a intermediação ({{tipo_negocio}}) do ${IMOVEL}`, 'Valor de referência do negócio: {{valor}} ({{valor_extenso}}).']],
+    ['Comissão e divisão', ['A comissão total ajustada com o cliente é de {{comissao}}% sobre o valor do negócio, e será dividida entre os parceiros: {{divisao_pct}}% para o(a) PARCEIRO(A) 2 e o restante para o(a) PARCEIRO(A) 1. {{forma_divisao}}', 'A parte de cada parceiro é calculada sobre a comissão efetivamente recebida, líquida de impostos, e paga em até 5 (cinco) dias úteis do recebimento, por PIX ou transferência, com recibo.']],
+    ['Responsabilidades', ['Cada parceiro age com lealdade e boa-fé, respeita a exclusividade eventualmente existente com o proprietário, não contata diretamente os clientes do outro para negociar sem aviso, e responde por seus atos e informações prestadas.', 'O parceiro que detém a autorização do imóvel conduz a documentação e o contrato com o cliente; o outro apresenta compradores/locatários e participa das negociações.']],
+    ['Prazo', ['A parceria vale por {{prazo_dias}} dias, prorrogável por escrito. Concluído o negócio com cliente apresentado por qualquer das partes dentro do prazo, ou nos 90 dias seguintes ao término, a divisão acima é devida.']],
+    ['Sigilo e dados', ['Os dados de proprietários e clientes são compartilhados somente para este negócio e não podem ser repassados a terceiros ou usados para outros fins (Lei nº 13.709/2018 — LGPD).']],
+    ['Rescisão', ['Qualquer parceiro pode encerrar a parceria por aviso escrito, mantidos os direitos sobre clientes já apresentados e negócios já encaminhados.']],
+    FINAIS(),
+  ],
+  assinam: ['imobiliaria', 'parc'],
+};
+CAMPOS.forma_divisao = { k: 'forma_divisao', rotulo: 'Observação sobre a divisão (opcional)', padrao: 'A divisão incide sobre a comissão total, sem desconto de despesas de divulgação, salvo ajuste escrito.', tipo: 'texto' };
+CAMPOS.tipo_negocio = { k: 'tipo_negocio', rotulo: 'Tipo de negócio (venda ou locação)', padrao: 'venda', tipo: 'texto' };
+def([['divisao_pct', 'Parte do parceiro 2 (%)', '50']]);
+
+M.arrendamento_rural = {
+  titulo: 'Contrato de Arrendamento Rural',
+  resumo: 'Aluguel de sítio, chácara ou fazenda para plantar ou criar gado.',
+  campos: [...P('arr'), ...P('ate'), 'imovel_desc', 'imovel_end', 'imovel_matricula', 'imovel_cartorio', 'imovel_cadastro', 'area_ha', 'finalidade_rural', 'prazo_anos', 'data_inicio', 'renda', 'periodicidade_renda', 'indice', 'adm', ...ASS],
+  partes: [pessoa('arr', 'ARRENDADOR(A)'), pessoa('ate', 'ARRENDATÁRIO(A)'), IMOBILIARIA('INTERMEDIADORA')],
+  abertura: 'As partes abaixo qualificadas celebram o presente CONTRATO DE ARRENDAMENTO RURAL, regido pela Lei nº 4.504/1964 (Estatuto da Terra), pelo Decreto nº 59.566/1966 e, no que forem omissos, pelo Código Civil, mediante as cláusulas seguintes:',
+  clausulas: [
+    ['Objeto', [`O(A) ARRENDADOR(A) cede ao(à) ARRENDATÁRIO(A), para uso e gozo, o ${IMOVEL}`, 'Área arrendada: {{area_ha}} hectares, para a atividade: {{finalidade_rural}}. O(A) ARRENDATÁRIO(A) declara ter examinado o imóvel e recebê-lo em condições de uso para o fim ajustado, conforme termo de vistoria e inventário de benfeitorias, instalações e pastagens anexo.']],
+    ['Prazo', ['O arrendamento é por {{prazo_anos}} anos, com início em {{data_inicio}}, respeitados os prazos mínimos do Decreto nº 59.566/1966 (em regra, 3 anos para lavoura temporária e pecuária de grande porte, 5 anos para lavoura permanente e pecuária de médio porte, e 7 anos para exploração florestal) e a colheita pendente na data final.', 'O contrato se prorroga se o(a) ARRENDADOR(A) não notificar o(a) ARRENDATÁRIO(A) com 6 (seis) meses de antecedência do fim do prazo, nos termos da legislação.']],
+    ['Renda (aluguel)', ['A renda anual é de {{renda}} ({{renda_extenso}}), paga {{periodicidade_renda}}, em dinheiro, reajustável anualmente pelo índice {{indice}}.', 'O valor não pode exceder os limites da legislação (em regra, 15% do valor cadastral do imóvel, incluídas as benfeitorias que o integram), sendo nula cláusula que fixe renda em quantidade de produto ou percentual da produção, salvo as exceções legais.']],
+    ['Obrigações do(a) arrendatário(a)', ['Usar a terra conforme o fim ajustado e com práticas de conservação do solo e das águas; manter cercas, aceiros e benfeitorias; não subarrendar nem ceder o contrato sem consentimento escrito; pagar o ITR proporcional apenas se assim ajustado por escrito; cumprir a legislação trabalhista e ambiental da sua atividade; e restituir o imóvel ao final no estado em que o recebeu.']],
+    ['Obrigações do(a) arrendador(a)', ['Garantir o uso pacífico da área, manter o CCIR e o ITR em dia (salvo ajuste), responder por vícios e evicção, e indenizar benfeitorias necessárias e úteis previamente autorizadas, conforme a lei.']],
+    ['Benfeitorias e meio ambiente', ['Benfeitorias úteis só serão indenizadas se autorizadas por escrito. O(A) ARRENDATÁRIO(A) responde por danos ambientais causados por sua atividade (queimadas, desmatamento sem licença, uso irregular de água ou agrotóxicos), devendo respeitar a reserva legal e as áreas de preservação permanente (Lei nº 12.651/2012).']],
+    ['Rescisão', ['O descumprimento de obrigação essencial, após notificação e prazo de 30 dias para correção, permite a rescisão e a retomada, sem prejuízo de perdas e danos. A morte de qualquer parte não extingue o contrato, que passa aos herdeiros.']],
+    ['Intermediação', ['A INTERMEDIADORA fez a aproximação das partes e fará jus à comissão de {{adm}}% sobre a renda do primeiro ano, a cargo do(a) ARRENDADOR(A), salvo ajuste diverso por escrito.']],
+    LGPD, FINAIS(),
+  ],
+  assinam: ['arr', 'ate', 'imobiliaria'],
+};
+CAMPOS.area_ha = { k: 'area_ha', rotulo: 'Área arrendada (hectares)', padrao: '', tipo: 'texto' };
+CAMPOS.finalidade_rural = { k: 'finalidade_rural', rotulo: 'Atividade rural (ex.: lavoura de café, pastagem para gado de corte)', padrao: '', tipo: 'texto' };
+CAMPOS.prazo_anos = { k: 'prazo_anos', rotulo: 'Prazo (anos)', padrao: '3', tipo: 'numero' };
+CAMPOS.periodicidade_renda = { k: 'periodicidade_renda', rotulo: 'Como será paga a renda (ex.: em duas parcelas, em maio e novembro)', padrao: 'em parcelas anuais', tipo: 'texto' };
+CAMPOS.renda = { k: 'renda', rotulo: 'Renda anual (R$)', padrao: '', tipo: 'moeda' };
+
+M.comodato = {
+  titulo: 'Contrato de Comodato de Imóvel (empréstimo gratuito)',
+  resumo: 'Empréstimo do imóvel sem cobrança de aluguel.',
+  campos: [...P('cmd'), ...P('cmt'), ...IMV, 'finalidade_comodato', 'prazo_comodato', 'data_inicio', ...ASS],
+  partes: [pessoa('cmd', 'COMODANTE'), pessoa('cmt', 'COMODATÁRIO(A)'), IMOBILIARIA('INTERVENIENTE')],
+  abertura: 'As partes abaixo qualificadas celebram o presente CONTRATO DE COMODATO, regido pelos arts. 579 a 585 do Código Civil, mediante as cláusulas seguintes:',
+  clausulas: [
+    ['Objeto e destinação', [`O(A) COMODANTE empresta gratuitamente ao(à) COMODATÁRIO(A) o ${IMOVEL}`, 'O imóvel só pode ser usado para: {{finalidade_comodato}}, vedados outro uso, sublocação, cessão ou empréstimo a terceiros.']],
+    ['Prazo', ['O comodato é por {{prazo_comodato}}, a contar de {{data_inicio}}. Findo o prazo, o(a) COMODATÁRIO(A) devolverá o imóvel imediatamente; se permanecer após notificação, pagará aluguel arbitrado pelo(a) COMODANTE, sem prejuízo da responsabilidade por perdas e danos (art. 582 do Código Civil).']],
+    ['Despesas', ['Todas as despesas de uso e conservação (água, energia, gás, internet, taxas de condomínio, IPTU/TRSD salvo ajuste em contrário e pequenos reparos) são do(a) COMODATÁRIO(A), que não poderá cobrar do(a) COMODANTE as despesas feitas com o uso e gozo da coisa (art. 584 do Código Civil).']],
+    ['Conservação e devolução', ['O(A) COMODATÁRIO(A) conservará o imóvel como se fosse seu e o devolverá no estado em que o recebeu, respondendo pelos danos a que der causa, inclusive por fortuito ou força maior se, correndo risco o imóvel, preferir salvar bens próprios (art. 583 do Código Civil).']],
+    ['Natureza do contrato', ['As partes declaram que o contrato é gratuito, não gera vínculo locatício nem direito à renovação ou à indenização por benfeitorias, e que a INTERVENIENTE apenas auxiliou na elaboração do instrumento.']],
+    LGPD, FINAIS(),
+  ],
+  assinam: ['cmd', 'cmt', 'imobiliaria'],
+};
+CAMPOS.finalidade_comodato = { k: 'finalidade_comodato', rotulo: 'Uso permitido (ex.: moradia do comodatário e família)', padrao: '', tipo: 'texto' };
+CAMPOS.prazo_comodato = { k: 'prazo_comodato', rotulo: 'Prazo do comodato (ex.: 12 meses; ou "prazo indeterminado, enquanto durar a necessidade")', padrao: '12 meses', tipo: 'texto' };
+
+M.permuta = {
+  titulo: 'Contrato de Permuta de Imóveis',
+  resumo: 'Troca de um imóvel por outro, com ou sem volta em dinheiro.',
+  campos: [...P('vend'), ...P('comp'), ...IMV, 'imovel2_desc', 'imovel2_end', 'imovel2_matricula', 'valor', 'valor2', 'torna', 'forma_pagamento', 'prazo_escritura', 'data_posse', 'comissao', 'comissao_pagador', 'ressalvas', ...ASS],
+  partes: [pessoa('vend', 'PERMUTANTE 1 (dono do IMÓVEL 1)'), pessoa('comp', 'PERMUTANTE 2 (dono do IMÓVEL 2)'), IMOBILIARIA('INTERMEDIADORA')],
+  abertura: 'As partes abaixo qualificadas celebram o presente CONTRATO DE PERMUTA DE IMÓVEIS, regido pelo art. 533 do Código Civil e, no que couber, pelas regras da compra e venda, mediante as cláusulas seguintes:',
+  clausulas: [
+    ['Objeto', [`O(A) PERMUTANTE 1 transfere ao(à) PERMUTANTE 2 o ${IMOVEL}`, `Em troca, o(a) PERMUTANTE 2 transfere ao(à) PERMUTANTE 1 o ${IMOV2}`, 'Valor atribuído ao IMÓVEL 1: {{valor}} ({{valor_extenso}}). Valor atribuído ao IMÓVEL 2: {{valor2}} ({{valor2_extenso}}). Essa avaliação serve para tributos, comissão e cálculo de eventual torna.']],
+    ['Torna (volta em dinheiro)', ['Diferença a ser paga entre as partes, se houver: {{torna}} ({{torna_extenso}}), na forma: {{forma_pagamento}}. Se não houver diferença, as partes declaram a troca em valores equivalentes, nada mais tendo a pagar uma à outra.']],
+    ['Escritura, registro e despesas', ['A escritura pública será lavrada em até {{prazo_escritura}} dias, após a apresentação das certidões de ambos os imóveis. Salvo ajuste diverso, as despesas da escritura, tributos (ITBI incide sobre cada transmissão) e registros são divididos igualmente entre as partes, cada uma suportando o imposto da transmissão que recebe (art. 533, I, do Código Civil).']],
+    ['Posse', ['A posse dos imóveis será trocada em {{data_posse}}, livre de pessoas e coisas, salvo ajuste diverso.']],
+    ['Declarações das partes', ['Cada permutante declara ser legítimo(a) titular do respectivo imóvel, livre e desembaraçado de ônus, dívidas, penhoras, ações e restrições, ressalvado: {{ressalvas}}, e responde pela evicção. Sendo casado(a) ou em união estável, o(a) cônjuge ou companheiro(a) deve anuir (art. 1.647 do Código Civil). Os imóveis foram vistoriados e aceitos no estado em que se encontram.']],
+    ['Intermediação e comissão', ['A INTERMEDIADORA aproximou as partes e fará jus à comissão de {{comissao}}% sobre o maior valor atribuído aos imóveis, a cargo do(a) {{comissao_pagador}}, devida com a assinatura deste contrato, ainda que o negócio depois não se conclua por arrependimento das partes (art. 725 do Código Civil).']],
+    ['Inadimplemento', ['A parte que descumprir este contrato pagará à outra multa de 10% (dez por cento) sobre o valor do imóvel que deixou de transferir, sem prejuízo de perdas e danos.']],
+    LGPD, FINAIS(),
+  ],
+  assinam: ['vend', 'comp', 'imobiliaria'],
+};
+def([['imovel2_desc', 'Imóvel 2 — descrição'], ['imovel2_end', 'Imóvel 2 — endereço/localização'], ['imovel2_matricula', 'Imóvel 2 — matrícula nº'], ['valor2', 'Valor do imóvel 2 (R$)', '', 'moeda'], ['torna', 'Torna / diferença em dinheiro (R$)', '', 'moeda']]);
+
+M.cessao_direitos = {
+  titulo: 'Contrato de Cessão de Direitos de Promessa de Compra e Venda',
+  resumo: 'O comprador passa a outra pessoa o seu lugar num negócio já fechado.',
+  campos: [...P('ced'), ...P('ces'), ...P('vend'), ...IMV, 'data_original', 'valor_cessao', 'valor_pago', 'saldo_devedor', 'forma_pagamento', 'comissao', ...ASS],
+  partes: [pessoa('ced', 'CEDENTE'), pessoa('ces', 'CESSIONÁRIO(A)'), pessoa('vend', 'PROMITENTE VENDEDOR(A) (ANUENTE)'), IMOBILIARIA('INTERMEDIADORA')],
+  abertura: 'As partes abaixo qualificadas celebram o presente CONTRATO DE CESSÃO DE DIREITOS, regido pelos arts. 286 a 298 do Código Civil, mediante as cláusulas seguintes:',
+  clausulas: [
+    ['Objeto', [`O(A) CEDENTE, promitente comprador(a) do ${IMOVEL}, nos termos do contrato de promessa de compra e venda firmado em {{data_original}} com o(a) PROMITENTE VENDEDOR(A), cede e transfere ao(à) CESSIONÁRIO(A) todos os direitos e obrigações dele decorrentes.`]],
+    ['Preço da cessão', ['A cessão é feita pelo valor de {{valor_cessao}} ({{valor_cessao_extenso}}), pago na forma: {{forma_pagamento}}.', 'Até esta data o(a) CEDENTE pagou ao(à) PROMITENTE VENDEDOR(A) {{valor_pago}}. O saldo devedor do contrato original, de {{saldo_devedor}}, passa a ser obrigação do(a) CESSIONÁRIO(A), que se sub-roga em todos os direitos e deveres do contrato.']],
+    ['Declarações do(a) cedente', ['O(A) CEDENTE declara que o contrato está em dia, que não há dívida, ônus ou ação sobre o direito cedido, que não o cedeu a outra pessoa, e que responde pela existência do crédito ao tempo da cessão (art. 295 do Código Civil).']],
+    ['Anuência do(a) promitente vendedor(a)', ['O(A) PROMITENTE VENDEDOR(A) declara ter conhecimento da cessão, concorda com ela, aceita o(a) CESSIONÁRIO(A) como novo(a) comprador(a) e dá plena quitação ao(à) CEDENTE do que já foi pago, passando a exigir as obrigações restantes do(a) CESSIONÁRIO(A). A cessão só vale perante o(a) PROMITENTE VENDEDOR(A) com sua anuência escrita (art. 290 do Código Civil).']],
+    ['Taxas e transferência', ['Taxas de transferência cobradas pelo promitente vendedor, tributos e despesas decorrentes desta cessão são do(a) CESSIONÁRIO(A), salvo ajuste diverso.']],
+    ['Intermediação e comissão', ['A INTERMEDIADORA fará jus à comissão de {{comissao}}% sobre o valor da cessão, a cargo do(a) CEDENTE, devida com a assinatura deste contrato.']],
+    LGPD, FINAIS(),
+  ],
+  assinam: ['ced', 'ces', 'vend', 'imobiliaria'],
+};
+def([['valor_cessao', 'Valor da cessão (R$)', '', 'moeda'], ['valor_pago', 'Valor já pago (R$)', '', 'moeda'], ['saldo_devedor', 'Saldo devedor (R$)', '', 'moeda']]);
+
+M.ficha_visita = {
+  titulo: 'Ficha de Visita a Imóvel',
+  resumo: 'O interessado confirma que foi apresentado ao imóvel pela imobiliária (protege sua comissão).',
+  campos: [...P('comp'), ...IMV, 'data_visita', 'valor', 'comissao', ...ASS],
+  partes: [pessoa('comp', 'VISITANTE'), IMOBILIARIA('IMOBILIÁRIA')],
+  abertura: 'O(A) VISITANTE declara que, na data abaixo, visitou o imóvel descrito, acompanhado(a) por corretor da IMOBILIÁRIA, que o apresentou e prestou as informações pedidas:',
+  clausulas: [
+    ['Imóvel visitado', [`${IMOVEL}`, 'Data da visita: {{data_visita}}. Valor anunciado: {{valor}}.']],
+    ['Ciência da intermediação', ['O(A) VISITANTE reconhece que o imóvel lhe foi APRESENTADO pela IMOBILIÁRIA e que, caso venha a comprar ou alugar este imóvel, direta ou indiretamente (inclusive por cônjuge, parente, sócio ou empresa), durante o período em que o imóvel estiver sob a intermediação da IMOBILIÁRIA e por até 180 dias depois, será devida a comissão de corretagem ajustada com o proprietário, de {{comissao}}%, conforme os arts. 722 a 729 do Código Civil.']],
+    ['Informações', ['As informações sobre o imóvel (área, preço, estado, documentação) foram dadas com base nos dados fornecidos pelo proprietário e podem mudar; a negociação só se conclui por escrito, com proposta aceita ou contrato. Recomenda-se conferir a matrícula e as certidões antes de fechar negócio.']],
+    ['Autorização de contato', ['O(A) VISITANTE autoriza a IMOBILIÁRIA a contatá-lo(a) por telefone, WhatsApp e e-mail sobre este e outros imóveis, podendo revogar a autorização a qualquer momento (Lei nº 13.709/2018 — LGPD).']],
+  ],
+  assinam: ['comp', 'imobiliaria'],
+};
+CAMPOS.data_visita = { k: 'data_visita', rotulo: 'Data e hora da visita', padrao: '', tipo: 'texto' };
+
+def([['validade_proposta', 'Validade da proposta (dias)', '5', 'numero'], ['mes_ref', 'Mês de referência (ex.: março/2027)'], ['data_pgto', 'Data do pagamento', '', 'data'], ['forma_recebimento', 'Forma de recebimento (PIX, dinheiro, transferência, boleto)', 'PIX'],
+  ['encargos_valor', 'Encargos/outros valores pagos junto (ex.: R$ 120,00 de condomínio, ou "nenhum")', 'nenhum'], ['periodo_ini', 'Início da temporada', '', 'data'], ['periodo_fim', 'Fim da temporada', '', 'data'], ['valor_temp', 'Valor total da temporada (R$)', '', 'moeda'],
+  ['caucao', 'Caução (R$)', '', 'moeda'], ['lotacao', 'Nº máximo de pessoas', ''], ['finalidade_temp', 'Finalidade da temporada (ex.: lazer e férias da família)'], ['comissao_loc', 'Comissão de intermediação da locação (ex.: 1 aluguel integral)', '1 (um) aluguel integral'], ['dia_repasse', 'Dia do repasse ao proprietário', '10', 'numero'],
+  ['data_original', 'Data do contrato original', '', 'data'], ['data_distrato', 'Data do distrato (fim da locação)', '', 'data'], ['data_entrega', 'Data da entrega das chaves', '', 'data'], ['valor_acerto', 'Valor do acerto financeiro (R$)', '', 'moeda'], ['forma_acerto', 'Forma de pagamento do acerto'],
+  ['retencao_pct', 'Percentual retido pelo vendedor (%)', '10'], ['devolucao_forma', 'Forma de devolução (ex.: em parcela única por PIX)', 'em parcela única'], ['prazo_devolucao', 'Prazo para devolução (dias)', '30', 'numero'],
+  ['novo_aluguel', 'Novo aluguel mensal (R$)', '', 'moeda'], ['nova_vigencia', 'Novo prazo (ex.: 12 meses, a contar de 01/04/2027)'], ['data_vistoria', 'Data da vistoria', '', 'data'], ['chaves', 'Chaves entregues (quantidade e tipos)'], ['medidores', 'Leitura dos medidores'],
+  ['parc_creci', 'Parceiro 2 — nº do CRECI'], ['referente', 'Referente a (ex.: venda do imóvel X; locação do imóvel Y)'], ['valor_pago_ref', 'Valor pago']]);
+for (const k of ['valor_pago']) CAMPOS[k] = CAMPOS[k] || { k, rotulo: 'Valor já pago (R$)', padrao: '', tipo: 'moeda' };
+for (const [p, r] of [['arr', 'Arrendador(a)'], ['ate', 'Arrendatário(a)'], ['cmd', 'Comodante'], ['cmt', 'Comodatário(a)'], ['parc', 'Parceiro(a) 2'], ['ced', 'Cedente'], ['ces', 'Cessionário(a)']]) def(PESSOA(p, r));
+
+
 const MODELOS = M;
 
 // ---------- montagem ----------
@@ -285,6 +592,13 @@ function montar(id, dados, cfg) {
     inq: () => assinatura(trocar('{{inq_nome}}', true), 'LOCATÁRIO(A) — CPF ' + trocar('{{inq_cpf}}', true)),
     fia: () => (temFiador ? assinatura(trocar('{{fia_nome}}', true), 'FIADOR(A) — CPF ' + trocar('{{fia_cpf}}', true)) : ''),
     cont: () => assinatura(trocar('{{cont_nome}}', true), 'CONTRATANTE — CPF ' + trocar('{{cont_cpf}}', true)),
+    arr: () => assinatura(trocar('{{arr_nome}}', true), 'ARRENDADOR(A) — CPF ' + trocar('{{arr_cpf}}', true)),
+    ate: () => assinatura(trocar('{{ate_nome}}', true), 'ARRENDATÁRIO(A) — CPF ' + trocar('{{ate_cpf}}', true)),
+    cmd: () => assinatura(trocar('{{cmd_nome}}', true), 'COMODANTE — CPF ' + trocar('{{cmd_cpf}}', true)),
+    cmt: () => assinatura(trocar('{{cmt_nome}}', true), 'COMODATÁRIO(A) — CPF ' + trocar('{{cmt_cpf}}', true)),
+    parc: () => assinatura(trocar('{{parc_nome}}', true), 'PARCEIRO(A) 2 — CRECI ' + trocar('{{parc_creci}}', true)),
+    ced: () => assinatura(trocar('{{ced_nome}}', true), 'CEDENTE — CPF ' + trocar('{{ced_cpf}}', true)),
+    ces: () => assinatura(trocar('{{ces_nome}}', true), 'CESSIONÁRIO(A) — CPF ' + trocar('{{ces_cpf}}', true)),
     imobiliaria: () => assinatura(esc(emp.emp_razao), `${esc(emp.emp_fantasia)} — CRECI-MG ${esc(emp.emp_creci)}<br>${esc(emp.emp_representante)}`),
   };
   linhasHtml.push(`<p class="dt">E por estarem de acordo, as partes assinam este instrumento em ${esc(dataLocal)}, em duas vias de igual teor, na presença das testemunhas abaixo.</p>`);
