@@ -624,6 +624,11 @@ function fakeFetch(url, opts) {
       r = await rb('procura sítio em Guaranésia raio de 50 km'); const jid = r.j.acoes.find((a) => a.buscaAuto).buscaAuto;
       let est; for (let i = 0; i < 100; i++) { est = await (await fetch('http://127.0.0.1:' + sr.port + '/api/busca/auto/' + jid, { headers: { 'x-bm-token': sr.store.token } })).json(); if (est.fim) break; await new Promise((ok) => setTimeout(ok, 50)); }
       assert.ok(est.fim && est.pct === 100 && est.relatorio.total >= 1 && est.relatorio.itens[0].preco === 900000 && est.relatorio.resumo[0].includes('Encontrei'), JSON.stringify(est).slice(0, 500));
+      await sr.act.save({ nome: 'Comprador Teste Sitio', tipo: 'quer_comprar', imovel: 'sitio', cidade: 'Guaxupé MG', preco: 1000000, contato: '35 99888-7766', origem: 'carteira' });
+      r = await rb('procura sítio em Guaxupé raio de 50 km'); const jid2 = r.j.acoes.find((a) => a.buscaAuto).buscaAuto;
+      for (let i = 0; i < 100; i++) { est = await (await fetch('http://127.0.0.1:' + sr.port + '/api/busca/auto/' + jid2, { headers: { 'x-bm-token': sr.store.token } })).json(); if (est.fim) break; await new Promise((ok) => setTimeout(ok, 50)); }
+      assert.ok(est.relatorio.itens[0].combina.some((c) => c.nome === 'Comprador Teste Sitio'), JSON.stringify(est.relatorio.itens[0].combina));
+      r = await rb('combina esse sítio que você achou com meus clientes'); assert.ok(r.j.resposta.includes('Cruzei') && r.j.resposta.includes('Comprador Teste Sitio'), r.j.resposta);
       sr.act.navegador = null;
     }
     // IA só aparece como ativa depois de funcionar

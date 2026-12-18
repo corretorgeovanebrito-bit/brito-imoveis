@@ -170,6 +170,16 @@ class Robo {
       return R('Montei o texto para publicar "' + (im.titulo || 'o imóvel') + '" no Facebook (sem dados do dono e sem comissão):\n\n' + texto + '\n\nIsso aparece para o público, então só publico se você tocar em Permitir.');
     }
 
+    // combinar o que foi achado na busca com meus clientes
+    if (has(/\b(combin\w+|cruz\w+|casa(r|m)|acha\w* alguem|ach[ae] (um )?(cliente|comprador)|quem (quer|procura|se interessa|combina)|da certo|serve pra|interessad\w+ (em|nesse|nessa))\b/) && has(/\b(esse|essa|esses|essas|desse|dessa|desses|dessas|que voce (achou|encontrou)|achad\w+|encontrad\w+|da busca|resultado|nesse tipo|desse tipo)\b/) && this.act.buscaAuto.ultimo) {
+      const e = this.act.buscaAuto.estado(this.act.buscaAuto.ultimo);
+      if (e && !e.fim) { out.acoes.push({ texto: '📋 Ver a busca andando', buscaAuto: this.act.buscaAuto.ultimo, auto: true }); return R('A busca ainda está rodando (' + e.pct + '%). Quando terminar, eu cruzo o que achei com os seus clientes.'); }
+      const itens = ((e && e.relatorio) || {}).itens || []; const com = itens.filter((x) => (x.combina || []).length);
+      out.acoes.push({ texto: '📋 Ver o relatório', buscaAuto: this.act.buscaAuto.ultimo, auto: true });
+      if (!itens.length) return R('A última busca não achou anúncios para cruzar.');
+      if (!com.length) return R('Cruzei os ' + itens.length + ' anúncio(s) da última busca com os seus cadastros e ninguém combinou (olhei tipo de imóvel, valor e distância). Cadastre mais clientes na Carteira ou aumente o raio.');
+      return R('Cruzei a última busca com os seus cadastros:\n' + com.slice(0, 5).map((x) => '• ' + (x.titulo || 'Anúncio').slice(0, 60) + ' → ' + x.combina.slice(0, 3).map((c) => c.nome + ' (' + c.pontos + ')').join(', ')).join('\n') + '\n\nOs detalhes e o WhatsApp de cada um estão no relatório em Busca.');
+    }
     // resumo do dia
     if (has(/\b(resumo|meu dia|o que tenho (pra|para) hoje|panorama)\b/)) return this._resumo(out);
 
@@ -194,7 +204,7 @@ class Robo {
       const job = this.act.buscaAuto.iniciar({ tipo: tp, imovel: im === 'qualquer' ? '' : im, cidade: cid2, preco: /(^|\s)(ate|até|max\w*|no maximo|no máximo|abaixo de|menos de)(\s|$)/i.test(orig) ? pv : null, raio, extra, parceiros: false, alvo: (tp === 'quer_comprar' || tp === 'quer_alugar') ? 'clientes' : 'imoveis' });
       out.acoes.push({ texto: '📋 Ver a busca andando', buscaAuto: job.id, auto: true });
       out.acoes.push({ texto: 'Abrir a Busca', tab: 'scan', busca: { tipo: tp, imovel: im === 'qualquer' ? '' : im, cidade: cid2, raio, extra } });
-      return R('Comecei a pesquisar sozinho no Google, Facebook, Instagram e OLX' + (cid2 ? ' (' + cid2 + ' e cidades até ' + raio + ' km' + (pv ? ', até R$ ' + pv.toLocaleString('pt-BR') : '') + ')' : '') + '. Toque em "Ver a busca andando": o relatório aparece em Busca › Busca sem IA, com preço, telefone e cidade de cada anúncio.');
+      return R('Comecei a pesquisar sozinho no Google, redes sociais, portais (ZAP, VivaReal, OLX, Lugar Certo…) e imobiliárias' + (cid2 ? ' (' + cid2 + ' e cidades até ' + raio + ' km' + (pv ? ', até R$ ' + pv.toLocaleString('pt-BR') : '') + ')' : '') + '. Toque em "Ver a busca andando": o relatório aparece em Busca › Busca sem IA, com preço, telefone e cidade de cada anúncio.');
     }
 
     // agenda: ver

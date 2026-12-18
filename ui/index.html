@@ -288,7 +288,7 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
  </div>
  <div id="s-log"></div>
   <div class="card"><b style="font-size:17px">2. Busca sem IA</b>
-  <div class="mu">Toque em "Buscar sem IA" lá em cima: eu pesquiso sozinho no Google, Facebook, Instagram e OLX, leio os anúncios e monto o relatório aqui, sem gastar nada. Achou um anúncio por fora? Cole o texto abaixo e eu preencho o cadastro.</div>
+  <div class="mu">Toque em "Buscar sem IA" lá em cima: eu pesquiso sozinho no Google, Facebook, Instagram, OLX, portais (ZAP, VivaReal, Lugar Certo…) e sites de imobiliárias, leio os anúncios, cruzo com seus clientes e monto o relatório aqui, sem gastar nada. Achou um anúncio por fora? Cole o texto abaixo e eu preencho o cadastro.</div>
   <label for="ba-livre" style="margin-top:8px">Pesquisa manual (escreva do seu jeito)</label>
   <div class="row"><input id="ba-livre" style="flex:1;min-width:200px" placeholder="ex.: sítio com represa perto de Guaxupé até 600 mil"><button class="b p" id="ba-go" type="button">Pesquisar</button></div>
   <div id="ba-box" style="margin:8px 0"></div>
@@ -346,7 +346,7 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
   <div><label for="m-dias">Interessados: idade máx. (dias)</label><input id="m-dias" type="number" value="180" min="1"></div>
  </div>
  <div class="chk" style="margin-top:8px"><label><input id="m-cart" type="checkbox" checked> Carteira</label><label><input id="m-leads" type="checkbox" checked> Interessados da busca</label></div>
- <div class="mu" style="margin-top:6px">Junta quem quer comprar com quem quer vender, olhando tipo de imóvel, tamanho, preço e distância. Os dois precisam estar dentro do raio.</div></div>
+ <div class="mu" style="margin-top:6px">Junta quem quer comprar com quem quer vender, olhando tipo de imóvel, tamanho, preço e distância. Os anúncios que você acha na aba Buscar também já aparecem aqui, cruzados com seus clientes, no relatório de cada busca.</div></div>
  <div id="match"></div>
 </section>
 
@@ -754,7 +754,9 @@ function segCart(){const cli=tab==="cart"||tab==="leads";const mk=(k,t,on)=>h("b
   const nb=h("div",{class:"segc"},h("div",{class:"row",style:"gap:8px;margin-bottom:8px;flex-wrap:wrap"},mk("cart","👥 Clientes",cli),mk("imv","🏠 Imóveis",tab==="imv"),mk("parc","🤝 Parceiros",tab==="parc")),
    cli?h("div",{class:"row",style:"gap:6px;margin-bottom:10px;flex-wrap:wrap"},mk("cart","Meus cadastros",tab==="cart"),mk("leads","Achados na busca (interessados)",tab==="leads")):null);
   if(b)b.replaceWith(nb);else sec.prepend(nb)}}
-function facilita(){segCart();
+function segBusca(){const mk=(k,t,on)=>h("button",{type:"button",class:"b sm"+(on?" p":""),onclick:()=>{tab=k;render();scrollTo(0,0)}},t);
+ for(const k of["scan","match"]){const sec=$("t-"+k);if(!sec)continue;const b=sec.querySelector(":scope > .segb");const nb=h("div",{class:"segb row",style:"gap:8px;margin-bottom:10px;flex-wrap:wrap"},mk("scan","🔎 Buscar",tab==="scan"),mk("match","🔀 Combinações"+(nMatch?" ("+nMatch+")":""),tab==="match"));if(b)b.replaceWith(nb);else sec.prepend(nb)}}
+function facilita(){segCart();segBusca();
  // 1) uma frase simples no topo de cada tela
  for(const k of Object.keys(DICAS)){const sec=$("t-"+k);if(sec&&!sec.querySelector(":scope > .dica"))sec.prepend(h("div",{class:"dica"},DICAS[k]))}
  // 2) Configurações em seções que abrem e fecham
@@ -786,7 +788,7 @@ function render(){renderBase();facilita()}
 function renderBase(){
  $("ver-up").onclick=()=>{tab="cfg";render();scrollTo(0,0);upVerificar()};
  $("us-btn").onclick=()=>{tab="cfg";render();scrollTo(0,0)};
- $("tabs").replaceChildren(...[["ia","Assistente"],["scan","Busca"],["cart","Carteira"],["ag","Agenda"],["fin","Finanças"],["red","Redes"],["match","Combinações"],["ctr","Contratos"],...((typeof LIC!=="undefined"&&LIC.admin)?[["lic","Licenças"]]:[]),["cfg","Configurações"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(tab===k||(k==="cart"&&(tab==="imv"||tab==="parc"||tab==="leads"))),onclick:()=>{tab=k;render();scrollTo(0,0)}},ico(k),h("span",null,t),k==="match"&&nMatch?h("span",{class:"n"},nMatch):null)));
+ $("tabs").replaceChildren(...[["ia","Assistente"],["scan","Busca"],["cart","Carteira"],["ag","Agenda"],["fin","Finanças"],["red","Redes"],["ctr","Contratos"],...((typeof LIC!=="undefined"&&LIC.admin)?[["lic","Licenças"]]:[]),["cfg","Configurações"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(tab===k||(k==="cart"&&(tab==="imv"||tab==="parc"||tab==="leads"))||(k==="scan"&&tab==="match")),onclick:()=>{tab=k;render();scrollTo(0,0)}},ico(k),h("span",null,t),k==="scan"&&nMatch?h("span",{class:"n"},nMatch):null)));
  {const sel=document.querySelector("#tabs button[aria-selected=true] span:not(.n):not(.ic)");if(sel)$("top-tit").textContent=sel.textContent}
  for(const k of["ia","leads","parc","scan","cart","match","imv","ag","fin","red","ctr","lic","cfg"])$("t-"+k).hidden=tab!==k;
  const novos=avisos.filter(a=>!a.lido);
@@ -808,7 +810,7 @@ async function renderMatch(){const box=$("match");let m;try{m=await api("GET","/
  const full=r=>details({...r,nota:{f:r.origem==="varredura"?"Interessado":"Carteira",a:null}});
  box.replaceChildren(...(m.pares.length?m.pares.map(p=>{const u=p.tipoPar==="quer_comprar"?"Comprador":"Inquilino",v=p.tipoPar==="quer_comprar"?"Vendedor":"Proprietário";
   return h("div",{class:"card"},h("div",{class:"row"},h("span",{class:"tag Quente"},"Combina "+p.pontos),h("span",{class:"mu"},p.kmEntreOsDois+" km entre os dois")),h("div",{class:"pair",style:"margin-top:8px"},side(p.comprador,u),side(p.vendedor,v)),h("div",{class:"row",style:"margin-top:8px"},h("button",{class:"b",onclick:()=>copy(u+":\n"+full(p.comprador)+"\n\n"+v+":\n"+full(p.vendedor))},"Copiar os dois")))}):[h("div",{class:"card mu"},"Nenhuma combinação dentro dos critérios agora.")]));
- const b=[...$("tabs").children].find(x=>x.textContent.startsWith("Combinações"));if(b){const s=b.querySelector(".n");if(s)s.remove();if(nMatch)b.append(h("span",{class:"n"},nMatch))}}
+ const b=[...$("tabs").children].find(x=>x.textContent.startsWith("Busca"));if(b){const s=b.querySelector(".n");if(s)s.remove();if(nMatch)b.append(h("span",{class:"n"},nMatch))}}
 
 function editRec(r){editingId=r.id;tab="cart";$("f-title").textContent="Editando";$("f-cancel").hidden=false;$("f-tipo").value=r.tipo;$("f-nome").value=r.nome||"";$("f-contato").value=r.contato||"";$("f-imovel").value=r.imovel||"qualquer";$("f-cidade").value=r.cidade||"";$("f-amin").value=r.areaMin??"";$("f-amax").value=r.areaMax??"";$("f-preco").value=r.preco??"";$("f-obs").value=r.obs||"";render();scrollTo(0,0)}
 function resetForm(){editingId=null;$("f-title").textContent="Novo cliente ou imóvel";$("f-cancel").hidden=true;for(const i of["f-nome","f-contato","f-amin","f-amax","f-preco","f-obs"])$(i).value=""}
@@ -1367,7 +1369,8 @@ function baRelatorio(rel,e){const r=e.relatorio||{};const kids=[h("b",{style:"fo
   const bt=[h("a",{class:"b sm",href:it.url,target:"_blank",rel:"noopener"},"🔗 Ver o post/anúncio")];
   bt.push(h("button",{class:"b sm p",type:"button",onclick:()=>baCadastrar(it)},"Cadastrar"));
   if(it.telefone){const d=String(it.telefone).replace(/\D/g,"");bt.push(h("a",{class:"b sm",href:"https://wa.me/"+(d.length<=11?"55":"")+d,target:"_blank",rel:"noopener"},"WhatsApp"))}
-  kids.push(h("div",{class:"card",style:"margin-top:8px"},h("div",{class:"mu"},it.fonte),h("b",{},it.titulo||it.url),it.resumo?h("div",{class:"mu"},it.resumo):"",linha?h("div",{style:"margin:4px 0"},linha):"",h("div",{class:"row"},...bt)))}
+  const cb=(it.combina||[]).length?h("div",{style:"margin:6px 0;padding:8px;border-radius:10px;border:1px solid rgba(125,255,42,.35);background:#0b1a0f"},h("b",{},"👥 Combina com "+(it.combina[0].papel==="imovel"?"imóvel(is) seu(s)":"cliente(s) seu(s)")+":"),...it.combina.map(c=>{const d=String(c.contato||"").replace(/\D/g,"");return h("div",{class:"row",style:"gap:6px;align-items:center;margin-top:4px"},h("span",{class:"tag Quente"},c.pontos),h("span",{},c.nome+(c.cidade?" · "+c.cidade:"")+(c.motivo?" ("+c.motivo+")":"")),d.length>=10?h("a",{class:"b sm",href:"https://wa.me/"+(d.length<=11?"55":"")+d,target:"_blank",rel:"noopener"},"WhatsApp"):null)})):null;
+  kids.push(h("div",{class:"card",style:"margin-top:8px"},h("div",{class:"mu"},it.fonte),h("b",{},it.titulo||it.url),it.resumo?h("div",{class:"mu"},it.resumo):"",linha?h("div",{style:"margin:4px 0"},linha):"",cb,h("div",{class:"row"},...bt)))}
  rel.replaceChildren(h("div",{class:"card"},...kids))}
 function baCadastrar(it){const r=it.rascunho;if(!r)return;sel("mb-tipo",Object.entries(TIPOS),r.tipo);sel("mb-imv",IMOVEIS,r.imovel);$("mb-nome").value=(it.titulo||"").slice(0,70);$("mb-tel").value=r.contato||"";$("mb-cid").value=r.cidade||"";$("mb-preco").value=r.preco||"";$("mb-obs").value=(r.obs||"")+(it.url?"\nFonte: "+it.url:"");$("mb-av").textContent="Confira os dados antes de cadastrar.";$("mb-form").hidden=false;MBD=r;$("mb-form").scrollIntoView({behavior:"smooth",block:"center"})}
 window.baMostrar=baMostrar;window.baIniciar=baIniciar;
