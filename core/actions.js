@@ -483,7 +483,18 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
   corrige(mensagem) { try { const nomes = (this.store.records || []).map((r) => r.nome).concat((this.store.data && this.store.data.imoveis || []).map((i) => (i.proprietario || {}).nome)); return require('./corrigir').corrigir(mensagem, nomes); } catch (e) { return String(mensagem || ''); } }
   async robo(mensagem) { mensagem = this.corrige(mensagem); if (!((this._ctr || this._post) && !require('./robo_contrato').ehContrato(mensagem))) this.escopo.exigirComando(mensagem, 'robozinho'); const r = await new (require('./robo').Robo)(this).responder(String(mensagem || '').slice(0, 1500)); delete r._orig; if (!r.ajuda && r.acoes && r.acoes[0] && r.acoes[0].tab) r.acoes[0].auto = true; delete r.ajuda; return r; }
 
-  async assistente({ mensagem, historico }) {
+  async assistente(args) { // se a IA falhar (chave errada, sem crédito, sem internet), o robozinho assume e avisa
+    try { return await this._assistenteBase(args); }
+    catch (e) {
+      if (e && e.escopo) throw e;
+      const msg = String((args && args.mensagem) || '').trim(); if (!msg) throw e;
+      const r = await this.robo(msg);
+      const motivo = /unauthorized|401|403|invalid.*key|api key|chave/i.test(e.message) ? 'a chave da IA foi recusada (confira em Configurações › Meus dados e chaves)' : /429|credit|cr[eé]dito|quota|billing/i.test(e.message) ? 'a IA está sem crédito ou no limite' : 'a IA não respondeu (' + String(e.message).slice(0, 80) + ')';
+      r.resposta = '⚠️ Como ' + motivo + ', usei o robozinho do programa:\n\n' + r.resposta;
+      return r;
+    }
+  }
+  async _assistenteBase({ mensagem, historico }) {
     const corr = this.corrige(mensagem);
     const RCt = require('./robo_contrato');
     const nz = String(corr).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');

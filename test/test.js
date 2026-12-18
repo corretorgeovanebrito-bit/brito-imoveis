@@ -624,6 +624,14 @@ function fakeFetch(url, opts) {
       assert.strictEqual(vz.estado().pronto, true); assert.strictEqual(vz.texto(), 'marca visita amanhã com o João');
       const pr = new EventEmitter(); pr.stdout = new EventEmitter(); const vz2 = new Voz({ plataforma: 'win32', spawnImpl: () => pr }); vz2.iniciar(); pr.stdout.emit('data', Buffer.from('ERR|SEMMIC|Sem microfone\n')); assert.strictEqual(vz2.estado().erro, 'Sem microfone');
     }
+    // IA com chave recusada: o robozinho assume
+    {
+      const sf = await start({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'gbi-fb-')), port: 48640, fetchImpl: async () => ({ ok: false, status: 401, text: async () => 'Unauthorized', json: async () => ({ error: { message: 'Unauthorized' } }) }) });
+      sf.store.setConfig({ assistente: { modo: 'interno' }, ai: { provider: 'meta', metaKey: 'chave-errada' } });
+      const rr = await (await fetch('http://127.0.0.1:' + sf.port + '/api/assistente', { method: 'POST', headers: { 'x-bm-token': sf.store.token, 'content-type': 'application/json' }, body: JSON.stringify({ mensagem: 'resumo do meu dia' }) })).json();
+      assert.strictEqual(rr.modo, 'robo', JSON.stringify(rr)); assert.ok(rr.resposta.includes('robozinho') && rr.resposta.includes('Seu dia'));
+      sf.store.setConfig({ ai: { provider: 'claude', metaKey: '' } });
+    }
     // publicar sempre pede permissão
     r = await rb('publica o sítio de Guaxupé no Facebook'); assert.strictEqual(r.j.propostas[0].estado, 'pendente'); assert.strictEqual(r.j.propostas[0].tipo, 'externo'); assert.ok(!/comiss/i.test(r.j.resposta.split('\n\n')[1] || ''));
     // limites continuam valendo para o robozinho
