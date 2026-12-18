@@ -235,7 +235,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'POST' && p === '/api/backup/agora') return json(res, 200, await bk.executar());
       if (m === 'POST' && p === '/api/backup/restaurar') { if ((await body(req)).confirmar !== true) return json(res, 400, { erro: 'Confirme a restauração.' }); return json(res, 200, bk.restaurar()); }
       if (m === 'POST' && p === '/api/busca/links') { const b = await body(req); for (const f of ['extra', 'cidade']) act.escopo.exigir(b[f], 'compl', 'busca manual'); return json(res, 200, manual.linksBusca(b)); }
-      if (m === 'POST' && p === '/api/escopo/verificar') { const b = await body(req); try { if (act._ctr && String(b.texto || '').length <= 300) { /* respondendo uma pergunta do contrato */ } else if (['financas', 'compl'].includes(b.contexto)) act.escopo.exigir(b.texto, b.contexto, 'tela'); else act.escopo.exigirComando(act.corrige(b.texto), 'tela'); return json(res, 200, { ok: true }); } catch (e) { if (e.escopo) return json(res, 200, { ok: false, mensagem: e.message }); throw e; } }
+      if (m === 'POST' && p === '/api/escopo/verificar') { const b = await body(req); try { if ((act._ctr || act._post) && String(b.texto || '').length <= 300) { /* respondendo uma pergunta do contrato */ } else if (['financas', 'compl'].includes(b.contexto)) act.escopo.exigir(b.texto, b.contexto, 'tela'); else act.escopo.exigirComando(act.corrige(b.texto), 'tela'); return json(res, 200, { ok: true }); } catch (e) { if (e.escopo) return json(res, 200, { ok: false, mensagem: e.message }); throw e; } }
       if (m === 'GET' && p === '/api/escopo/log') return json(res, 200, { bloqueios: store.data.bloqueios || [] });
       if (m === 'POST' && p === '/api/busca/colar') return json(res, 200, { rascunho: manual.lerAnuncio((await body(req)).texto) });
       if (m === 'GET' && p === '/api/financas') return json(res, 200, { resumo: fin.resumo(url.searchParams.get('mes'), url.searchParams.get('conta')), lancamentos: fin.lista(url.searchParams.get('mes') || new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7), fin.cfg.modo === 'junto' ? 'todas' : url.searchParams.get('conta')), config: store.config.financas, regimes: REGIMES, categorias: CATEGORIAS, imoveis: imv.list().filter((i) => i.comissaoCalc).map((i) => ({ id: i.id, titulo: i.titulo, nossa: i.comissaoCalc.nossa, status: i.status })) });
@@ -272,6 +272,15 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         }
         const cfgPath = feitos.join(' e ');
         return json(res, 200, { ok: true, arquivo: cfgPath });
+      }
+      if (m === 'POST' && p === '/api/transcrever') { // áudio -> texto (OpenAI), só com a chave do ChatGPT
+        const b = await body(req, 8e6); const k = (store.config.ai || {}).openaiKey;
+        if (!k) return json(res, 400, { erro: 'Para transcrever a sua voz aqui, conecte a chave do ChatGPT (OpenAI) em Configurações. Ou aperte Windows + H e fale no campo de texto.' });
+        const buf = Buffer.from(String(b.audio || ''), 'base64'); if (!buf.length || buf.length > 6e6) return json(res, 400, { erro: 'Áudio vazio ou grande demais.' });
+        const fd = new FormData(); fd.append('file', new Blob([buf], { type: b.mime || 'audio/webm' }), 'voz.webm'); fd.append('model', 'whisper-1'); fd.append('language', 'pt');
+        const r2 = await (fetchImpl || globalThis.fetch)('https://api.openai.com/v1/audio/transcriptions', { method: 'POST', headers: { authorization: 'Bearer ' + k }, body: fd });
+        const j2 = await r2.json().catch(() => ({})); if (!r2.ok) return json(res, 502, { erro: 'Não consegui transcrever: ' + ((j2.error && j2.error.message) || r2.status) });
+        return json(res, 200, { texto: String(j2.text || '').trim() });
       }
       if (m === 'POST' && p === '/api/robo') return json(res, 200, await act.robo((await body(req)).mensagem));
       if (m === 'GET' && p === '/api/manual-ia') return json(res, 200, { texto: require('./manualia').manualIA(store.config) });

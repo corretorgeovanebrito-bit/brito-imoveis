@@ -819,16 +819,7 @@ async function comentarios(rota,out,label){const box=$("y-out");box.replaceChild
 let ASH=[];
 const ASSUG=["O que tenho na agenda esta semana?","Quais compradores de sítio eu tenho?","Faz um resumo do meu dia","Como faço para cadastrar um cliente?","Mensagem de visita para o João","Ajuda"];
 function asBolha(papel,...kids){return h("div",{style:"align-self:"+(papel==="eu"?"flex-end":"flex-start")+";max-width:92%;padding:10px 13px;border-radius:14px;white-space:pre-wrap;"+(papel==="eu"?"background:var(--ac);color:#fff;border-bottom-right-radius:4px":"background:var(--ac2);border-bottom-left-radius:4px")},...kids)}
-let ASREC=null;
-function asMic(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition,b=$("as-mic");
- if(ASREC){try{ASREC.stop()}catch(e){}return}
- if(!SR){toast("O microfone não funciona neste computador. Aperte Windows + H e fale: o Windows escreve no campo.");$("as-txt").focus();return}
- const r=new SR();ASREC=r;r.lang="pt-BR";r.interimResults=true;r.continuous=false;const base=$("as-txt").value;
- r.onstart=()=>{b.textContent="⏹";b.style.background="var(--q)";toast("Pode falar...")};
- r.onresult=e=>{let t="";for(const x of e.results)t+=x[0].transcript;$("as-txt").value=(base?base+" ":"")+t};
- r.onerror=e=>{const m=e.error==="not-allowed"?"O microfone está bloqueado. Libere o microfone nas configurações do Windows (Privacidade › Microfone).":e.error==="network"||e.error==="service-not-allowed"?"O reconhecimento de voz não está disponível aqui. Aperte Windows + H e fale: o Windows escreve no campo.":e.error==="no-speech"?"Não ouvi nada. Tente de novo.":"Não consegui ouvir ("+e.error+"). Aperte Windows + H para ditar.";toast(m)};
- r.onend=()=>{ASREC=null;b.textContent="🎤";b.style.background="";const t=$("as-txt").value.trim();if(t&&t!==base.trim())asEnviar()};
- try{r.start()}catch(e){ASREC=null;toast("Não consegui ligar o microfone.")}}
+function asMic(){window.imobzinho.abrir();setTimeout(()=>document.getElementById("imz-mic").click(),250)}
 function asAcao(a){return h("button",{class:"b sm p",type:"button",style:"margin:6px 6px 0 0",onclick:()=>window.imobzinho.acao(a)},a.texto)}
 function asProposta(p){const box=h("div",{style:"margin-top:8px;padding:10px;border:1px solid var(--bd);border-radius:12px;background:var(--card);color:var(--tx)"});
  const mostrar=(j)=>{box.replaceChildren(h("div",null,(j.estado==="feito"?"✅ ":"⚠️ ")+(j.estado==="feito"?(j.resultado.resumo||"Feito."):j.erro)),...(j.estado==="feito"&&j.resultado.texto?[h("textarea",{rows:"4",style:"margin-top:6px",readonly:""},"")]:[]),...(j.estado==="feito"&&j.resultado.link?[h("a",{class:"b sm",href:j.resultado.link,target:"_blank",rel:"noopener",style:"margin-top:6px"},"Abrir no WhatsApp")]:[]));const ta=box.querySelector("textarea");if(ta)ta.value=j.resultado.texto;if(j.estado==="feito")load()};
@@ -1287,7 +1278,7 @@ init();
 <button id="imz-edge" type="button" hidden title="Mostrar o Imobzinho">Imobzinho</button>
 <div id="imz-panel" hidden role="dialog" aria-label="Conversa com o Imobzinho">
  <header><div class="av"></div><b>Imobzinho<small id="imz-modo">Assistente do GBI IMOB</small></b>
-  <button class="ib" id="imz-limpar" type="button" title="Limpar a conversa">🗑</button><button class="ib" id="imz-ocultar" type="button" title="Esconder o Imobzinho">👁</button><button class="ib" id="imz-min" type="button" title="Minimizar">–</button></header>
+  <button class="ib" id="imz-limpar" type="button" title="Limpar a conversa">🗑</button><button class="ib" id="imz-ocultar" type="button" title="Esconder o Imobzinho">👁</button><button class="ib" id="imz-rest" type="button" title="Voltar ao mascote grande" hidden>⤢</button><button class="ib" id="imz-min" type="button" title="Minimizar">–</button></header>
  <div id="imz-msgs"></div><div id="imz-chips"></div>
  <div id="imz-prev"><span id="imz-prev-t"></span><button class="ib" id="imz-prev-x" type="button" title="Cancelar o envio">✕</button></div>
  <footer><input id="imz-txt" placeholder="Fale ou escreva o que precisa…" autocomplete="off"><button class="ib" id="imz-mic" type="button" title="Falar" style="width:38px;height:38px">🎤</button><button class="ib" id="imz-go" type="button" title="Enviar" style="width:38px;height:38px">➤</button></footer>
@@ -1301,7 +1292,7 @@ const SUG=["Quais compradores de sítio eu tenho?","O que tenho na agenda amanh�
 function clamp(el,x,y){const w=el.offsetWidth||150,hh=el.offsetHeight||150;return[Math.max(6,Math.min(innerWidth-w-6,x)),Math.max(6,Math.min(innerHeight-hh-6,y))]}
 function pôr(el,p,def){let x,y;if(p){x=p.x;y=p.y}else{const w=el.offsetWidth||150,hh=el.offsetHeight||150;x=innerWidth-w-def[0];y=innerHeight-hh-def[1]}[x,y]=clamp(el,x,y);el.style.left=x+"px";el.style.top=y+"px"}
 function estado(s,ms){M.classList.remove("s-listen","s-work","s-ok","s-err");clearTimeout(estT);if(s){M.classList.add("s-"+s);if(s==="ok"){$q("imz-badge").textContent="✓"}if(s==="err"){$q("imz-badge").textContent="!"}if(ms)estT=setTimeout(()=>estado(""),ms)}}
-function mostrar(){M.hidden=modo!=="normal";MINI.hidden=modo!=="mini";EDGE.hidden=modo!=="oculto";P.hidden=!(painel&&modo!=="oculto");
+function mostrar(){$q("imz-rest").hidden=modo!=="mini";$q("imz-min").hidden=modo==="mini";M.hidden=modo!=="normal";MINI.hidden=modo!=="mini";EDGE.hidden=modo!=="oculto";P.hidden=!(painel&&modo!=="oculto");
  if(modo==="normal")pôr(M,pos,[16,92]);if(modo==="mini")pôr(MINI,posMini,[18,92]);if(!P.hidden)posPainel()}
 function posPainel(){const r=(modo==="normal"?M:MINI).getBoundingClientRect(),w=P.offsetWidth;let x,yb;
  const acima=r.top-8;
@@ -1326,7 +1317,9 @@ function arrastar(el,get,set){let sx,sy,ox,oy,mov=false,id=null;
   painel&&!P.hidden?fechar():abrir()});
  el.addEventListener("pointercancel",()=>{id=null;el.classList.remove("drag")})}
 arrastar(M,()=>pos,p=>{pos=p;LS.s("imz-pos",p)});arrastar(MINI,()=>posMini,p=>{posMini=p;LS.s("imz-pos-mini",p)});
-$q("imz-min").onclick=()=>{painel=false;setModo(modo==="mini"?"normal":"mini")};
+$q("imz-min").onclick=()=>{painel=false;setModo("mini")};
+$q("imz-rest").onclick=()=>{setModo("normal");painel=true;mostrar()};
+MINI.addEventListener("dblclick",()=>{setModo("normal")});
 $q("imz-ocultar").onclick=()=>{setModo("oculto");toast("Imobzinho escondido. Toque na aba verde na borda da tela para chamar de volta.")};
 EDGE.onclick=()=>{modo="normal";LS.s("imz-modo","normal");abrir()};
 $q("imz-limpar").onclick=()=>{hist=[];gravar();MS.replaceChildren();saudar()};
@@ -1359,22 +1352,45 @@ async function enviar(t){t=(t||TX.value).trim();if(!t||ocupado)return;cancelarEn
  }catch(e){esp.textContent="⚠️ Encontrei uma dificuldade: "+e.message+" Toque em enviar para tentar de novo.";estado("err",3500)}
  ocupado=false;MS.scrollTop=1e9}
 $q("imz-go").onclick=()=>enviar();TX.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();enviar()}});TX.addEventListener("input",cancelarEnvio);
-// voz
-let rec=null;
-function cancelarEnvio(){clearTimeout(timerEnvio);timerEnvio=0;$q("imz-prev").classList.remove("on")}
-$q("imz-prev-x").onclick=()=>{cancelarEnvio();TX.value="";TX.focus()};
-function micFim(){rec=null;$q("imz-mic").classList.remove("rec");$q("imz-mic").textContent="🎤";if(M.classList.contains("s-listen"))estado("")}
-$q("imz-mic").onclick=()=>{
- if(rec){try{rec.abort()}catch(e){}micFim();toast("Gravação cancelada");return}
- const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!SR){toast("O microfone não funciona neste computador. Aperte Windows + H e fale: o Windows escreve no campo.");TX.focus();return}
- cancelarEnvio();const r=new SR();rec=r;r.lang="pt-BR";r.interimResults=true;r.continuous=false;let final="",erro=false;
- r.onstart=()=>{estado("listen");$q("imz-mic").classList.add("rec");$q("imz-mic").textContent="⏹"};
- r.onresult=e=>{let t="";for(const x of e.results)t+=x[0].transcript;final=t;TX.value=t};
- r.onerror=e=>{erro=true;const m=e.error==="not-allowed"?"O microfone está bloqueado. Libere em Configurações do Windows › Privacidade › Microfone.":e.error==="no-speech"?"Não ouvi nada. Tente de novo.":e.error==="aborted"?"":"O reconhecimento de voz não está disponível aqui. Aperte Windows + H e fale.";if(m){toast(m);estado("err",2500)}};
- r.onend=()=>{const ok=rec===r;micFim();if(!ok||erro||!final.trim())return;TX.value=final.trim();
-  $q("imz-prev-t").textContent="Entendi: “"+final.trim()+"”. Enviando em 3 segundos…";$q("imz-prev").classList.add("on");timerEnvio=setTimeout(()=>{cancelarEnvio();enviar()},3000)};
- try{r.start()}catch(e){micFim();toast("Não consegui ligar o microfone.")}};
+function cancelarEnvio(){clearTimeout(timerEnvio);timerEnvio=0;if(!VOZ.ativo)$q("imz-prev").classList.remove("on")}
+// voz: toque uma vez para começar (fica ouvindo), toque de novo para parar e enviar
+const VOZ={ativo:false,sr:null,mr:null,fluxo:null,texto:"",querParar:false};
+const temOpenai=()=>!!(((window.CFG||{}).ai||{}).openaiKey);
+function vozMsg(m){toast(m)}
+async function vozTranscrever(blob){const buf=new Uint8Array(await blob.arrayBuffer());let bin="";for(let i=0;i<buf.length;i+=0x8000)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));
+ return (await api("POST","/api/transcrever",{audio:btoa(bin),mime:blob.type||"audio/webm"})).texto||""}
+function vozUI(on){const b=$q("imz-mic");b.classList.toggle("rec",on);b.textContent=on?"⏹":"🎤";b.title=on?"Toque para parar e enviar":"Falar";
+ const pv=$q("imz-prev");if(on){$q("imz-prev-t").textContent="🔴 Ouvindo… fale com calma. Toque no ⏹ para parar e enviar.";pv.classList.add("on");estado("listen")}else{pv.classList.remove("on");if(M.classList.contains("s-listen"))estado("")}}
+function vozFim(cancelado){const txt=VOZ.texto.trim();VOZ.ativo=false;VOZ.sr=null;VOZ.mr=null;vozUI(false);if(cancelado){VOZ.texto="";return}
+ if(!txt){vozMsg("Não ouvi nada. Tente de novo.");return}
+ TX.value=txt;$q("imz-prev-t").textContent="Entendi: “"+txt+"”. Enviando em 3 segundos…";$q("imz-prev").classList.add("on");timerEnvio=setTimeout(()=>{cancelarEnvio();enviar()},3000)}
+async function vozGravar(){ // gravação de áudio + transcrição (precisa de chave do ChatGPT)
+ let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){vozMsg("O microfone está bloqueado. Libere em Configurações do Windows › Privacidade › Microfone.");return false}
+ const mr=new MediaRecorder(stream),pedacos=[];VOZ.mr=mr;mr.ondataavailable=e=>{if(e.data.size)pedacos.push(e.data)};
+ mr.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());if(VOZ.querParar==="cancelar"){vozFim(true);return}
+  $q("imz-prev-t").textContent="Transcrevendo o áudio…";
+  try{VOZ.texto=await vozTranscrever(new Blob(pedacos,{type:mr.mimeType||"audio/webm"}))}catch(e){VOZ.texto="";vozMsg(e.message)}vozFim(false)};
+ mr.start();setTimeout(()=>{if(mr.state==="recording")mr.stop()},120000);return true}
+function vozSR(SR){const r=new SR();VOZ.sr=r;r.lang="pt-BR";r.continuous=true;r.interimResults=true;let base="",fatal="";
+ r.onresult=e=>{let t="";for(const x of e.results)t+=x[0].transcript+" ";VOZ.texto=(base+" "+t).trim();TX.value=VOZ.texto};
+ r.onerror=e=>{if(e.error==="no-speech"||e.error==="aborted")return;fatal=e.error};
+ r.onend=async()=>{if(!VOZ.ativo)return;
+  if(fatal){const f=fatal;fatal="";
+   if((f==="network"||f==="service-not-allowed"||f==="language-not-supported")){try{localStorage.setItem("voz-sr-falhou","1")}catch(x){}
+    if(temOpenai()){VOZ.sr=null;vozMsg("Vou gravar o áudio e transcrever.");await vozGravar()||vozFim(true);return}
+    vozMsg("O reconhecimento de voz do Windows não está disponível aqui. Aperte Windows + H e fale no campo de texto (ou conecte uma chave do ChatGPT para eu transcrever).");vozFim(true);TX.focus();return}
+   vozMsg(f==="not-allowed"?"O microfone está bloqueado. Libere em Configurações do Windows › Privacidade › Microfone.":"Não consegui ouvir ("+f+").");vozFim(true);return}
+  if(VOZ.querParar){vozFim(VOZ.querParar==="cancelar");return}
+  base=VOZ.texto;try{r.start()}catch(x){vozFim(false)}}; // acabou por silêncio: volta a ouvir
+ try{r.start();return true}catch(e){return false}}
+async function vozLigar(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;cancelarEnvio();VOZ.texto="";VOZ.querParar=false;VOZ.ativo=true;vozUI(true);TX.value="";
+ const falhou=localStorage.getItem("voz-sr-falhou")==="1";
+ if(SR&&!falhou&&vozSR(SR))return;
+ if(temOpenai()){if(await vozGravar())return;VOZ.ativo=false;vozUI(false);return}
+ VOZ.ativo=false;vozUI(false);vozMsg("O microfone não funciona neste computador. Aperte Windows + H e fale: o Windows escreve no campo (ou conecte uma chave do ChatGPT em Configurações para eu transcrever).");TX.focus()}
+function vozParar(cancelar){VOZ.querParar=cancelar?"cancelar":"enviar";if(VOZ.sr){try{VOZ.sr.stop()}catch(e){vozFim(!!cancelar)}}else if(VOZ.mr&&VOZ.mr.state==="recording")VOZ.mr.stop();else vozFim(!!cancelar)}
+$q("imz-mic").onclick=()=>VOZ.ativo?vozParar(false):vozLigar();
+
 // ligar/desligar pelas telas do programa
 window.imobzinho={acao:rodarAcao,abrir,mostrar:()=>{if(modo==="oculto")setModo("normal");else mostrar()},ocultar:()=>setModo("oculto"),modo:()=>modo,enviar};
 document.addEventListener("keydown",e=>{if(e.altKey&&(e.key==="i"||e.key==="I")){e.preventDefault();painel&&!P.hidden?fechar():abrir()}if(e.key==="Escape"&&!P.hidden)fechar()});

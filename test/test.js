@@ -591,6 +591,14 @@ function fakeFetch(url, opts) {
     r = await rb('marka vizita amanha as 10h com maria'); assert.strictEqual(r.j.propostas[0].estado, 'feito');
     r = await rb('gastei 90 de gazolina'); assert.strictEqual(r.j.propostas[0].estado, 'feito');
     assert.strictEqual(require('../core/corrigir').corrigir('pesquiza chacara em muzanbinho'), 'pesquisa chácara em Muzambinho');
+    // postagem organizada (pede confirmação antes) e WhatsApp assistido
+    r = await rb('posta esse sitio de 3 alqueires em guaxupe tem represa casa sede curral agua de nascente por 900 mil');
+    assert.ok(r.j.resposta.includes('Represa') && r.j.resposta.includes('Casa sede') && r.j.resposta.includes('Está ok para postar?') && (r.j.resposta.split('Está ok')[0].match(/#\w+/g) || []).length === 3 && r.j.propostas.length === 0, r.j.resposta);
+    r = await rb('tira o preço'); assert.ok(!/R\$ 900/.test(r.j.resposta.split('Está ok')[0]));
+    r = await rb('adiciona hashtag #represa'); assert.ok(r.j.resposta.includes('#represa'));
+    r = await rb('sim'); assert.strictEqual(r.j.propostas[0].tipo, 'externo'); assert.strictEqual(r.j.propostas[0].estado, 'pendente'); assert.ok(r.j.acoes.some((a) => a.copiar));
+    r = await rb('o cliente Maria mandou: qual o valor do sitio de Guaxupe?'); assert.ok(r.j.resposta.includes('Sugestão de resposta') && r.j.acoes.some((a) => a.url && a.url.startsWith('https://wa.me/')), r.j.resposta);
+    r = await rb('avisa o corretor 35 99999-1111 que chegou mensagem de Maria sobre o sitio de Guaxupe'); assert.ok(r.j.acoes.some((a) => a.url && a.url.startsWith('https://wa.me/5535999991111?text=')));
     // publicar sempre pede permissão
     r = await rb('publica o sítio de Guaxupé no Facebook'); assert.strictEqual(r.j.propostas[0].estado, 'pendente'); assert.strictEqual(r.j.propostas[0].tipo, 'externo'); assert.ok(!/comiss/i.test(r.j.resposta.split('\n\n')[1] || ''));
     // limites continuam valendo para o robozinho

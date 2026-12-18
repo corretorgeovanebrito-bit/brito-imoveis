@@ -5,6 +5,8 @@ const L = require('./logic');
 const { MODELOS } = require('./modelosmsg');
 const AJ = require('./ajuda');
 const RC = require('./robo_contrato');
+const RP = require('./robo_post');
+const RW = require('./robo_wpp');
 const TELA = { ia: 'Assistente', leads: 'Interessados', parc: 'Parceiros', scan: 'Busca', cart: 'Carteira', imv: 'Imóveis', ag: 'Agenda', fin: 'Finanças', red: 'Redes', match: 'Combinações', ctr: 'Contratos', lic: 'Licenças', cfg: 'Configurações' };
 
 const n = (t) => L.norm(String(t || '')).replace(/[^a-z0-9$,.:/\s-]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -80,6 +82,11 @@ class Robo {
 
     if (!s) return R('Escreva ou fale um comando.');
     if (this.act._ctr) { const t = RC.tratar(this.act, orig, s, out, precoDe); if (typeof t === 'string') return R(t); }
+    const HP = { imovelDe, cidadeDe, precoDe };
+    if (this.act._post) { const t = await RP.tratar(this, orig, s, out, HP, L); if (typeof t === 'string') return R(t); }
+    if (RW.ehAviso(s)) return R(RW.avisar(this, orig, s, out));
+    if (RP.ehDescricao(orig, s) && !RW.ehResposta(s)) return R(RP.comecar(this, orig, s, out, HP, L));
+    if (RW.ehResposta(s)) return R(RW.responder(this, orig, s, out, HP));
     if (/\b(continu\w+|retom\w+)\b.*\bcontrato\b/.test(s)) return R(RC.retomar(this.act, out));
     if (RC.ehContrato(orig)) return R(RC.comecar(this.act, orig, s, out, precoDe));
     if (has(/^(oi|ola|bom dia|boa tarde|boa noite|e ai)\b/) && s.split(' ').length <= 3) return R('Olá! Sou o robozinho do GBI IMOB. Pode me pedir, por exemplo: "marca visita amanhã às 9h com o João", "recebi 3 mil de comissão", "pesquisa sítio em Guaxupé no Google" ou "resumo do meu dia".');
