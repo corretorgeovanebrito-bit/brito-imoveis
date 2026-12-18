@@ -1364,7 +1364,7 @@ function baRelatorio(rel,e){const r=e.relatorio||{};const kids=[h("b",{style:"fo
  if(r.porFonte&&Object.keys(r.porFonte).length)kids.push(h("div",{class:"mu"},"Onde achei: "+Object.entries(r.porFonte).map(([k,v])=>k+" ("+v+")").join(" · ")));
  if((e.avisos||[]).length)kids.push(h("div",{class:"mu"},"Avisos: "+e.avisos.join(" | ")));
  for(const it of (r.itens||[])){const linha=[it.preco?"💰 R$ "+Number(it.preco).toLocaleString("pt-BR"):"",it.telefone?"📞 "+it.telefone:"",it.cidade?"📍 "+it.cidade+(it.km!=null?" ("+it.km+" km)":""):""].filter(Boolean).join("  ·  ");
-  const bt=[h("a",{class:"b sm",href:it.url,target:"_blank",rel:"noopener"},"Abrir")];
+  const bt=[h("a",{class:"b sm",href:it.url,target:"_blank",rel:"noopener"},"🔗 Ver o post/anúncio")];
   bt.push(h("button",{class:"b sm p",type:"button",onclick:()=>baCadastrar(it)},"Cadastrar"));
   if(it.telefone){const d=String(it.telefone).replace(/\D/g,"");bt.push(h("a",{class:"b sm",href:"https://wa.me/"+(d.length<=11?"55":"")+d,target:"_blank",rel:"noopener"},"WhatsApp"))}
   kids.push(h("div",{class:"card",style:"margin-top:8px"},h("div",{class:"mu"},it.fonte),h("b",{},it.titulo||it.url),it.resumo?h("div",{class:"mu"},it.resumo):"",linha?h("div",{style:"margin:4px 0"},linha):"",h("div",{class:"row"},...bt)))}

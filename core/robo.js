@@ -123,7 +123,8 @@ class Robo {
     if (has(/\b(ajuda|o que voce (faz|sabe)|comandos)\b/)) return this._ajuda(out);
 
     // dúvidas sobre o programa: explica em passos
-    if (has(/^(como|onde|o que e|o que sao|para que serve|pra que serve|nao consigo|nao acho|me ensina|me explica|como eu|qual o jeito)\b/) || has(/\b(como (faco|eu faco|posso|se faz|funciona|uso|usar|conecto)|onde fica|onde encontro|nao sei)\b/)) {
+    const buscaImovel = imovelDe(s) && has(/\b(onde (tem|acho|encontro)|tem (algum|alguma|um|uma)|ve se|existe)\b/) && !has(/\b(programa|tela|aba|botao|cadastro|carteira)\b/);
+    if (!buscaImovel && (has(/^(como|onde|o que e|o que sao|para que serve|pra que serve|nao consigo|nao acho|me ensina|me explica|como eu|qual o jeito)\b/) || has(/\b(como (faco|eu faco|posso|se faz|funciona|uso|usar|conecto)|onde fica|onde encontro|nao sei)\b/))) {
       const a = AJ.buscar(orig);
       if (a) { out.ajuda = true; out.acoes.push({ texto: 'Abrir ' + TELA[a.tab], tab: a.tab }); return R(a.t + ':\n' + a.r); }
       return R('Não achei uma explicação para isso. Eu explico estes assuntos:\n' + AJ.AJUDA.map((x) => '• ' + x.t).join('\n') + '\n\nPergunte, por exemplo: "como cadastro um cliente?".');
@@ -174,7 +175,7 @@ class Robo {
       return R('Montei a pesquisa "' + q + '". Toque no botão para abrir no navegador.');
     }
     // buscar imóveis/clientes na internet (sem IA): gera os links
-    if (has(/\b(busca\w*|pesquis\w*|procur\w*|encontr\w*|ach(e|ar|a|em)|localiz\w*|consig\w+ (um|uma|achar|encontrar)|veja|ver se tem|mostre|mostra|traga|traz|quero (ver|um|uma)|preciso de (um|uma)|me (arruma|arranja|consegue)|arrum\w+|arranj\w+|raio|\d+\s*km)\b/) && (imovelDe(s) || has(/\b(imove(l|is)|propriedades?|terras?|rural|rurais|area rural)\b/)) && !has(/\b(carteira|cadastrad)/)) {
+    if (has(/\b(busca\w*|pesquis\w*|procur\w*|encontr\w*|ach(e|ar|a|em)|localiz\w*|consig\w+ (um|uma|achar|encontrar)|veja|ver se tem|mostre|mostra|traga|traz|quero (ver|um|uma)|preciso de (um|uma)|me (arruma|arranja|consegue)|arrum\w+|arranj\w+|raio|\d+\s*km|tem (algum|alguma|um|uma|algo)|existe|ve se|vê se|dispon\w+|busco|estou atras|to atras|quero comprar|quero alugar|comprar (um|uma)|alugar (um|uma)|descubra|descobr\w+|levant\w+|garimp\w+|cade|onde (tem|acho|encontro))\b/) && (imovelDe(s) || has(/\b(imove(l|is)|propriedades?|terras?|rural|rurais|area rural)\b/)) && !has(/\b(carteira|cadastrad)/)) {
       const tipo = tipoNeg(s) || (has(/\b(a venda|venda)\b/) ? 'quer_vender' : 'quer_comprar');
       const cidade = cidadeDe(orig); const r = await this._ler('links_de_busca', { tipo: has(/\b(a venda|venda|vendendo)\b/) ? 'quer_vender' : tipo, imovel: imovelDe(s) || 'qualquer', cidade });
       const pedeCli = has(/\b(clientes?|compradores?|interessad\w+|quem (quer|procura|esta procurando)|pessoas? (que|procurando)|inquilinos?)\b/); const tp = pedeCli ? (has(/\b(alug\w+|inquilin\w+)\b/) ? 'quer_alugar' : 'quer_comprar') : (has(/\b(alug\w+)\b/) ? 'oferece_aluguel' : 'quer_vender'); const im = imovelDe(s) || 'qualquer';
@@ -182,7 +183,7 @@ class Robo {
       const extra = (/\b(represa|rio|riacho|nascente|pasto|curral|mata|caf[eé]|gado|alqueires?)\b/i.exec(orig) || [''])[0];
       const pv = precoDe(orig.replace(/\bBRL\b/i, '').replace(/(\d)\s*reais/i, '$1')) || (/(\d{4,})\s*(?:brl|reais)/i.exec(orig) ? Number(/(\d{4,})\s*(?:brl|reais)/i.exec(orig)[1]) : null); const cid2 = cidade || this.act.store.config.baseCidade || '';
       const job = this.act.buscaAuto.iniciar({ tipo: tp, imovel: im === 'qualquer' ? '' : im, cidade: cid2, preco: /(^|\s)(ate|até|max\w*|no maximo|no máximo|abaixo de|menos de)(\s|$)/i.test(orig) ? pv : null, raio, extra, parceiros: false, alvo: (tp === 'quer_comprar' || tp === 'quer_alugar') ? 'clientes' : 'imoveis' });
-      out.acoes.push({ texto: '📋 Ver a busca andando', buscaAuto: job.id });
+      out.acoes.push({ texto: '📋 Ver a busca andando', buscaAuto: job.id, auto: true });
       out.acoes.push({ texto: 'Abrir a Busca', tab: 'scan', busca: { tipo: tp, imovel: im === 'qualquer' ? '' : im, cidade: cid2, raio, extra } });
       return R('Comecei a pesquisar sozinho no Google, Facebook, Instagram e OLX' + (cid2 ? ' (' + cid2 + ' e cidades até ' + raio + ' km' + (pv ? ', até R$ ' + pv.toLocaleString('pt-BR') : '') + ')' : '') + '. Toque em "Ver a busca andando": o relatório aparece em Busca › Busca sem IA, com preço, telefone e cidade de cada anúncio.');
     }
@@ -292,6 +293,7 @@ class Robo {
     // backup
     if (has(/\b(backup|copia de seguranca)\b/)) { this._propor(out, 'backup_agora', {}, 'Fazer backup agora'); await this._executarSePuder(out); return R('Vou fazer o backup na pasta da nuvem.'); }
 
+    if (!msg.__r && imovelDe(s) && !has(/\b(carteira|cadastrad\w*|contrato|agenda|visita|financ\w*|caixa)\b/)) return this._responder1(Object.assign(new String('procura ' + orig), { __r: 1 }));
     if (has(/\b(pesquis\w+|procur\w+|busc\w+|encontr\w+)\b/) || has(/\b(na internet|na web|online)\b/)) {
       const q = orig.replace(/\b(pesquis\w+|procur\w+|busc\w+|encontr\w+)\b( para mim| pra mim)?/i, '').replace(/\b(na internet|na web|online|no google|pra mim|para mim)\b/ig, '').replace(/\s+/g, ' ').replace(/^(por|para|pra|o|a|um|uma|me|eu)\s+/i, '').trim();
       if (q.length >= 3) { const w = await this._web(q, 6); out.acoes.push({ texto: 'Abrir no Google: ' + q.slice(0, 40), url: 'https://www.google.com/search?q=' + encodeURIComponent(q) }); if (w.web.length) return R(this._textoWeb(w.web, out)); return R('Não consegui trazer os resultados aqui' + (w.erro ? ' (' + w.erro + ')' : '') + '. O botão abaixo abre a pesquisa no navegador.'); }
