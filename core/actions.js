@@ -522,6 +522,16 @@ ${obs.length ? 'Resultados das consultas já feitas:\n' + obs.map((o) => `${o.fe
     return new Agenda(this.store).save(j);
   }
 
+  async financasIA(pergunta, ctx) {
+    const q = String(pergunta || '').trim().slice(0, 600);
+    if (!q) throw new Error('Escreva sua pergunta.');
+    const t = await this.ai.ask(`Você é um educador financeiro que conversa com um corretor de imóveis no Brasil, que tem renda irregular (comissões). Fale em português simples, curto e acolhedor, com números do exemplo dele quando ajudar.
+REGRAS: ensine hábitos (reserva de emergência, separar imposto, pagar-se um "salário", metas, evitar dívida cara). NÃO recomende ações, fundos, criptomoedas nem produto financeiro específico; se perguntarem onde investir, explique só os tipos em geral (renda fixa, tesouro, reserva em conta com liquidez) e diga que, para escolher produto, vale falar com um consultor registrado. Impostos são estimativas: sugira confirmar com o contador. Não invente números que não estão nos dados.
+DADOS DELE (valores em R$): ${JSON.stringify(ctx)}
+PERGUNTA: ${q}`, { quick: true, maxTokens: 700 });
+    return { resposta: t.trim() };
+  }
+
   async command(txt) {
     const ctx = this.store.records.slice(0, 60).map((r) => `${r.nome} (${L.TIPOS[r.tipo]}, ${r.cidade || ''})`).join('; ');
     const j = await this.ai.askJson(

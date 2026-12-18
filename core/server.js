@@ -12,6 +12,7 @@ const { paginaCaptacao } = require('./captacao');
 const Contratos = require('./contratos');
 const { Backup } = require('./backup');
 const { Licenca } = require('./licenca');
+const { Financas, REGIMES, CATEGORIAS } = require('./financas');
 const { Agenda, TIPOS: TIPOS_AGENDA } = require('./agenda');
 const { Imoveis, TIPOS: TIPOS_IMOVEL, STATUS: STATUS_IMOVEL } = require('./imoveis');
 
@@ -50,6 +51,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
 
   const imv = new Imoveis(store, dataDir);
   const agenda = new Agenda(store);
+  const fin = new Financas(store);
   const bk = new Backup(store, dataDir);
   const lic = new Licenca(dataDir, { fetchImpl, ...(licOpts || {}) });
   const mascara = (v) => (v ? '••••' + String(v).slice(-4) : '');
@@ -186,6 +188,15 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       }
       if (m === 'POST' && p === '/api/backup/agora') return json(res, 200, await bk.executar());
       if (m === 'POST' && p === '/api/backup/restaurar') { if ((await body(req)).confirmar !== true) return json(res, 400, { erro: 'Confirme a restauração.' }); return json(res, 200, bk.restaurar()); }
+      if (m === 'GET' && p === '/api/financas') return json(res, 200, { resumo: fin.resumo(url.searchParams.get('mes'), url.searchParams.get('conta')), lancamentos: fin.lista(url.searchParams.get('mes') || new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }).slice(0, 7), fin.cfg.modo === 'junto' ? 'todas' : url.searchParams.get('conta')), config: store.config.financas, regimes: REGIMES, categorias: CATEGORIAS, imoveis: imv.list().filter((i) => i.comissaoCalc).map((i) => ({ id: i.id, titulo: i.titulo, nossa: i.comissaoCalc.nossa, status: i.status })) });
+      if (m === 'POST' && p === '/api/financas/lancamento') return json(res, 200, { lancamento: fin.add(await body(req)) });
+      if (m === 'POST' && p === '/api/financas/guardar') return json(res, 200, { resumo: fin.guardar(await body(req)) });
+      if (m === 'POST' && p === '/api/financas/meta') return json(res, 200, { meta: fin.metaSalvar(await body(req)) });
+      if (m === 'POST' && p === '/api/financas/ia') return json(res, 200, await act.financasIA((await body(req)).pergunta, fin.contextoIA()));
+      let mfin;
+      if (m === 'DELETE' && (mfin = /^\/api\/financas\/lancamento\/([\w-]+)$/.exec(p))) return json(res, 200, { ok: fin.remove(mfin[1]) });
+      if (m === 'DELETE' && (mfin = /^\/api\/financas\/meta\/([\w-]+)$/.exec(p))) return json(res, 200, { ok: fin.metaRemover(mfin[1]) });
+      if (m === 'POST' && (mfin = /^\/api\/financas\/lancamento\/([\w-]+)\/aplicar$/.exec(p))) return json(res, 200, { resumo: fin.aplicar(mfin[1], await body(req)) });
       if (m === 'GET' && p === '/api/agenda') return json(res, 200, { eventos: agenda.list(), tipos: TIPOS_AGENDA, config: store.config.agenda });
       if (m === 'POST' && p === '/api/agenda') { const e = agenda.save(await body(req)); return json(res, 200, { evento: e, mensagemContato: agenda.mensagemContato(e) }); }
       if (m === 'POST' && p === '/api/agenda/verificar') return json(res, 200, { avisos: agenda.verificar(Number((await body(req)).agora) || Date.now()) });

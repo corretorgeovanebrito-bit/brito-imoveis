@@ -296,6 +296,47 @@ select option{background:var(--card);color:var(--tx)}
  <div id="match"></div>
 </section>
 
+<section id="t-fin" hidden>
+ <div class="card"><div class="row" style="justify-content:space-between"><b style="font-size:17px">Controle financeiro</b>
+  <div class="row"><input id="fn-mes" type="month" style="width:auto"><div class="seg" id="fn-contas" style="margin:0"></div></div></div>
+  <div class="grid" id="fn-cards" style="margin-top:10px"></div>
+  <div id="fn-alertas" style="margin-top:8px"></div></div>
+ <div class="card"><b>Novo lançamento</b>
+  <div class="grid" style="margin-top:8px">
+   <div><label for="fn-tipo">Tipo</label><select id="fn-tipo"><option value="entrada">Entrada (dinheiro que entrou)</option><option value="saida">Saída (gasto)</option></select></div>
+   <div><label for="fn-conta">De onde</label><select id="fn-conta"><option value="empresa">Imobiliária / trabalho</option><option value="pessoal">Pessoal</option></select></div>
+   <div><label for="fn-valor">Valor (R$)</label><input id="fn-valor" inputmode="decimal" placeholder="0,00"></div>
+   <div><label for="fn-cat">Categoria</label><select id="fn-cat"></select></div>
+   <div><label for="fn-data">Data</label><input id="fn-data" type="date"></div>
+   <div id="fn-imv-box"><label for="fn-imv">Comissão de qual imóvel? (opcional)</label><select id="fn-imv"></select></div>
+  </div>
+  <div style="margin-top:8px"><label for="fn-desc">Descrição (opcional)</label><input id="fn-desc" placeholder="Ex.: comissão do sítio da Dona Lúcia"></div>
+  <div class="row" style="margin-top:8px"><button class="b p" id="fn-salvar">Lançar</button></div>
+  <div id="fn-sug" hidden></div></div>
+ <div class="card"><b>Lançamentos do mês</b><div id="fn-lista" style="margin-top:8px"></div></div>
+ <div class="card"><b>Minhas metas</b><div class="mu">Casa própria, carro, viagem, aposentadoria… A IA ajuda a dividir cada comissão entre elas.</div>
+  <div id="fn-metas" style="margin-top:8px"></div>
+  <div class="grid" style="margin-top:8px"><div><label for="fn-mn">Nome da meta</label><input id="fn-mn"></div><div><label for="fn-ma">Valor (R$)</label><input id="fn-ma" inputmode="decimal"></div><div><label for="fn-mp">Prazo (opcional)</label><input id="fn-mp" type="date"></div></div>
+  <div class="row" style="margin-top:8px"><button class="b" id="fn-madd">Adicionar meta</button></div></div>
+ <div class="card"><b>Conversar com a IA sobre meu dinheiro</b>
+  <div class="mu">Ela vê só os totais e as metas (não os nomes dos seus clientes) e ensina hábitos de educação financeira. Não indica produto de investimento.</div>
+  <div class="seg" id="fn-qs"></div>
+  <div class="row" style="margin-top:6px;align-items:flex-start"><textarea id="fn-q" rows="2" style="flex:1" placeholder="Ex.: acabei de receber uma comissão, o que faço primeiro?"></textarea><button class="b p" id="fn-ask">Perguntar</button></div>
+  <div class="res" id="fn-ans"></div></div>
+ <div class="card"><b>Ajustes financeiros</b>
+  <div class="grid" style="margin-top:8px">
+   <div><label for="fc-modo">Contas</label><select id="fc-modo"><option value="separado">Separar imobiliária e pessoal</option><option value="junto">Tudo junto</option></select></div>
+   <div><label for="fc-reg">Como você paga imposto</label><select id="fc-reg"></select></div>
+   <div><label for="fc-aliq">Imposto sobre a comissão (%)</label><input id="fc-aliq" inputmode="decimal"></div>
+   <div><label for="fc-rm">Reserva de emergência (meses de gasto)</label><input id="fc-rm" inputmode="numeric"></div>
+  </div>
+  <div class="mu" id="fc-nota" style="margin-top:6px"></div>
+  <div class="seglbl">Como dividir o que sobra depois do imposto (precisa somar 100%)</div>
+  <div class="grid" id="fc-div"></div><div class="mu" id="fc-soma"></div>
+  <label class="chk" style="margin-top:8px"><span style="display:flex;align-items:center;gap:6px"><input id="fc-bk" type="checkbox" style="width:auto"> Incluir as finanças no backup da nuvem (por padrão elas ficam só neste computador)</span></label>
+  <div class="mu" style="margin-top:6px">O imposto é uma estimativa para você separar o dinheiro. Confirme a alíquota certa com o seu contador.</div>
+  <div class="row" style="margin-top:8px"><button class="b p" id="fc-save">Salvar ajustes</button></div></div>
+</section>
 <section id="t-ag" hidden>
  <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><b>Agenda</b><button class="b p" id="ag-novo">+ Novo compromisso</button></div>
   <div class="mu">Visitas, assinaturas e reuniões. O programa avisa na tela e com notificação do Windows 24 horas e 1 hora antes (você muda abaixo). Funciona com o programa aberto.</div></div>
@@ -519,7 +560,7 @@ select option{background:var(--card);color:var(--tx)}
 const TOKEN=document.querySelector('meta[name=bm-token]').content;
 const IMOVEIS=[["qualquer","Qualquer"],["sitio","Sítio"],["fazenda","Fazenda"],["chacara","Chácara"],["casa","Casa"],["apartamento","Apartamento"],["terreno","Terreno"],["comercial","Comercial"]];
 const IM={sitio:"sítio",fazenda:"fazenda",chacara:"chácara",casa:"casa",apartamento:"apartamento",terreno:"terreno",comercial:"comercial",qualquer:"qualquer"};const im=v=>IM[v]||v||"";
-const ICONES={lic:"M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4",ia:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",leads:"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",parc:"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",scan:"M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35",cart:"M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2zM16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16",imv:"M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10",ag:"M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM16 2v4M8 2v4M3 10h18",red:"M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98",match:"M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5",ctr:"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8",cfg:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"};
+const ICONES={fin:"M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6",lic:"M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.78 7.78 5.5 5.5 0 0 1 7.78-7.78zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4",ia:"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",leads:"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75",parc:"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71",scan:"M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35",cart:"M20 7H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2zM16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16",imv:"M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10",ag:"M19 4H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM16 2v4M8 2v4M3 10h18",red:"M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98",match:"M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5",ctr:"M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8M16 17H8M10 9H8",cfg:"M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"};
 function ico(k){const e=document.createElement("span");e.className="ic";e.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(ICONES[k]||"")+'"/></svg>';return e}
 const REDES=[["facebook","Facebook"],["instagram","Instagram"],["tiktok","TikTok"],["linkedin","LinkedIn"],["youtube","YouTube"],["portais","Portais (OLX, ZAP, VivaReal...)"]];
 const LANGS=[["pt","Português"],["en","Inglês"],["es","Espanhol"]];
@@ -595,9 +636,9 @@ function savedList(){const box=$("s-saved");if(!buscas.length){box.replaceChildr
 
 function render(){
  $("us-btn").onclick=()=>{tab="cfg";render();scrollTo(0,0)};
- $("tabs").replaceChildren(...[["ia","Assistente"],["leads","Interessados"],["parc","Parceiros"],["scan","Busca"],["cart","Carteira"],["imv","Imóveis"],["ag","Agenda"],["red","Redes"],["match","Combinações"],["ctr","Contratos"],...((typeof LIC!=="undefined"&&LIC.admin)?[["lic","Licenças"]]:[]),["cfg","Configurações"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(tab===k),onclick:()=>{tab=k;render();scrollTo(0,0)}},ico(k),h("span",null,t),k==="match"&&nMatch?h("span",{class:"n"},nMatch):null)));
+ $("tabs").replaceChildren(...[["ia","Assistente"],["leads","Interessados"],["parc","Parceiros"],["scan","Busca"],["cart","Carteira"],["imv","Imóveis"],["ag","Agenda"],["fin","Finanças"],["red","Redes"],["match","Combinações"],["ctr","Contratos"],...((typeof LIC!=="undefined"&&LIC.admin)?[["lic","Licenças"]]:[]),["cfg","Configurações"]].map(([k,t])=>h("button",{role:"tab","aria-selected":String(tab===k),onclick:()=>{tab=k;render();scrollTo(0,0)}},ico(k),h("span",null,t),k==="match"&&nMatch?h("span",{class:"n"},nMatch):null)));
  {const sel=document.querySelector("#tabs button[aria-selected=true] span:not(.n):not(.ic)");if(sel)$("top-tit").textContent=sel.textContent}
- for(const k of["ia","leads","parc","scan","cart","match","imv","ag","red","ctr","lic","cfg"])$("t-"+k).hidden=tab!==k;
+ for(const k of["ia","leads","parc","scan","cart","match","imv","ag","fin","red","ctr","lic","cfg"])$("t-"+k).hidden=tab!==k;
  const novos=avisos.filter(a=>!a.lido);
  const upAviso=["disponivel","pronta"].includes(UP.estado)?[h("div",{class:"av"},h("div",null,"⬆️ "+(UP.estado==="pronta"?"Atualização pronta para instalar.":"Nova versão "+UP.versao+" disponível.")),h("div",{class:"row",style:"margin-top:6px"},h("button",{class:"b p sm",onclick:()=>{tab="cfg";render();upAgir()}},UP.estado==="pronta"?"Reiniciar e atualizar":"Atualizar agora")))]:[];
  $("banner").replaceChildren(...upAviso,...(novos.length?[h("div",{class:"av"},...novos.slice(0,5).map(a=>h("div",null,"🔔 "+a.texto,...(a.acoes||[]).map(x=>h("a",{class:"b sm",href:x.url,target:"_blank",rel:"noopener",style:"margin-left:6px"},x.texto)))),h("div",{class:"row",style:"margin-top:6px"},h("button",{class:"b sm",onclick:async()=>{await api("POST","/api/avisos/lidos");load()}},"Marcar como lidos")))]:[]));
@@ -608,7 +649,7 @@ function render(){
  if(tab==="parc"){const f=$("pa-f").value;const L=recs.filter(r=>isParc(r)&&!r.descartado&&(!f||(r.parceria||"possivel")===f));$("parc").replaceChildren(...(L.length?L.map(r=>card(r)):[h("div",{class:"card mu"},"Nenhum parceiro ainda. A busca traz corretores que procuram imóvel para cliente, e você também pode adicionar acima.")]))}
  if(tab==="cart"){const L=segmentos("cart",recs.filter(r=>r.origem!=="varredura"&&!isParc(r)));$("cart").replaceChildren(...(L.length?L.map(r=>card(r,true)):[h("div",{class:"card mu"},"Carteira vazia. Cadastre clientes e imóveis acima.")]))}
  if(tab==="scan")savedList();
- if(tab==="match")renderMatch();if(tab==="ctr")ctrInit();if(tab==="imv")ivRender();if(tab==="red")rdRender();if(tab==="ag")agRender();if(tab==="cfg")cfgExtras();if(tab==="lic")licAdmin();if(tab==="ia"){asInit();if(window.CFG&&CFG.assistente)$("as-modo").value=CFG.assistente.modo}}
+ if(tab==="match")renderMatch();if(tab==="ctr")ctrInit();if(tab==="imv")ivRender();if(tab==="red")rdRender();if(tab==="ag")agRender();if(tab==="fin")fnRender();if(tab==="cfg")cfgExtras();if(tab==="lic")licAdmin();if(tab==="ia"){asInit();if(window.CFG&&CFG.assistente)$("as-modo").value=CFG.assistente.modo}}
 
 async function renderMatch(){const box=$("match");let m;try{m=await api("GET","/api/cruzamentos"+mq())}catch(e){box.replaceChildren(h("div",{class:"card mu"},e.message));return}
  if(m.erro){box.replaceChildren(h("div",{class:"card mu"},m.erro));return}
@@ -801,6 +842,52 @@ let IV=[],IVseg="",IVedit=null;
 const IVTIPOS={casa:"Casas",apartamento:"Apartamentos",terreno:"Terrenos",sitio:"Sítios",chacara:"Chácaras",fazenda:"Fazendas",comercial:"Comerciais"};
 const IVST={captado:"Captado",anunciado:"Anunciado",em_negociacao:"Em negociação",vendido:"Vendido",suspenso:"Suspenso"};
 const brl=n=>n==null?"—":Number(n).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+
+/* ===== Finanças ===== */
+let FN=null,FNCONTA="todas";
+const FCAT={comissao:"Comissão",aluguel_recebido:"Aluguel recebido",salario:"Salário / retirada",outros:"Outros",moradia:"Moradia",alimentacao:"Alimentação",transporte:"Transporte",saude:"Saúde",educacao:"Educação",lazer:"Lazer",anuncios:"Anúncios",combustivel:"Combustível",taxas_creci:"CRECI / taxas",contador:"Contador",impostos:"Impostos"};
+const fdata=d=>d.split("-").reverse().join("/");
+function fnCats(){const t=$("fn-tipo").value;sel("fn-cat",(FN?FN.categorias[t]:[]).map(k=>[k,FCAT[k]||k]));$("fn-imv-box").hidden=t!=="entrada"}
+async function fnRender(){
+ if(!$("fn-mes").value){const d=new Date();$("fn-mes").value=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");$("fn-data").value=d.toLocaleDateString("sv-SE");fnBind()}
+ try{FN=await api("GET","/api/financas?mes="+$("fn-mes").value+"&conta="+FNCONTA)}catch(e){toast(e.message);return}
+ const r=FN.resumo,c=FN.config;
+ $("fn-contas").replaceChildren(...(c.modo==="junto"?[]:[["todas","Todas"],["empresa","Imobiliária"],["pessoal","Pessoal"]].map(([k,t])=>h("button",{"aria-pressed":String(FNCONTA===k),onclick:()=>{FNCONTA=k;fnRender()}},t))));
+ const card=(t,v,sub,cor)=>h("div",{class:"warn",style:"margin:0"},h("div",{class:"mu"},t),h("b",{style:"font-size:20px;"+(cor?"color:"+cor:"")},v),sub?h("div",{class:"mu"},sub):null);
+ $("fn-cards").replaceChildren(card("Entrou",brl(r.entradas)),card("Saiu",brl(r.saidas)),card("Saldo do mês",brl(r.saldo),"",r.saldo<0?"var(--q)":""),card("Imposto estimado",brl(r.impostoMes),"estimativa, confirme com o contador"),
+  card("Reserva guardada",brl(r.baldes.reserva),r.mesesReserva==null?"lance suas despesas":"cobre "+r.mesesReserva+" mês(es) · meta "+r.alvoMeses),card("Investido",brl(r.baldes.investir)));
+ $("fn-alertas").replaceChildren(...r.alertas.map(a=>h("div",{class:"warn"},a)));
+ sel("fn-imv",[["","Nenhum"],...FN.imoveis.map(i=>[i.id,i.titulo+" — minha parte "+brl(i.nossa)])],"");
+ fnCats();
+ const L=FN.lancamentos;
+ $("fn-lista").replaceChildren(...(L.length?L.map(l=>h("div",{class:"row",style:"margin:6px 0;justify-content:space-between;gap:8px"},
+  h("div",null,h("b",{style:"color:"+(l.tipo==="saida"?"var(--q)":"var(--ac)")},(l.tipo==="saida"?"− ":"+ ")+brl(l.valor)),h("span",{class:"mu"}," · "+fdata(l.data)+" · "+(FCAT[l.categoria]||l.categoria)+" · "+(l.conta==="pessoal"?"pessoal":"imobiliária")+(l.imposto?" · imposto "+brl(l.imposto):"")),l.descricao?h("div",{class:"mu"},l.descricao):null),
+  h("div",{class:"row"},l.sugestao?h("button",{class:"b sm p",onclick:()=>fnSug(l)},"Dividir"):null,h("button",{class:"b sm",onclick:async()=>{if(!confirm("Apagar este lançamento?"))return;await api("DELETE","/api/financas/lancamento/"+l.id);fnRender()}},"Apagar")))):[h("div",{class:"mu"},"Nenhum lançamento neste período.")]));
+ $("fn-metas").replaceChildren(...(r.metas.length?r.metas.map(m=>h("div",{style:"margin:8px 0"},h("div",{class:"row",style:"justify-content:space-between"},h("b",null,m.nome),h("span",{class:"mu"},brl(m.guardado)+" de "+brl(m.alvo)+" · falta "+brl(m.falta)+(m.prazo?" · até "+fdata(m.prazo):""))),
+  h("div",{style:"height:10px;border-radius:9px;background:var(--ac2);overflow:hidden;margin:4px 0"},h("div",{style:"height:100%;width:"+m.pct+"%;background:linear-gradient(90deg,var(--ac),var(--gold))"})),
+  h("button",{class:"b sm",onclick:async()=>{if(!confirm("Remover a meta? O valor guardado vai para a reserva."))return;await api("DELETE","/api/financas/meta/"+m.id);fnRender()}},"Remover"))):[h("div",{class:"mu"},"Você ainda não criou metas.")]));
+ sel("fc-modo",[["separado","Separar imobiliária e pessoal"],["junto","Tudo junto"]],c.modo);
+ sel("fc-reg",Object.entries(FN.regimes).map(([k,v])=>[k,v.nome]),c.regime);
+ $("fc-aliq").value=c.aliquota;$("fc-rm").value=c.reservaMeses;$("fc-bk").checked=!!c.backup;$("fc-nota").textContent=(FN.regimes[c.regime]||{}).nota||"";
+ const dv=[["reserva","Reserva"],["contas","Contas do mês"],["investir","Investir"],["metas","Metas"],["lazer","Lazer"]];
+ $("fc-div").replaceChildren(...dv.map(([k,t])=>h("div",null,h("label",{for:"fd-"+k},t+" (%)"),h("input",{id:"fd-"+k,inputmode:"decimal",value:String(c.divisao[k]),oninput:fnSoma}))));fnSoma();
+ $("fn-qs").replaceChildren(...["Acabei de receber uma comissão, o que faço primeiro?","Quanto devo ter de reserva?","Como me pagar um salário fixo?","Estou gastando demais?"].map(q=>h("button",{onclick:()=>{$("fn-q").value=q;fnAsk()}},q)));
+}
+function fnSoma(){let t=0;for(const k of["reserva","contas","investir","metas","lazer"])t+=Number(String($("fd-"+k).value).replace(",","."))||0;$("fc-soma").textContent="Soma: "+Math.round(t*100)/100+"%"+(Math.abs(t-100)<0.01?" ✓":" (precisa dar 100%)")}
+function fnSug(l){const s=l.sugestao,box=$("fn-sug");box.hidden=false;
+ const lin=(t,v)=>h("div",{class:"row",style:"justify-content:space-between;margin:3px 0"},h("span",null,t),h("b",null,brl(v)));
+ box.replaceChildren(h("div",{class:"warn"},h("b",null,"Divisão sugerida para "+brl(l.valor)),h("div",{class:"mu"},"Primeiro o imposto, depois o resto. Mude os percentuais em Ajustes financeiros."),lin("Imposto (separe agora)",s.imposto),lin("Reserva de emergência",s.reserva),lin("Contas do mês",s.contas),lin("Investir",s.investir),lin("Metas",s.metas),lin("Lazer",s.lazer),
+  h("div",{class:"row",style:"margin-top:8px"},h("button",{class:"b p sm",onclick:async()=>{try{await api("POST","/api/financas/lancamento/"+l.id+"/aplicar",{});box.hidden=true;toast("Guardado: imposto, reserva, investimento e metas");fnRender()}catch(e){toast(e.message)}}},"Aplicar e guardar"),h("button",{class:"b sm",onclick:()=>{box.hidden=true}},"Depois"))));box.scrollIntoView({behavior:"smooth",block:"nearest"})}
+async function fnAsk(){const q=$("fn-q").value.trim();if(!q)return;$("fn-ans").textContent="Pensando…";$("fn-ask").disabled=true;try{$("fn-ans").textContent=(await api("POST","/api/financas/ia",{pergunta:q})).resposta}catch(e){$("fn-ans").textContent="";toast(e.message)}$("fn-ask").disabled=false}
+function fnBind(){
+ $("fn-mes").onchange=fnRender;$("fn-tipo").onchange=fnCats;
+ $("fn-imv").onchange=()=>{const i=FN.imoveis.find(x=>x.id===$("fn-imv").value);if(i){$("fn-valor").value=String(i.nossa).replace(".",",");$("fn-cat").value="comissao";$("fn-desc").value="Comissão: "+i.titulo}};
+ $("fn-salvar").onclick=async()=>{try{const j=await api("POST","/api/financas/lancamento",{tipo:$("fn-tipo").value,conta:$("fn-conta").value,valor:$("fn-valor").value,categoria:$("fn-cat").value,data:$("fn-data").value,descricao:$("fn-desc").value,imovelId:$("fn-imv").value});$("fn-valor").value="";$("fn-desc").value="";await fnRender();toast("Lançado");if(j.lancamento.sugestao&&j.lancamento.comissao)fnSug(j.lancamento)}catch(e){toast(e.message)}};
+ $("fn-madd").onclick=async()=>{try{await api("POST","/api/financas/meta",{nome:$("fn-mn").value,alvo:$("fn-ma").value,prazo:$("fn-mp").value});$("fn-mn").value=$("fn-ma").value=$("fn-mp").value="";fnRender()}catch(e){toast(e.message)}};
+ $("fn-ask").onclick=fnAsk;
+ $("fc-reg").onchange=()=>{const r=FN.regimes[$("fc-reg").value];$("fc-aliq").value=r.aliquota;$("fc-nota").textContent=r.nota};
+ $("fc-save").onclick=async()=>{try{const d={};for(const k of["reserva","contas","investir","metas","lazer"])d[k]=$("fd-"+k).value;await api("POST","/api/config",{financas:{modo:$("fc-modo").value,regime:$("fc-reg").value,aliquota:$("fc-aliq").value,reservaMeses:$("fc-rm").value,backup:$("fc-bk").checked,divisao:d}});toast("Ajustes salvos");fnRender()}catch(e){toast(e.message)}};
+}
 const ivv=id=>$(id).value.trim();
 async function ivLoad(){try{IV=(await api("GET","/api/imoveis")).imoveis}catch(e){toast(e.message)}}
 function ivBind(){if($("iv-novo").onclick)return;$("iv-novo").onclick=()=>ivForm(null);$("iv-cancel").onclick=()=>{$("iv-form").hidden=true};$("iv-save").onclick=ivSalvar;

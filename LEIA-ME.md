@@ -76,3 +76,7 @@ Na aba **Assistente** você conversa: pergunta (agenda, compradores, imóveis, r
 - O parceiro instala, vê o "código do computador" e envia com o e-mail dele. Você gera a chave na aba **Licenças** (e-mail + código + dias) e envia. Cada chave vale para 1 e-mail e 1 computador.
 - Suspender: botão **Bloquear**. Vale quando o programa do parceiro abre com internet (tolerância de 7 dias sem internet).
 - A trava só passa a valer depois que a chave pública do administrador é embutida em `core/licenca.js` (`CHAVE_PUBLICA`).
+
+## Finanças
+
+Aba **Finanças**: entradas (comissões) e saídas, contas da imobiliária e pessoais (separadas ou juntas), imposto estimado automático nas comissões, divisão sugerida (reserva, contas, investir, metas, lazer), metas e conversa com a IA de educação financeira. Os dados ficam só no computador (só vão ao backup da nuvem se você marcar em Ajustes financeiros). O imposto é estimativa: confirme a alíquota com o contador. A IA não indica produtos de investimento.

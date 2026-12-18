@@ -22,6 +22,7 @@ const DEFAULT_CONFIG = {
   empresa: { razao: 'J. V. DE BRITO INTERMEDIACOES IMOBILIARIAS LTDA', fantasia: 'Brito Imóveis', cnpj: '58.786.306/0001-03', creci: 'MGJ0010781', resp: 'GEOVANE LUIS DE BRITO', creciResp: 'MGF0031541', representante: 'GEOVANE LUIS DE BRITO, corretor de imóveis', endereco: '', cidade: 'Guaranésia/MG', foro: 'Guaranésia/MG', telefone: '', email: '', pix: '' },
   assistente: { modo: 'perguntar' },
   licencas: { githubToken: '' },
+  financas: { modo: 'separado', regime: 'simples', aliquota: 6, reservaMeses: 6, divisao: { reserva: 20, contas: 35, investir: 15, metas: 15, lazer: 15 }, backup: false },
   aparencia: { cor: '', cor2: '', nome: '', funcao: '', foto: 0 },
   backup: { pasta: '', ativo: true, ultimo: '', erro: '', fotosCopiadas: 0 },
   agenda: { lembretes: [1440, 60], avisarContato: true, telefones: [] },
@@ -35,7 +36,7 @@ class Store {
     this.dir = dir;
     fs.mkdirSync(dir, { recursive: true });
     this.file = path.join(dir, 'dados.json');
-    this.data = { records: [], imoveis: [], agenda: [], licencas: [], config: DEFAULT_CONFIG, usage: {}, avisos: [], paresVistos: [], buscas: [] };
+    this.data = { records: [], imoveis: [], agenda: [], licencas: [], financas: { lancamentos: [], metas: [], guardados: [] }, config: DEFAULT_CONFIG, usage: {}, avisos: [], paresVistos: [], buscas: [] };
     if (fs.existsSync(this.file)) {
       try {
         const d = JSON.parse(fs.readFileSync(this.file, 'utf8'));
@@ -43,6 +44,8 @@ class Store {
         this.data.imoveis = Array.isArray(d.imoveis) ? d.imoveis : [];
         this.data.agenda = Array.isArray(d.agenda) ? d.agenda : [];
         this.data.licencas = Array.isArray(d.licencas) ? d.licencas : [];
+        const fi = d.financas || {};
+        this.data.financas = { lancamentos: Array.isArray(fi.lancamentos) ? fi.lancamentos : [], metas: Array.isArray(fi.metas) ? fi.metas : [], guardados: Array.isArray(fi.guardados) ? fi.guardados : [] };
         this.data.publicacoes = Array.isArray(d.publicacoes) ? d.publicacoes : [];
         this.data.usage = d.usage || {};
         this.data.avisos = Array.isArray(d.avisos) ? d.avisos : [];
@@ -51,6 +54,7 @@ class Store {
         this.data.config = { ...DEFAULT_CONFIG, ...(d.config || {}),
           ai: { ...DEFAULT_CONFIG.ai, ...((d.config || {}).ai || {}) },
           precos: { ...DEFAULT_CONFIG.precos, ...((d.config || {}).precos || {}) },
+          financas: { ...DEFAULT_CONFIG.financas, ...((d.config || {}).financas || {}), divisao: { ...DEFAULT_CONFIG.financas.divisao, ...(((d.config || {}).financas || {}).divisao || {}) } },
           licencas: { ...DEFAULT_CONFIG.licencas, ...((d.config || {}).licencas || {}) },
           assistente: { ...DEFAULT_CONFIG.assistente, ...((d.config || {}).assistente || {}) },
           aparencia: { ...DEFAULT_CONFIG.aparencia, ...((d.config || {}).aparencia || {}) },
@@ -117,6 +121,16 @@ class Store {
     if (typeof patch.nomeImobiliaria === 'string') c.nomeImobiliaria = patch.nomeImobiliaria;
     if (typeof patch.whatsappImobiliaria === 'string') c.whatsappImobiliaria = patch.whatsappImobiliaria;
     if (patch.empresa) { const e = { ...c.empresa }; for (const k of Object.keys(DEFAULT_CONFIG.empresa)) if (typeof patch.empresa[k] === 'string') e[k] = patch.empresa[k].trim(); c.empresa = e; }
+    if (patch.financas) {
+      const f = { ...c.financas, divisao: { ...c.financas.divisao } }, p = patch.financas, n = (v) => { const x = Number(String(v).replace(',', '.')); return Number.isFinite(x) ? x : null; };
+      if (['separado', 'junto'].includes(p.modo)) f.modo = p.modo;
+      if (['mei', 'simples', 'presumido', 'autonomo', 'nenhum'].includes(p.regime)) f.regime = p.regime;
+      if (n(p.aliquota) != null && n(p.aliquota) >= 0 && n(p.aliquota) <= 60) f.aliquota = n(p.aliquota);
+      if (n(p.reservaMeses) != null && n(p.reservaMeses) >= 1 && n(p.reservaMeses) <= 36) f.reservaMeses = n(p.reservaMeses);
+      if (typeof p.backup === 'boolean') f.backup = p.backup;
+      if (p.divisao) { const d = { ...f.divisao }; for (const k of ['reserva', 'contas', 'investir', 'metas', 'lazer']) if (n(p.divisao[k]) != null && n(p.divisao[k]) >= 0) d[k] = n(p.divisao[k]); const t = Object.values(d).reduce((a, b) => a + b, 0); if (Math.abs(t - 100) > 0.01) throw new Error('A divisão precisa somar 100%. Agora soma ' + Math.round(t * 100) / 100 + '%.'); f.divisao = d; }
+      c.financas = f;
+    }
     if (patch.licencas && typeof patch.licencas.githubToken === 'string') c.licencas = { githubToken: patch.licencas.githubToken.trim() };
     if (patch.assistente && ['perguntar', 'interno'].includes(patch.assistente.modo)) c.assistente = { modo: patch.assistente.modo };
     if (patch.aparencia) {

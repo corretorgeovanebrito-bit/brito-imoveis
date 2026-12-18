@@ -47,6 +47,8 @@ function fakeFetch(url, opts) {
     else if (msg.startsWith('publica')) text = JSON.stringify({ resposta: 'Vou publicar.', consultas: [], propostas: [{ ferramenta: 'publicar_facebook', args: { imovelId: msg.split(' ')[1], texto: 'Sítio lindo', comFotos: false }, descricao: 'Publicar no Facebook' }] });
     else if (msg.startsWith('cadastra')) text = JSON.stringify({ resposta: 'Cadastrando.', consultas: [], propostas: [{ ferramenta: 'cadastrar_pessoa', args: { nome: 'Pessoa da IA', tipo: 'quer_comprar', imovel: 'casa', cidade: 'Guaranésia MG' }, descricao: 'Cadastrar' }, { ferramenta: 'apagar_tudo', args: {}, descricao: 'x' }] });
     else text = JSON.stringify({ resposta: 'Não entendi.', consultas: [], propostas: [] });
+  } else if (p.includes('educador financeiro')) {
+    text = 'FIN: ' + (p.includes('"reserva"') ? 'com dados' : 'sem dados') + (p.includes('NÃO recomende') ? ' regras' : '');
   } else if (p.includes('PUBLICAÇÕES PÚBLICAS')) {
     text = 'Achei:\n```json\n' + JSON.stringify({ resultados: [
       { nome: 'Pedro', tipoNegocio: 'quer_vender', tipoImovel: 'sitio', cidade: 'Guaxupé', uf: 'MG', areaAlqueires: 3, preco: 700000, resumo: 'Vendo sítio', contato: '35 98888-1111', link: 'https://facebook.com/post/1', dataPublicacao: hoje, intencao: 'alta', sinal: 'vendo', corretor: false },
@@ -396,6 +398,48 @@ function fakeFetch(url, opts) {
   assert.ok(msgs.find((m) => m.id === 4).result.content[0].text.includes('Maria'));
   assert.ok(!msgs.some((m) => m.id === undefined), 'notificação não deve ter resposta');
   mcp.kill();
+
+  // ---- finanças ----
+  {
+    const hojeF = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+    const mesF = hojeF.slice(0, 7);
+    assert.strictEqual((await call('POST', '/api/financas/lancamento', { tipo: 'entrada', valor: 0 })).status, 400);
+    const e1 = (await call('POST', '/api/financas/lancamento', { tipo: 'entrada', conta: 'empresa', valor: 10000, categoria: 'comissao', descricao: 'Venda do sítio' })).j.lancamento;
+    assert.strictEqual(e1.imposto, 600, 'imposto 6% automático');
+    assert.strictEqual(e1.sugestao.liquido, 9400);
+    assert.strictEqual(e1.sugestao.reserva + e1.sugestao.contas + e1.sugestao.investir + e1.sugestao.metas + e1.sugestao.lazer, 9400, 'divisão soma o líquido');
+    assert.strictEqual((await call('POST', '/api/financas/lancamento', { tipo: 'entrada', conta: 'pessoal', valor: 3000, categoria: 'salario' })).j.lancamento.imposto, 0, 'só comissão paga imposto');
+    await call('POST', '/api/financas/lancamento', { tipo: 'saida', conta: 'pessoal', valor: 2000, categoria: 'moradia' });
+    await call('POST', '/api/financas/lancamento', { tipo: 'saida', conta: 'empresa', valor: 500, categoria: 'anuncios' });
+    let g = (await call('GET', '/api/financas?mes=' + mesF + '&conta=empresa')).j;
+    assert.strictEqual(g.resumo.entradas, 10000); assert.strictEqual(g.resumo.saidas, 500); assert.ok(g.resumo.alertas.some((a) => a.includes('não aplicada')));
+    assert.ok(g.lancamentos.every((l) => l.conta === 'empresa'), 'filtro por conta');
+    const mt = (await call('POST', '/api/financas/meta', { nome: 'Casa própria', alvo: 300000 })).j.meta;
+    const ap = (await call('POST', '/api/financas/lancamento/' + e1.id + '/aplicar', {})).j.resumo;
+    assert.strictEqual(ap.baldes.imposto, 600); assert.strictEqual(ap.baldes.investir, 1410); assert.strictEqual(ap.baldes.reserva, 1880);
+    assert.strictEqual(ap.metas[0].guardado, 1410); assert.strictEqual(ap.metas[0].pct, 0);
+    assert.strictEqual((await call('POST', '/api/financas/lancamento/' + e1.id + '/aplicar', {})).status, 400, 'não aplica duas vezes');
+    assert.ok(ap.mesesReserva > 0 && ap.mediaDespesa === 2500);
+    await call('POST', '/api/financas/guardar', { balde: 'reserva', valor: -380 });
+    assert.strictEqual((await call('GET', '/api/financas')).j.resumo.baldes.reserva, 1500);
+    assert.strictEqual((await call('POST', '/api/config', { financas: { divisao: { reserva: 50 } } })).status, 400, 'divisão tem de somar 100');
+    assert.strictEqual((await call('POST', '/api/config', { financas: { regime: 'mei', aliquota: 0 } })).status, 200);
+    assert.strictEqual((await call('POST', '/api/financas/lancamento', { tipo: 'entrada', valor: 1000, categoria: 'comissao' })).j.lancamento.imposto, 0);
+    await call('POST', '/api/config', { financas: { modo: 'junto' } });
+    assert.strictEqual((await call('GET', '/api/financas?conta=pessoal')).j.resumo.conta, 'todas', 'modo junto ignora filtro');
+    await call('POST', '/api/config', { financas: { modo: 'separado', regime: 'simples', aliquota: 6 } });
+    const ia = (await call('POST', '/api/financas/ia', { pergunta: 'Quanto devo guardar?' })).j;
+    assert.ok(ia.resposta.includes('com dados') && ia.resposta.includes('regras'), 'IA recebe dados e regras');
+    assert.ok(!JSON.stringify(ia).includes('Venda do sítio'));
+    // backup não leva finanças por padrão
+    const { copiaSemSegredos } = require('../core/backup');
+    assert.strictEqual(copiaSemSegredos(store.data).financas, undefined);
+    store.setConfig({ financas: { backup: true } });
+    assert.ok(copiaSemSegredos(store.data).financas.lancamentos.length > 0); store.setConfig({ financas: { backup: false } });
+    assert.strictEqual((await call('DELETE', '/api/financas/meta/' + mt.id)).j.ok, true);
+    assert.strictEqual((await call('GET', '/api/financas')).j.resumo.baldes.reserva, 2910, 'dinheiro da meta removida vai para a reserva');
+    assert.strictEqual((await call('DELETE', '/api/financas/lancamento/' + e1.id)).j.ok, true);
+  }
 
   server.close();
   await require('./licenca')();
