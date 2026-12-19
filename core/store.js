@@ -11,9 +11,11 @@ const DEFAULT_CONFIG = {
     claudeSearchTool: 'web_search_20250305',
     openaiKey: '', openaiModel: '', openaiQuickModel: '',
     metaKey: '', metaModel: 'muse-spark-1.1', metaQuickModel: '',
+    geminiKey: '', geminiModel: 'gemini-2.0-flash', geminiQuickModel: '',
+    groqKey: '', groqModel: 'llama-3.3-70b-versatile', groqQuickModel: '',
   },
   // Preços em USD por milhão de tokens (confira nas páginas oficiais; usados só para estimar o gasto).
-  precos: { claude: { in: 2, out: 10, search: 0.01 }, openai: { in: 2.5, out: 10, search: 0.01 }, meta: { in: 1.25, out: 4.25, search: 0.01 } },
+  precos: { claude: { in: 2, out: 10, search: 0.01 }, openai: { in: 2.5, out: 10, search: 0.01 }, meta: { in: 1.25, out: 4.25, search: 0.01 }, gemini: { in: 0, out: 0, search: 0 }, groq: { in: 0, out: 0, search: 0 } },
   limiteMensalUSD: 30,
   baseCidade: 'Guaranésia MG',
   raioPadrao: 200,

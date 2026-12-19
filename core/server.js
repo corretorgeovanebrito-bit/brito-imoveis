@@ -24,7 +24,7 @@ function publicConfig(store) {
   return {
     ai: { provider: a.provider, claudeKey: mask(a.claudeKey), claudeModel: a.claudeModel, claudeQuickModel: a.claudeQuickModel,
       openaiKey: mask(a.openaiKey), openaiModel: a.openaiModel, openaiQuickModel: a.openaiQuickModel,
-      metaKey: mask(a.metaKey), metaModel: a.metaModel, metaQuickModel: a.metaQuickModel },
+      metaKey: mask(a.metaKey), metaModel: a.metaModel, metaQuickModel: a.metaQuickModel, geminiKey: mask(a.geminiKey), geminiModel: a.geminiModel, groqKey: mask(a.groqKey), groqModel: a.groqModel },
     limiteMensalUSD: c.limiteMensalUSD, baseCidade: c.baseCidade, permissoes: c.permissoes, retencaoGeralMin: c.retencaoGeralMin, precos: c.precos, raioPadrao: c.raioPadrao,
     nomeImobiliaria: c.nomeImobiliaria, whatsappImobiliaria: c.whatsappImobiliaria, empresa: c.empresa, redes: c.redes, aparencia: c.aparencia, backup: c.backup, assistente: c.assistente,
     youtube: { apiKey: mask(c.youtube.apiKey), canais: c.youtube.canais, videosPorCanal: c.youtube.videosPorCanal },
@@ -226,7 +226,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         if (b.youtube && isMasked(b.youtube.apiKey)) delete b.youtube.apiKey;
         if (b.metaPerfil && isMasked(b.metaPerfil.token)) delete b.metaPerfil.token;
         if (b.licencas && isMasked(b.licencas.githubToken)) delete b.licencas;
-        for (const k of ['claudeKey', 'openaiKey', 'metaKey']) if (typeof ai2[k] === 'string' && (ai2[k] === '' || ai2[k].startsWith('••••'))) delete ai2[k];
+        for (const k of ['claudeKey', 'openaiKey', 'metaKey', 'geminiKey', 'groqKey']) if (typeof ai2[k] === 'string' && (ai2[k] === '' || ai2[k].startsWith('••••'))) delete ai2[k];
         store.setConfig({ ...b, ai: ai2 });
         return json(res, 200, { config: publicConfig(store) });
       }

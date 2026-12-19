@@ -502,14 +502,14 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
     const dados = i ? `${i.tipo} em ${i.cidade}${i.area ? ', ' + i.area + ' ' + i.areaUnidade : ''}${i.preco ? ', R$ ' + i.preco : ''}. ${i.descricao || ''}` : String(instrucao || '').slice(0, 400);
     return (await this.ai.ask(`Crie um roteiro de vídeo vertical de 30 a 40 segundos para divulgar um imóvel (Brasil, português, sem inventar dados). Liste cena por cena (o que filmar e a fala), termine com chamada para o WhatsApp e sugira 3 hashtags. NÃO cite o nome do dono nem comissão. Dados: ${dados}`, { quick: true, maxTokens: 700 })).trim();
   }
-  _iaId() { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey' }[a.provider]; return k && a[k] ? a.provider + ':' + a[k] : ''; }
+  _iaId() { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey', gemini: 'geminiKey', groq: 'groqKey' }[a.provider]; return k && a[k] ? a.provider + ':' + a[k] : ''; }
   iaEstado() { const id = this._iaId(); return { iaAtiva: !!id && this._iaOk === id, iaRuim: !!id && this._iaRuim === id, iaTemChave: !!id }; }
   async verificarIA() { // testa de verdade se a chave funciona
     const id = this._iaId(); if (!id) return { ok: false, erro: 'Nenhuma chave salva.' };
     try { const t = await this.ai.ask('Responda apenas: ok', { quick: true, maxTokens: 10 }); if (!String(t || '').trim()) throw new Error('A IA não respondeu.'); this._iaOk = id; if (this._iaRuim === id) this._iaRuim = ''; return { ok: true }; }
     catch (e) { this._iaOk = ''; if (/unauthorized|401|403|invalid|api key|chave|permission/i.test(e.message)) this._iaRuim = id; return { ok: false, erro: e.message, recusada: this._iaRuim === id }; }
   }
-  temIA() { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey' }[a.provider]; if (!(k && a[k])) return false; return !(this._iaRuim && this._iaRuim === a.provider + ':' + a[k]); }
+  temIA() { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey', gemini: 'geminiKey', groq: 'groqKey' }[a.provider]; if (!(k && a[k])) return false; return !(this._iaRuim && this._iaRuim === a.provider + ':' + a[k]); }
   get chatALS() { if (!this._als) this._als = new (require('async_hooks').AsyncLocalStorage)(); return this._als; }
   get chatCtx() { return this.chatALS.getStore() || ''; }
   get fontes() { if (!this._fo) { const { Fontes } = require('./fontes'); this._fo = new Fontes(this); } return this._fo; }
@@ -540,7 +540,7 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
       if (e && e.escopo) { if (this.temIA()) return this._geral({ mensagem: args.mensagem, historico: args.historico, isolado: args.isolado }); throw e; }
       const msg = String((args && args.mensagem) || '').trim(); if (!msg) throw e;
       const r = await this.robo(msg);
-      if (/unauthorized|401|403|invalid.*key|api key/i.test(e.message)) { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey' }[a.provider]; this._iaRuim = a.provider + ':' + a[k]; }
+      if (/unauthorized|401|403|invalid.*key|api key/i.test(e.message)) { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey', gemini: 'geminiKey', groq: 'groqKey' }[a.provider]; this._iaRuim = a.provider + ':' + a[k]; }
       const motivo = /unauthorized|401|403|invalid.*key|api key|chave/i.test(e.message) ? 'a chave da IA foi recusada (confira em Configurações › Meus dados e chaves)' : /429|credit|cr[eé]dito|quota|billing/i.test(e.message) ? 'a IA está sem crédito ou no limite' : 'a IA não respondeu (' + String(e.message).slice(0, 80) + ')';
       r.resposta = '⚠️ Como ' + motivo + ', usei o modo simples do Gbizinho:\n\n' + r.resposta;
       return r;
@@ -561,7 +561,7 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
   async _geral({ mensagem, historico, isolado }) { // conversa de uso geral: temporária, sem ferramentas e sem gravar na memória profissional
     const msg = String(mensagem || '').trim().slice(0, 3000); const base = { modo: 'geral', temporario: true, propostas: [], acoes: [], passos: [] };
     if (!this.perm('conversaGeral')) return { ...base, estado: 'necessita_autorizacao', resposta: 'A conversa sobre outros assuntos está desligada. Para ligar: Configurações › Permissões do Gbizinho › Conversa geral. Sobre imóveis eu continuo ajudando normalmente.' };
-    if (!this.temIA()) return { ...base, estado: 'nao_concluida', resposta: 'Para conversar sobre outros assuntos eu preciso da IA conectada (Configurações › Meus dados e chaves). Sobre imóveis, agenda, finanças e contratos eu funciono mesmo sem IA.' };
+    if (!this.temIA()) return { ...base, ...(await require('./modo_pesquisa').responder(this, msg)) };
     const ret = Math.max(0, Number(this.store.config.retencaoGeralMin) || 0) * 60000; const agora = Date.now();
     this._tmp = (this._tmp || []).filter((x) => agora - x.t < ret); if (isolado) historico = Array.isArray(historico) ? historico : [];
     // "guarda isso": só salva conversa geral se a pessoa pedir expressamente
@@ -586,7 +586,8 @@ ${this._memTxt()}Regras de cuidado: em SAÚDE explique possíveis causas gerais 
 ${this.perm('pesquisaWeb') ? 'Se a pergunta depender de informação atual (notícias, preços, eventos), PESQUISE na internet, compare fontes, avise se elas divergem e liste as fontes com link no fim. Nunca invente fonte, dado ou link.' : 'A pesquisa na internet está desligada: responda só com o que você sabe e avise quando algo puder estar desatualizado.'}
 Você NÃO executa ações por aqui. Se pedirem para instalar programa, mexer no computador, abrir sites ou contas, rodar comandos ou algo parecido, diga que isso está fora das suas permissões. Nunca peça nem repita senhas ou chaves.
 ${hist ? 'Conversa até agora:\n' + hist + '\n' : ''}Pessoa: ${msg}\nGbizinho:`;
-    const r = await this.ai.ask(prompt, { modo: 'geral', search: this.perm('pesquisaWeb'), maxSearches: /\b(a fundo|aprofunda|investiga|pesquisa bastante|completo|detalhado)\b/i.test(msg) ? 30 : 15, maxTokens: 2500 });
+    const prov = (this.store.config.ai || {}).provider; const semBusca = prov === 'gemini' || prov === 'groq'; const web = semBusca ? await require('./modo_pesquisa').contexto(this, msg) : { texto: '' };
+    const r = await this.ai.ask(web.texto ? prompt.slice(0, prompt.lastIndexOf('\nPessoa: ') + 1) + web.texto + prompt.slice(prompt.lastIndexOf('\nPessoa: ') + 1) : prompt, { modo: 'geral', search: !semBusca && this.perm('pesquisaWeb'), maxSearches: /\b(a fundo|aprofunda|investiga|pesquisa bastante|completo|detalhado)\b/i.test(msg) ? 30 : 15, maxTokens: 2500 });
     const resposta = String(r || '').trim().slice(0, 6000) || 'Não consegui responder agora. Tente de novo.';
     if (ret > 0 && !isolado) { this._tmp.push({ t: agora, papel: 'eu', texto: msg }, { t: Date.now(), papel: 'ia', texto: resposta.slice(0, 1500) }); this._tmp = this._tmp.slice(-20); }
     this._iaOk = this._iaId();

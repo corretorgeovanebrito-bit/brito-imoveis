@@ -292,7 +292,7 @@ class Robo {
     if (et) { const nome = et[1]; this._propor(out, 'mudar_etapa', { nome, etapa: et[2] }, `Mudar ${nome} para ${et[2]}`); await this._executarSePuder(out); return R(`Vou mudar ${nome} para a etapa "${et[2]}".`); }
 
     // cadastrar imóvel / pessoa
-    if (has(/\b(cadastr\w+|adicion\w+|inclu\w+|registr\w+|anot\w+|novo|nova)\b/) && !has(/\b(lembrete|compromisso)\b/)) {
+    if (has(/\b(cadastr\w+|adicion\w+|inclu\w+|registr\w+|anot\w+|novo|nova)\b/) && !has(/\b(lembrete|compromisso)\b/) && !has(/\b(quais|quem|quantos|quantas)\b.*\b(cadastrad\w+|registrad\w+)\b/)) {
       const ehPessoa = has(/\b(cliente|interessado|parceiro|corretor|comprador|vendedor|inquilino|propriet\w+|quer|procura)\b/) || !has(/\bimove(l|is)\b/);
       if (!ehPessoa || (has(/\bimove(l|is)\b/) && !has(/\b(cliente|interessado|parceiro|comprador|vendedor|inquilino)\b/))) {
         const tipo = imovelDe(s) || 'casa'; const cidade = cidadeDe(orig); const preco = precoDe(orig);

@@ -207,7 +207,7 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
   <div class="row" style="justify-content:space-between;align-items:center"><b>Conectar a IA</b><span id="ai-st" class="tag" style="background:var(--q)">Não conectada</span></div>
   <div class="mu" id="ai-msg" style="margin:6px 0">Opcional: para o Gbizinho ficar ainda mais esperto, cole aqui a chave da IA que você quer usar. A chave fica só neste computador. Você pega a chave no site da empresa da IA (console.anthropic.com para o Claude, platform.openai.com para o ChatGPT).</div>
   <div class="grid">
-   <div><label for="ai-prov">Qual IA</label><select id="ai-prov"><option value="claude">Claude (Anthropic)</option><option value="openai">ChatGPT (OpenAI)</option><option value="meta">Muse (Meta)</option></select></div>
+   <div><label for="ai-prov">Qual IA</label><select id="ai-prov"><option value="claude">Claude (Anthropic)</option><option value="openai">ChatGPT (OpenAI)</option><option value="meta">Muse (Meta)</option><option value="gemini">Gemini (Google) — chave GRÁTIS</option><option value="groq">Groq (Llama) — chave GRÁTIS</option></select></div>
    <div><label for="ai-key">Chave da IA</label><input id="ai-key" type="password" autocomplete="off" placeholder="cole a chave aqui"></div>
   </div>
   <div class="row" style="margin-top:8px"><button class="b p" id="ai-save">Conectar</button><button class="b" id="ai-test">Testar</button><button type="button" class="b" id="ai-ext" title="Sem chave de API: usa o seu plano do Claude no Claude Desktop">Conectar ao Claude Desktop (sem chave)</button></div>
@@ -562,13 +562,18 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
  <div class="card">
   <b>Inteligência artificial</b>
   <div class="grid" style="margin-top:8px">
-   <div><label for="c-prov">IA em uso</label><select id="c-prov"><option value="claude">Claude (Anthropic)</option><option value="openai">ChatGPT (OpenAI)</option><option value="meta">Muse (Meta)</option></select></div>
+   <div><label for="c-prov">IA em uso</label><select id="c-prov"><option value="claude">Claude (Anthropic)</option><option value="openai">ChatGPT (OpenAI)</option><option value="meta">Muse (Meta)</option><option value="gemini">Gemini (Google) — chave GRÁTIS</option><option value="groq">Groq (Llama) — chave GRÁTIS</option></select></div>
    <div><label for="c-ckey">Chave Claude</label><input id="c-ckey" type="password" autocomplete="off" placeholder="cole a chave"></div>
    <div><label for="c-cmodel">Modelo Claude (principal)</label><input id="c-cmodel"></div>
    <div><label for="c-cquick">Modelo Claude (rápido)</label><input id="c-cquick"></div>
    <div><label for="c-okey">Chave OpenAI</label><input id="c-okey" type="password" autocomplete="off" placeholder="cole a chave"></div>
    <div><label for="c-omodel">Modelo OpenAI (principal)</label><input id="c-omodel" placeholder="nome do modelo"></div>
    <div><label for="c-oquick">Modelo OpenAI (rápido)</label><input id="c-oquick" placeholder="nome do modelo"></div>
+   <div class="mu2" style="grid-column:1/-1">💡 Sem custo: crie uma chave grátis em aistudio.google.com (Gemini) ou console.groq.com (Groq), escolha em "IA em uso" e cole a chave abaixo. Se o modelo for recusado, troque o nome do modelo pelo atual do site do provedor.</div>
+   <div><label for="c-gkey">Chave Gemini (Google)</label><input id="c-gkey" type="password" autocomplete="off" placeholder="cole a chave"></div>
+   <div><label for="c-gmodel">Modelo Gemini</label><input id="c-gmodel"></div>
+   <div><label for="c-qkey">Chave Groq</label><input id="c-qkey" type="password" autocomplete="off" placeholder="cole a chave"></div>
+   <div><label for="c-qmodel">Modelo Groq</label><input id="c-qmodel"></div>
    <div><label for="c-mkey">Chave Muse (Meta)</label><input id="c-mkey" type="password" autocomplete="off" placeholder="cole a chave"></div>
    <div><label for="c-mmodel">Modelo Muse (principal)</label><input id="c-mmodel"></div>
    <div><label for="c-mquick">Modelo Muse (rápido, opcional)</label><input id="c-mquick"></div>
@@ -754,8 +759,8 @@ async function load(){
  recs=(await api("GET","/api/registros?descartados=1")).registros;
  buscas=(await api("GET","/api/buscas")).buscas;avisos=(await api("GET","/api/avisos")).avisos;
  $("cidades").replaceChildren(...s.cidades.map(c=>h("option",{value:c})));
- const cf=s.config;window.CFG=cf;window.IAATIVA=!!s.iaAtiva;window.IARUIM=!!s.iaRuim;window.IATEM=!!s.iaTemChave;if(window.IATEM&&!window.IAATIVA&&!window.IARUIM&&!window.IAVER){window.IAVER=1;setTimeout(()=>verificarIAUi(true),800)}try{window.imobzinho&&window.imobzinho.atualizarIA()}catch(e){}aplicarAparencia(cf.aparencia,cf.nomeImobiliaria);$("c-prov").value=cf.ai.provider;$("c-cmodel").value=cf.ai.claudeModel;$("c-cquick").value=cf.ai.claudeQuickModel;$("c-omodel").value=cf.ai.openaiModel;$("c-oquick").value=cf.ai.openaiQuickModel;$("c-mmodel").value=cf.ai.metaModel;$("c-mquick").value=cf.ai.metaQuickModel;$("c-limite").value=cf.limiteMensalUSD;$("c-base").value=cf.baseCidade;$("c-raiop").value=cf.raioPadrao;$("c-nome").value=cf.nomeImobiliaria;$("c-wa").value=cf.whatsappImobiliaria;$("c-yvid").value=cf.youtube.videosPorCanal;$("c-ycan").value=(cf.youtube.canais||[]).join("\n");$("c-mpage").value=cf.metaPerfil.pageId;$("c-mig").value=cf.metaPerfil.igId;
- $("c-ckey").placeholder=cf.ai.claudeKey||"cole a chave";$("c-okey").placeholder=cf.ai.openaiKey||"cole a chave";$("c-mkey").placeholder=cf.ai.metaKey||"cole a chave";$("c-ykey").placeholder=cf.youtube.apiKey||"cole a chave";$("c-mtok").placeholder=cf.metaPerfil.token||"cole o token";
+ const cf=s.config;window.CFG=cf;window.IAATIVA=!!s.iaAtiva;window.IARUIM=!!s.iaRuim;window.IATEM=!!s.iaTemChave;if(window.IATEM&&!window.IAATIVA&&!window.IARUIM&&!window.IAVER){window.IAVER=1;setTimeout(()=>verificarIAUi(true),800)}try{window.imobzinho&&window.imobzinho.atualizarIA()}catch(e){}aplicarAparencia(cf.aparencia,cf.nomeImobiliaria);$("c-prov").value=cf.ai.provider;$("c-cmodel").value=cf.ai.claudeModel;$("c-cquick").value=cf.ai.claudeQuickModel;$("c-omodel").value=cf.ai.openaiModel;$("c-oquick").value=cf.ai.openaiQuickModel;$("c-mmodel").value=cf.ai.metaModel;$("c-gmodel").value=cf.ai.geminiModel||"";$("c-qmodel").value=cf.ai.groqModel||"";$("c-mquick").value=cf.ai.metaQuickModel;$("c-limite").value=cf.limiteMensalUSD;$("c-base").value=cf.baseCidade;$("c-raiop").value=cf.raioPadrao;$("c-nome").value=cf.nomeImobiliaria;$("c-wa").value=cf.whatsappImobiliaria;$("c-yvid").value=cf.youtube.videosPorCanal;$("c-ycan").value=(cf.youtube.canais||[]).join("\n");$("c-mpage").value=cf.metaPerfil.pageId;$("c-mig").value=cf.metaPerfil.igId;
+ $("c-ckey").placeholder=cf.ai.claudeKey||"cole a chave";$("c-okey").placeholder=cf.ai.openaiKey||"cole a chave";$("c-mkey").placeholder=cf.ai.metaKey||"cole a chave";$("c-gkey").placeholder=cf.ai.geminiKey||"cole a chave";$("c-qkey").placeholder=cf.ai.groqKey||"cole a chave";$("c-ykey").placeholder=cf.youtube.apiKey||"cole a chave";$("c-mtok").placeholder=cf.metaPerfil.token||"cole o token";
  $("c-uso").textContent="Gasto estimado no mês: US$ "+s.uso.usd.toFixed(2)+" · "+s.uso.calls+" chamadas · "+s.uso.searches+" buscas na web";
  if(!$("m-base").dataset.set){$("m-base").value=cf.baseCidade;$("m-raio").value=cf.raioPadrao;$("s-regiao").value=cf.baseCidade;$("f-cidade").value=cf.baseCidade;$("m-base").dataset.set=1}
  try{const m=await api("GET","/api/cruzamentos"+mq());nMatch=m.pares?m.pares.length:0}catch(e){nMatch=0}
@@ -905,7 +910,7 @@ async function escopoMsg(t,ctx){try{const j=await api("POST","/api/escopo/verifi
 async function asEnviar(t){t=(t||$("as-txt").value).trim();if(!t)return;$("as-txt").value="";$("as-sug").hidden=true;const chat=$("as-chat");chat.append(asBolha("eu",t));const esp=asBolha("ia","Pensando...");chat.append(esp);chat.scrollTop=1e9;$("as-go").disabled=true;
  try{const j=await api("POST","/api/assistente",{mensagem:t,historico:ASH});ASH.push({papel:"eu",texto:t},{papel:"ia",texto:j.resposta});window.imobzinho&&window.imobzinho.falar&&window.imobzinho.falar(j.resposta);esp.replaceWith(asBolha("ia",j.resposta,...(j.propostas||[]).map(asProposta),...((j.acoes||[]).length?[h("div",null,...j.acoes.map(asAcao))]:[]),...(j.modo==="robo"?[h("div",{class:"mu",style:"font-size:12px;margin-top:6px"},"🤖 Gbizinho · modo simples (sem IA)")]:[])))}catch(e){esp.replaceWith(asBolha("ia","⚠️ "+e.message))}$("as-go").disabled=false;chat.scrollTop=1e9}
 
-const AIK={claude:"claudeKey",openai:"openaiKey",meta:"metaKey"},AINOME={claude:"Claude",openai:"ChatGPT",meta:"Muse"};
+const AIK={claude:"claudeKey",openai:"openaiKey",meta:"metaKey",gemini:"geminiKey",groq:"groqKey"},AINOME={claude:"Claude",openai:"ChatGPT",meta:"Muse",gemini:"Gemini",groq:"Groq"};
 async function verificarIAUi(quieto){const r=$("ai-res");if(r&&!quieto)r.textContent="Testando a chave…";window.IAVER=1;let j;try{j=await api("POST","/api/ia/verificar",{})}catch(e){j={ok:false,erro:e.message}}
  if(r)r.textContent=j.ok?"✓ A IA respondeu. Está funcionando.":"❌ "+(j.recusada?"A chave foi recusada. Confira se copiou inteira e se é a chave certa para esta IA.":(j.erro||"Não funcionou."));
  await load();if(window.imobzinho)window.imobzinho.atualizarIA();try{aiStatus()}catch(e){}}
@@ -937,7 +942,7 @@ async function runCmd(){const t=$("c-txt").value.trim();if(!t)return;const out=$
  catch(e){out.replaceChildren(h("div",{class:"card mu"},e.message))}$("c-go").disabled=false}
 
 async function saveCfg(){const ai={provider:$("c-prov").value,claudeModel:$("c-cmodel").value.trim(),claudeQuickModel:$("c-cquick").value.trim(),openaiModel:$("c-omodel").value.trim(),openaiQuickModel:$("c-oquick").value.trim(),metaModel:$("c-mmodel").value.trim(),metaQuickModel:$("c-mquick").value.trim()};
- if($("c-ckey").value.trim())ai.claudeKey=$("c-ckey").value.trim();if($("c-okey").value.trim())ai.openaiKey=$("c-okey").value.trim();if($("c-mkey").value.trim())ai.metaKey=$("c-mkey").value.trim();
+ if($("c-ckey").value.trim())ai.claudeKey=$("c-ckey").value.trim();if($("c-okey").value.trim())ai.openaiKey=$("c-okey").value.trim();if($("c-mkey").value.trim())ai.metaKey=$("c-mkey").value.trim();if($("c-gkey").value.trim())ai.geminiKey=$("c-gkey").value.trim();if($("c-qkey").value.trim())ai.groqKey=$("c-qkey").value.trim();ai.geminiModel=$("c-gmodel").value.trim();ai.groqModel=$("c-qmodel").value.trim();
  const youtube={canais:$("c-ycan").value.split("\n").map(x=>x.trim()).filter(Boolean),videosPorCanal:Number($("c-yvid").value)||5};if($("c-ykey").value.trim())youtube.apiKey=$("c-ykey").value.trim();
  const metaPerfil={pageId:$("c-mpage").value.trim(),igId:$("c-mig").value.trim()};if($("c-mtok").value.trim())metaPerfil.token=$("c-mtok").value.trim();
  try{await api("POST","/api/config",{ai,youtube,metaPerfil,limiteMensalUSD:Number($("c-limite").value)||0,baseCidade:$("c-base").value.trim(),raioPadrao:Number($("c-raiop").value)||200,nomeImobiliaria:$("c-nome").value.trim(),whatsappImobiliaria:$("c-wa").value.trim()});for(const i of["c-ckey","c-okey","c-mkey","c-ykey","c-mtok"])$(i).value="";toast("Salvo");await load()}catch(e){toast(e.message)}}

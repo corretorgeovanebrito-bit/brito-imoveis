@@ -36,6 +36,8 @@ class AI {
     if (provider === 'openai') return this._compat('openai', 'https://api.openai.com/v1', cfg.openaiKey, cfg.openaiModel, cfg.openaiQuickModel, prompt, opts);
     // Muse (Meta Model API) fala o mesmo formato da OpenAI, em outro endereço.
     if (provider === 'meta') return this._compat('meta', 'https://api.meta.ai/v1', cfg.metaKey, cfg.metaModel, cfg.metaQuickModel, prompt, opts);
+    if (provider === 'gemini') return this._chat('Gemini (Google)', 'https://generativelanguage.googleapis.com/v1beta/openai', provider, cfg.geminiKey, cfg.geminiModel, cfg.geminiQuickModel, prompt, opts);
+    if (provider === 'groq') return this._chat('Groq', 'https://api.groq.com/openai/v1', provider, cfg.groqKey, cfg.groqModel, cfg.groqQuickModel, prompt, opts);
     throw new Error('IA não configurada.');
   }
 
@@ -61,6 +63,17 @@ class AI {
     const searches = (u.server_tool_use && u.server_tool_use.web_search_requests) || 0;
     this._count('claude', u.input_tokens || 0, u.output_tokens || 0, searches);
     return text;
+  }
+
+  // Provedores no formato "chat/completions" (Gemini e Groq têm camada gratuita). Sem ferramenta de busca própria: a pesquisa é feita pelo Gbizinho e entregue no texto.
+  async _chat(nome, base, provider, key, modelMain, modelQuick, prompt, opts) {
+    if (!key) throw new Error(`Cole a chave da API do ${nome} em Configurações.`);
+    const model = (opts.quick && modelQuick) || modelMain; if (!model) throw new Error(`Informe o nome do modelo do ${nome} em Configurações.`);
+    const content = opts.images && opts.images.length ? [{ type: 'text', text: prompt }, ...opts.images.map((im) => ({ type: 'image_url', image_url: { url: `data:${im.mediaType};base64,${im.data}` } }))] : prompt;
+    const res = await this.fetch(base + '/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: [{ role: 'user', content }], max_tokens: opts.maxTokens || 2000 }) });
+    const j = await res.json().catch(() => ({})); const err = Array.isArray(j) ? j[0] : j;
+    if (!res.ok) throw new Error(`${nome}: ` + ((err && err.error && err.error.message) || res.status) + (res.status === 404 ? ' (confira o nome do modelo em Configurações)' : ''));
+    const text = (((j.choices || [])[0] || {}).message || {}).content || ''; const u = j.usage || {}; this._count(provider, u.prompt_tokens || 0, u.completion_tokens || 0, 0); return String(text);
   }
 
   async _compat(provider, base, key, modelMain, modelQuick, prompt, opts) {
