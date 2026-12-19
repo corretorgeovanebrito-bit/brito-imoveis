@@ -40,7 +40,7 @@ async function comentariosDoVideo(fetchImpl, key, v, max = 100) {
   return (j.items || []).map((it) => {
     const sn = it.snippet.topLevelComment.snippet;
     return { videoId: v.id, videoTitulo: v.titulo || '', autor: sn.authorDisplayName, texto: sn.textDisplay, quando: sn.publishedAt, respostas: it.snippet.totalReplyCount || 0,
-      link: `https://www.youtube.com/watch?v=${v.id}&lc=${it.id}` };
+      link: `https://www.youtube.com/watch?v=${v.id}&lc=${it.id}`, canalUrl: (sn.authorChannelUrl || '') };
   });
 }
 
@@ -58,4 +58,4 @@ async function buscarComentarios({ apiKey, entradas, videosPorCanal = 5, fetchIm
   return { comentarios: out, erros };
 }
 
-module.exports = { buscarComentarios, parseEntrada };
+module.exports = { buscarComentarios, parseEntrada, comentariosDoVideo };

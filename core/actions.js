@@ -510,6 +510,9 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
     catch (e) { this._iaOk = ''; if (/unauthorized|401|403|invalid|api key|chave|permission/i.test(e.message)) this._iaRuim = id; return { ok: false, erro: e.message, recusada: this._iaRuim === id }; }
   }
   temIA() { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey' }[a.provider]; if (!(k && a[k])) return false; return !(this._iaRuim && this._iaRuim === a.provider + ':' + a[k]); }
+  get chatALS() { if (!this._als) this._als = new (require('async_hooks').AsyncLocalStorage)(); return this._als; }
+  get chatCtx() { return this.chatALS.getStore() || ''; }
+  get prospeccao() { if (!this._pr) { const { Prospeccao } = require('./prospeccao'); this._pr = new Prospeccao(this); } return this._pr; }
   get buscaAuto() { if (!this._ba) { const { BuscaAuto } = require('./busca_auto'); this._ba = new BuscaAuto(this); } return this._ba; }
   async roboLer(url) { // lê um anúncio da internet e prepara o cadastro (sem IA)
     const W = require('./web'); const { Robo } = require('./robo'); const { lerAnuncio } = require('./manual');

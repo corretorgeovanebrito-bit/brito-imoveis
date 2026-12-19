@@ -58,7 +58,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
   const bk = new Backup(store, dataDir);
   const mem = new (require('./memoria_gbi').MemoriaGbi)(store, dataDir, require('./backup').NOME); act.mem = mem;
   imv.nuvem = (id, nome) => mem.nuvemPath(id, nome);
-  const chats = new (require('./chats').Chats)(store, dataDir, act); act.chats = chats; chats.agendar();
+  const chats = new (require('./chats').Chats)(store, dataDir, act); act.chats = chats; chats.agendar(); act.prospeccao.agendar();
   for (const nome of ['save', 'addFoto', 'addVideo', 'delFoto', 'delVideo']) { const f = imv[nome].bind(imv); imv[nome] = (...a) => { const r = f(...a); try { mem.organizarTodos(); } catch (e) { /* organização é extra */ } return r; }; }
   try { mem.organizarTodos(); mem.avisarSeCheio(); } catch (e) { /* ok */ }
   const lic = new Licenca(dataDir, { fetchImpl, ...(licOpts || {}) });
@@ -151,7 +151,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         return res.end(fs.readFileSync(fp));
       }
       if (!url.pathname.startsWith('/api/')) { res.writeHead(404); return res.end(); }
-      if (req.headers['x-bm-token'] !== store.token && !(req.method === 'GET' && url.pathname.startsWith('/api/chats') && /\/exportar$/.test(url.pathname) && url.searchParams.get('t') === store.token)) return json(res, 401, { erro: 'não autorizado' });
+      if (req.headers['x-bm-token'] !== store.token && !(req.method === 'GET' && /^\/api\/(chats|prospeccao\/leads)/.test(url.pathname) && /\/exportar$/.test(url.pathname) && url.searchParams.get('t') === store.token)) return json(res, 401, { erro: 'não autorizado' });
 
       const p = url.pathname, m = req.method;
       if (p === '/api/licenca' && m === 'GET') { const st = lic.status(); return json(res, 200, { ...st, githubToken: st.admin ? mascara(store.config.licencas.githubToken) : '' }); }
@@ -199,7 +199,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'POST' && p === '/api/assistente') {
         const b = await body(req); const cid = b.chatId && chats.get(String(b.chatId)) ? String(b.chatId) : '';
         if (b.chatId !== undefined && b.chatId !== null) { b.historico = cid ? chats.ultimas(cid, 8) : []; b.isolado = true; } // cada conversa tem o seu contexto
-        const r = await act.assistente(b);
+        const r = await act.chatALS.run(cid, () => act.assistente(b));
         if (b.chatId !== undefined && b.chatId !== null) Object.assign(r, chats.registrarTurno(cid, b.mensagem, r));
         return json(res, 200, r);
       }
@@ -289,7 +289,31 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'POST' && p === '/api/busca/links') { const b = await body(req); for (const f of ['extra', 'cidade']) act.escopo.exigir(b[f], 'compl', 'busca manual'); return json(res, 200, manual.linksBusca(b)); }
       if (m === 'POST' && p === '/api/escopo/verificar') { const b = await body(req); try { if ((act._ctr || act._post) && String(b.texto || '').length <= 300) { /* respondendo uma pergunta do contrato */ } else if (['financas', 'compl'].includes(b.contexto)) act.escopo.exigir(b.texto, b.contexto, 'tela'); else act.escopo.exigirComando(act.corrige(b.texto), 'tela'); return json(res, 200, { ok: true }); } catch (e) { if (e.escopo) return json(res, 200, { ok: false, mensagem: e.message }); throw e; } }
       if (m === 'GET' && p === '/api/escopo/log') return json(res, 200, { bloqueios: store.data.bloqueios || [] });
-      if (m === 'POST' && p === '/api/busca/auto') { const b = await body(req); for (const f of ['extra', 'cidade', 'livre', 'evitar']) act.escopo.exigir(b[f], 'compl', 'busca'); b.raio = Math.max(0, Math.min(300, Number(b.raio) || 0)); return json(res, 200, act.buscaAuto.iniciar(b)); }
+      // ----- prospecção: busca de compra, leads, combinações, tarefas, pesquisas salvas -----
+      if (p.startsWith('/api/prospeccao/')) {
+        const pr = act.prospeccao; const sub = p.slice('/api/prospeccao/'.length); const Q = Object.fromEntries(url.searchParams);
+        const lista = (v) => (v ? String(v).split(',').filter(Boolean) : undefined);
+        const filtros = (q) => ({ temp: lista(q.temp), tipo: q.tipo, plataforma: q.plataforma, cidade: q.cidade, origem: q.origem, favorito: q.favorito === '1', status: q.status, q: q.q, desde: q.desde });
+        if (m === 'GET' && sub === 'leads') { const r = pr.listarLeads(filtros(Q)); return json(res, 200, { leads: r, total: r.length, porTemp: r.reduce((a, x) => { a[x.temp] = (a[x.temp] || 0) + 1; return a; }, {}) }); }
+        if (m === 'GET' && sub === 'leads/exportar') { res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="potenciais-compradores.csv"' }); return res.end('\ufeff' + pr.exportarLeads(filtros(Q))); }
+        let mm = /^leads\/([\w-]+)$/.exec(sub); if (mm && m === 'POST') { const b = await body(req); act.escopo.exigir(b.obs || '', 'compl', 'busca'); const l = pr.atualizarLead(mm[1], b); return l ? json(res, 200, { lead: l }) : json(res, 404, { erro: 'não encontrado' }); }
+        if (mm && m === 'DELETE') return json(res, 200, { ok: pr.excluirLead(mm[1]) });
+        mm = /^leads\/([\w-]+)\/contato$/.exec(sub); if (mm && m === 'POST') return json(res, 200, { contato: await pr.investigarContato(mm[1]) });
+        if (m === 'POST' && sub === 'comentarios') { const b = await body(req); return json(res, 200, pr.importarComentarios({ texto: String(b.texto || '').slice(0, 60000), link: b.link, plataforma: b.plataforma, data: b.data, publicacao: b.publicacao, tipoImovel: b.tipoImovel, cidade: b.cidade })); }
+        if (m === 'POST' && sub === 'comando') { const b = await body(req); const r = require('./prospeccao').interpretar(String(b.texto || '').slice(0, 1000)); return json(res, 200, r); }
+        if (m === 'POST' && sub === 'compra') { const b = await body(req); for (const f of ['extra', 'cidade']) act.escopo.exigir(b[f], 'compl', 'busca'); b.raio = Math.max(0, Math.min(5000, Number(b.raio) || 0)); return json(res, 200, pr.iniciar(b)); }
+        if (m === 'GET' && sub === 'compra') { const e = pr.estado(Q.id); return e ? json(res, 200, e) : json(res, 404, { erro: 'nenhuma busca de compra' }); }
+        mm = /^compra\/([\w-]+)$/.exec(sub); if (mm && m === 'GET') { const e = pr.estado(mm[1]); return e ? json(res, 200, e) : json(res, 404, { erro: 'não encontrada' }); }
+        if (mm && m === 'DELETE') return json(res, 200, { ok: pr.cancelar(mm[1]) });
+        if (m === 'GET' && sub === 'venda') return json(res, 200, { imoveis: pr.imoveisParaCombinar() });
+        if (m === 'POST' && sub === 'combinar') { const b = await body(req); return json(res, 200, pr.combinar(b)); }
+        if (m === 'GET' && sub === 'tarefas') return json(res, 200, { tarefas: pr.tarefas(), salvas: pr.d.pesquisasSalvas });
+        if (m === 'POST' && sub === 'salvas') { const b = await body(req); return json(res, 200, { pesquisa: pr.salvarPesquisa(b) }); }
+        mm = /^salvas\/([\w-]+)$/.exec(sub); if (mm && m === 'POST') { const b = await body(req); return json(res, 200, { pesquisa: pr.configPesquisa(mm[1], b) }); }
+        if (mm && m === 'DELETE') { pr.apagarPesquisa(mm[1]); return json(res, 200, { ok: true }); }
+        mm = /^salvas\/([\w-]+)\/verificar$/.exec(sub); if (mm && m === 'POST') { const r = pr.verificar(mm[1]); return r ? json(res, 200, r) : json(res, 404, { erro: 'não encontrada' }); }
+      }
+      if (m === 'POST' && p === '/api/busca/auto') { const b = await body(req); for (const f of ['extra', 'cidade', 'livre', 'evitar']) act.escopo.exigir(b[f], 'compl', 'busca'); b.raio = Math.max(0, Math.min(5000, Number(b.raio) || 0)); return json(res, 200, act.buscaAuto.iniciar(b)); }
       if (m === 'GET' && p.startsWith('/api/busca/auto/')) { const e = act.buscaAuto.estado(p.split('/').pop()); return e ? json(res, 200, e) : json(res, 404, { erro: 'Busca não encontrada.' }); }
       if (m === 'DELETE' && p.startsWith('/api/busca/auto/')) { act.buscaAuto.cancelar(p.split('/').pop()); return json(res, 200, { ok: true }); }
       if (m === 'POST' && p === '/api/busca/colar') return json(res, 200, { rascunho: manual.lerAnuncio((await body(req)).texto) });

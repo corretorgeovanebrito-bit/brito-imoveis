@@ -147,7 +147,8 @@ class BuscaAuto {
       job.reforco = true;
     }
     job.resultados.sort((p1, p2) => (p2.aderencia || 0) - (p1.aderencia || 0));
-    job.relatorio = this._relatorio(job); job.pct = 100; job.fim = true; job.etapa = job.cancelado ? 'Busca cancelada' : 'Pronto!';
+    job.relatorio = this._relatorio(job); try { if (b.alvo !== 'clientes') this.act.prospeccao.guardarVenda(job.resultados, b); } catch (e) { /* não atrapalha a busca */ }
+    job.pct = 100; job.fim = true; job.etapa = job.cancelado ? 'Busca cancelada' : 'Pronto!';
   }
   _relatorio(job) {
     const b = job.params; const rs = job.resultados; const util = rs.filter((r) => r.preco || r.telefone || (r.tipoImovel && r.tipoImovel !== 'qualquer'));
