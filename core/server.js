@@ -58,7 +58,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
   const bk = new Backup(store, dataDir);
   const mem = new (require('./memoria_gbi').MemoriaGbi)(store, dataDir, require('./backup').NOME); act.mem = mem;
   imv.nuvem = (id, nome) => mem.nuvemPath(id, nome);
-  const chats = new (require('./chats').Chats)(store, dataDir, act); act.chats = chats; chats.agendar(); act.prospeccao.agendar(); store.onMudanca = (k, id) => act.oport.aoMudar(k, id); act.oport.agendar();
+  const chats = new (require('./chats').Chats)(store, dataDir, act); act.chats = chats; chats.agendar(); act.prospeccao.agendar(); store.onMudanca = (k, id) => act.oport.aoMudar(k, id); act.oport.agendar(); act.leiloes.agendar();
   for (const nome of ['save', 'addFoto', 'addVideo', 'delFoto', 'delVideo']) { const f = imv[nome].bind(imv); imv[nome] = (...a) => { const r = f(...a); try { mem.organizarTodos(); } catch (e) { /* organização é extra */ } return r; }; }
   try { mem.organizarTodos(); mem.avisarSeCheio(); } catch (e) { /* ok */ }
   const lic = new Licenca(dataDir, { fetchImpl, ...(licOpts || {}) });
@@ -289,6 +289,22 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'POST' && p === '/api/busca/links') { const b = await body(req); for (const f of ['extra', 'cidade']) act.escopo.exigir(b[f], 'compl', 'busca manual'); return json(res, 200, manual.linksBusca(b)); }
       if (m === 'POST' && p === '/api/escopo/verificar') { const b = await body(req); try { if ((act._ctr || act._post) && String(b.texto || '').length <= 300) { /* respondendo uma pergunta do contrato */ } else if (['financas', 'compl'].includes(b.contexto)) act.escopo.exigir(b.texto, b.contexto, 'tela'); else act.escopo.exigirComando(act.corrige(b.texto), 'tela'); return json(res, 200, { ok: true }); } catch (e) { if (e.escopo) return json(res, 200, { ok: false, mensagem: e.message }); throw e; } }
       if (m === 'GET' && p === '/api/escopo/log') return json(res, 200, { bloqueios: store.data.bloqueios || [] });
+      if (p === '/api/fontes' || p.startsWith('/api/fontes/')) {
+        if (m === 'GET' && p === '/api/fontes') return json(res, 200, { fontes: act.fontes.lista() });
+        const mf = /^\/api\/fontes\/([\w-]+)$/.exec(p); if (m === 'POST' && mf) { const b = await body(req); let r = null; if (b.ativo !== undefined) r = act.fontes.ativar(mf[1], b.ativo); if (b.config) r = act.fontes.config(mf[1], b.config); return r ? json(res, 200, { fonte: r }) : json(res, 404, { erro: 'Fonte não encontrada' }); }
+      }
+      if (p.startsWith('/api/leiloes')) {
+        const le = act.leiloes; const Q = Object.fromEntries(url.searchParams);
+        if (m === 'GET' && p === '/api/leiloes') return json(res, 200, { lotes: le.listar({ q: Q.q, tipo: Q.tipo, modalidade: Q.modalidade, compativeis: Q.compativeis === '1', somenteAbertos: Q.todos !== '1' }), radares: le.radares() });
+        if (m === 'POST' && p === '/api/leiloes/colar') { const b = await body(req); if (!String(b.texto || '').trim()) return json(res, 400, { erro: 'Cole o texto do lote ou do edital.' }); return json(res, 200, { lote: le.analisarTexto(b.texto, { link: b.link || '', fonte: b.fonte || 'colado' }) }); }
+        if (m === 'POST' && p === '/api/leiloes/pesquisa') { const j = le.iniciar(await body(req)); return json(res, 200, { id: j.id }); }
+        let ml = /^\/api\/leiloes\/pesquisa\/([\w-]+)$/.exec(p); if (ml) { if (m === 'GET') { const j = le.estado(ml[1]); return j ? json(res, 200, j) : json(res, 404, { erro: 'Pesquisa não encontrada' }); } if (m === 'DELETE') return json(res, 200, { ok: le.cancelar(ml[1]) }); }
+        if (m === 'POST' && p === '/api/leiloes/radares') { const b = await body(req); return json(res, 200, { radar: le.salvarRadar(b) }); }
+        ml = /^\/api\/leiloes\/radares\/([\w-]+)(\/verificar)?$/.exec(p); if (m === 'POST' && ml) { if (ml[2]) { const j = await le.verificarRadar(ml[1]); return json(res, 200, { ok: !!j, relatorio: j && j.relatorio }); } const r = le.configRadar(ml[1], await body(req)); return r ? json(res, 200, { radar: r }) : json(res, 404, { erro: 'Radar não encontrado' }); }
+        ml = /^\/api\/leiloes\/(lt[\w-]+)$/.exec(p); if (m === 'POST' && ml) { const r = le.marcar(ml[1], await body(req)); return r ? json(res, 200, { lote: r }) : json(res, 404, { erro: 'Lote não encontrado' }); }
+      }
+      if (m === 'POST' && p === '/api/conteudo/analisar') return json(res, 200, await act.leiloes.analisarConteudo(await body(req)));
+      if (m === 'POST' && p === '/api/conteudo/salvar') { const b = await body(req); if (b.destino === 'leilao') return json(res, 200, { lote: act.leiloes.adicionar({ ...act.leiloes.lerLote((b.campos || {}).texto || b.texto || '', { link: b.link || '', fonte: 'colado' }), ...(b.campos || {}) }) }); const c = b.campos || {}; if (!['quer_comprar', 'quer_vender'].includes(c.tipo)) return json(res, 400, { erro: 'Nada para cadastrar.' }); const r = await act.save({ nome: c.nome || (c.tipo === 'quer_comprar' ? 'Comprador (conteúdo compartilhado)' : 'Vendedor (conteúdo compartilhado)'), tipo: c.tipo, contato: c.contato || '', imovel: c.imovel || 'qualquer', cidade: c.cidade || '', areaMin: c.areaMin || undefined, preco: c.preco || undefined, obs: c.obs || '', origem: 'conteudo_compartilhado' }); return json(res, 200, { registro: r && (r.registro || r) }); }
       if (p.startsWith('/api/oportunidades')) {
         const op = act.oport; const Q = Object.fromEntries(url.searchParams);
         if (m === 'GET' && p === '/api/oportunidades') return json(res, 200, { oportunidades: op.listar({ tipo: Q.tipo, status: Q.status, compat: Q.compat, q: Q.q, ativas: Q.todas !== '1' }), resumo: op.resumo() });

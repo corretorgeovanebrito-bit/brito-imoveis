@@ -53,6 +53,9 @@ class Store {
         this.data.financas = { lancamentos: Array.isArray(fi.lancamentos) ? fi.lancamentos : [], metas: Array.isArray(fi.metas) ? fi.metas : [], guardados: Array.isArray(fi.guardados) ? fi.guardados : [] };
         this.data.publicacoes = Array.isArray(d.publicacoes) ? d.publicacoes : [];
         this.data.oportunidades = Array.isArray(d.oportunidades) ? d.oportunidades.slice(0, 2000) : [];
+        this.data.leiloes = Array.isArray(d.leiloes) ? d.leiloes.slice(0, 1500) : [];
+        this.data.fontes = d.fontes && typeof d.fontes === 'object' ? d.fontes : {};
+        this.data.leilaoRadares = Array.isArray(d.leilaoRadares) ? d.leilaoRadares.slice(0, 50) : [];
         this.data.compradores = Array.isArray(d.compradores) ? d.compradores : [];
         this.data.vendaResultados = Array.isArray(d.vendaResultados) ? d.vendaResultados.slice(0, 400) : [];
         this.data.pesquisasSalvas = Array.isArray(d.pesquisasSalvas) ? d.pesquisasSalvas : [];

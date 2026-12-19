@@ -264,15 +264,15 @@ class Prospeccao {
     const act = this.act, p = job.params; const nivel = p.nivel || 'media'; const capQ = { rapida: 6, media: 14, avancada: 28 }[nivel] || 14, capV = { rapida: 3, media: 8, avancada: 20 }[nivel] || 8; qs = qs.slice(0, capQ);
     const vistos = new Map(); let falhas = 0, feito = 0; const novosLeads = [];
     for (const q of qs) {
-      if (job.cancelado) break; job.etapa = 'Pesquisando: ' + q.fonte + '…'; if (!job.etapas.includes('Pesquisar nas fontes')) job.etapas.push('Pesquisar nas fontes');
-      try { const r = await W.buscar(act.fetch, q.q, 10, act.navegador, q.pagina || 1); job.cobertura.push({ fonte: q.fonte, achou: r.length }); job.contadores.encontrados += r.length; this._disp(/YouTube/.test(q.fonte) ? 'youtube' : /Facebook/.test(q.fonte) ? 'facebook' : /Instagram/.test(q.fonte) ? 'instagram' : /Fóruns/.test(q.fonte) ? 'foruns' : 'web', true);
+      if (job.cancelado) break; const fid0 = /YouTube/.test(q.fonte) ? 'youtube' : /Facebook/.test(q.fonte) ? 'facebook' : /Instagram/.test(q.fonte) ? 'instagram' : /Fóruns/.test(q.fonte) ? 'foruns' : 'web'; if (!act.fontes.ativa(fid0)) { job.avisos.push(q.fonte + ': fonte desativada em Fontes de Pesquisa — não consultada.'); continue; } job.etapa = 'Pesquisando: ' + q.fonte + '…'; if (!job.etapas.includes('Pesquisar nas fontes')) job.etapas.push('Pesquisar nas fontes');
+      try { const r = await W.buscar(act.fetch, q.q, 10, act.navegador, q.pagina || 1); job.cobertura.push({ fonte: q.fonte, achou: r.length }); job.contadores.encontrados += r.length; { const por = {}; for (const x of r) { const id = act.fontes.idPorUrl(x.url) || fid0; por[id] = (por[id] || 0) + 1; } this._disp(fid0, true, { encontrados: por[fid0] || 0 }); for (const [id, n] of Object.entries(por)) if (id !== fid0) this._disp(id, true, { encontrados: n }); }
         for (const x of r) { const k = x.url.split('#')[0].split('?')[0]; if (vistos.has(k)) continue; const plat = plataformaDe(x.url); vistos.set(k, x); job.contadores.analisados++;
           const txt = (x.titulo || '') + '. ' + (x.resumo || ''); const isVid = /youtube\.com\/watch|youtu\.be\/|\/shorts\//.test(x.url);
           if (isVid) { job.videos.push({ url: x.url, titulo: x.titulo || '', plataforma: plat }); continue; }
           const s = intencao(x.resumo || ''); // trecho público onde a PRÓPRIA pessoa diz que procura imóvel
           if (s.sinais.some((z) => ['procura', 'compra'].includes(z.tipo)) && /(facebook|instagram|tiktok|kwai|forum|reddit|quora|olx|grupo|comunidade)/i.test(plat + ' ' + x.url)) { const l = this._montarLead({ nome: '', texto: x.resumo, dataISO: this._dataSnippet(x.resumo), plataforma: plat, link: x.url, fonteUrl: x.url, origem: 'publicação da própria pessoa (trecho de resultado de busca)', contexto: x.titulo, confianca: 'baixa', publicacao: x.titulo, avisos: ['Veio de um trecho de busca, não da página completa: confira abrindo o link.'] }); if (!l.descartado) { novosLeads.push(l); job.contadores.validados++; job.parciais.unshift({ nome: l.nome, plataforma: l.plataforma, comentario: l.comentario.slice(0, 120), temp: l.temp, link: l.link }); continue; } }
           job.paginas.push({ titulo: x.titulo || '', url: x.url, plataforma: plat, resumo: String(x.resumo || '').slice(0, 220), tipo: 'página/publicação (não é comentário)' }); }
-      } catch (e) { falhas++; this._disp('web', false); if (falhas <= 3) job.avisos.push(q.fonte + ': ' + e.message); }
+      } catch (e) { falhas++; this._disp(fid0, false, { erro: e.message }); if (falhas <= 3) job.avisos.push(q.fonte + ': ' + e.message); }
       feito++; job.pct = Math.min(60, Math.round(feito / qs.length * 60));
     }
     // vídeos: comentários REAIS só pela API oficial do YouTube
@@ -305,21 +305,8 @@ class Prospeccao {
     return { resumo, paginas: job.paginas.slice(0, 60), videos: job.videos.slice(0, 40), cobertura: job.cobertura, comentariosLidos: c.lidos, consultadoEm: new Date().toISOString() };
   }
   // ----- conectores (fontes) e painel -----
-  conectores() {
-    const y = (this.store.config.youtube || {}).apiKey; const reg = this.d.disponibilidade = this.d.disponibilidade || {}; const R = (k) => reg[k] || { ok: 0, falhas: 0, ultima: '' };
-    const lista = [
-      { id: 'web', nome: 'Google / mecanismos de busca (via navegador do programa)', status: 'disponível', obs: 'Resultados de pesquisa; trechos públicos.' },
-      { id: 'youtube', nome: 'YouTube (API oficial)', status: y ? 'disponível' : 'precisa de chave', obs: y ? 'Lê comentários reais com data e link.' : 'Cole a chave em Configurações para ler comentários.' },
-      { id: 'facebook', nome: 'Facebook (posts/grupos públicos)', status: 'limitado', obs: 'Sem login/API oficial não libera comentários; só trechos públicos do Google. Use "colar comentários".' },
-      { id: 'instagram', nome: 'Instagram', status: 'limitado', obs: 'Idem Facebook.' },
-      { id: 'tiktok', nome: 'TikTok / Kwai', status: 'limitado', obs: 'Sem API aprovada: só trechos públicos.' },
-      { id: 'classificados', nome: 'Classificados (OLX etc.) e portais imobiliários', status: 'disponível', obs: 'Anúncios e páginas públicas.' },
-      { id: 'foruns', nome: 'Fóruns e comunidades públicas', status: 'disponível', obs: 'Quando indexados pelo buscador.' },
-      { id: 'colar', nome: 'Comentários colados pelo corretor', status: 'disponível', obs: 'Funciona para qualquer rede.' },
-    ];
-    return lista.map((c) => ({ ...c, ...R(c.id) }));
-  }
-  _disp(id, ok) { const reg = this.d.disponibilidade = this.d.disponibilidade || {}; const r = reg[id] = reg[id] || { ok: 0, falhas: 0, ultima: '' }; if (ok) r.ok++; else r.falhas++; r.ultima = new Date().toISOString(); }
+  conectores() { return this.act.fontes.lista(); }
+  _disp(id, ok, extra) { this.act.fontes.registrar(id, { ok, ...(extra || {}) }); }
   painel() {
     const ls = this.listarLeads({}); const por = {}; for (const l of ls) por[l.temp] = (por[l.temp] || 0) + 1; const ims = this.imoveisParaCombinar(); const cb = this.combinar({ compat: 'alta' }); const hoje = Date.now() - 864e5 * 7; const novos = ls.filter((l) => Date.parse(l.primeiraVez || l.consultadoEm) >= hoje).length;
     const h = this.d.historicoPesquisas || []; const total = this.combinar({}).combinacoes.reduce((a, c) => a + c.interessados.length, 0);

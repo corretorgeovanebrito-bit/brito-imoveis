@@ -512,6 +512,8 @@ Responda SOMENTE JSON: {"dados":{"chave":"valor"}}`, { quick: true, maxTokens: 1
   temIA() { const a = this.store.config.ai || {}; const k = { claude: 'claudeKey', openai: 'openaiKey', meta: 'metaKey' }[a.provider]; if (!(k && a[k])) return false; return !(this._iaRuim && this._iaRuim === a.provider + ':' + a[k]); }
   get chatALS() { if (!this._als) this._als = new (require('async_hooks').AsyncLocalStorage)(); return this._als; }
   get chatCtx() { return this.chatALS.getStore() || ''; }
+  get fontes() { if (!this._fo) { const { Fontes } = require('./fontes'); this._fo = new Fontes(this); } return this._fo; }
+  get leiloes() { if (!this._le) { const { Leiloes } = require('./leiloes'); this._le = new Leiloes(this); } return this._le; }
   get oport() { if (!this._op) { const { Oportunidades } = require('./oportunidades'); this._op = new Oportunidades(this); } return this._op; }
   get prospeccao() { if (!this._pr) { const { Prospeccao } = require('./prospeccao'); this._pr = new Prospeccao(this); } return this._pr; }
   get buscaAuto() { if (!this._ba) { const { BuscaAuto } = require('./busca_auto'); this._ba = new BuscaAuto(this); } return this._ba; }
