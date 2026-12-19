@@ -14,6 +14,9 @@ const TIPOS = [['fazenda', /(fazenda)/], ['sitio', /(sitio)/], ['chacara', /(cha
 const RURAIS = new Set(['fazenda', 'sitio', 'chacara', 'rural']);
 function tipoDe(t) { const n = norm(t); for (const [k, re] of TIPOS) if (re.test(n)) return k; return null; }
 // área em hectares: aceita "120 hectares", "50 ha", "30 alqueires", "mais de 100 hectares"
+function faixaHa(t) { const n = norm(t).replace(/\./g, '').replace(/,/g, '.'); const m = /(?:de )?(\d+(?:\.\d+)?)\s?(?:a|ate|-)\s?(\d+(?:\.\d+)?)\s?(alqueires?|alq\b|hectares?|ha\b)/.exec(n); if (!m) return null; const f = /alq/.test(m[3]) ? HA_ALQ : 1; return { min: Math.round(parseFloat(m[1]) * f * 10) / 10, max: Math.round(parseFloat(m[2]) * f * 10) / 10 }; }
+function finalidadeDe(t) { const n = norm(t); const f = []; if (/(pecuaria|gado|criacao|pasto)/.test(n)) f.push('pecuária'); if (/(lavoura|agricultura|plantio|producao agricola|cafe|soja|cana)/.test(n)) f.push('agricultura'); if (/(invest|agronegocio)/.test(n)) f.push('investimento'); if (/(expandir|area maior|aumentar)/.test(n)) f.push('expansão'); if (/(morar|moradia|residir|lazer|recreio)/.test(n)) f.push('moradia/lazer'); return f; }
+function caracteristicasDe(t) { const n = norm(t); const c = []; for (const [re, nm] of [[/represa|lago/, 'represa/lago'], [/nascente|agua|rio\b|corrego/, 'água'], [/casa sede|sede/, 'casa sede'], [/curral|pasto/, 'curral/pasto'], [/cafe|cafezal/, 'café'], [/porteira fechada/, 'porteira fechada'], [/asfalto|estrada/, 'acesso/estrada'], [/energia|luz/, 'energia']]) if (re.test(n)) c.push(nm); return c; }
 function areaHa(t) {
   const n = norm(t).replace(/\./g, '').replace(/,/g, '.'); const m = /(mais de |acima de |a partir de |ate |no minimo |minimo de )?(\d+(?:\.\d+)?)\s?(alqueires?|alq\b|hectares?|ha\b)/.exec(n); if (!m) return null;
   const v = parseFloat(m[2]); const ha = /alq/.test(m[3]) ? v * HA_ALQ : v; return { ha: Math.round(ha * 10) / 10, min: /mais de|acima|a partir|minimo/.test(m[1] || ''), max: /^ate/.test((m[1] || '').trim()) };
@@ -45,11 +48,21 @@ function intencao(texto) {
   if (R_NEGA.test(t)) return { nivel: 0, tipo: 'recusa', sinais: [], rotulo: 'disse que não tem interesse' };
   const ofertante = R_OFERTA.test(t) && !sinais.some((s) => ['compra', 'procura', 'valor', 'visita'].includes(s.tipo));
   if (ofertante) return { nivel: 0, tipo: 'oferta', sinais: [], rotulo: 'parece ser um anúncio/oferta de venda, não um comprador' };
-  if (!sinais.length) return { nivel: 0, tipo: 'nenhuma', sinais: [], rotulo: 'comentário sem intenção comercial identificável' };
+  const indiretos = []; for (const [re, nv, tp, rot] of INDIRETOS) if (re.test(t)) indiretos.push({ nivel: nv, tipo: tp, rotulo: rot, indireto: true });
+  if (!sinais.length && !indiretos.length) return { nivel: 0, tipo: 'nenhuma', sinais: [], rotulo: 'comentário sem intenção comercial identificável' };
+  if (!sinais.length) { indiretos.sort((a, b) => b.nivel - a.nivel); return { nivel: indiretos[0].nivel, tipo: 'indireta', direta: false, sinais: indiretos, rotulo: indiretos.map((x) => x.rotulo).join(' + ') + ' (intenção INDIRETA: confirme antes de tratar como comprador)' }; }
   sinais.sort((a, b) => b.nivel - a.nivel); let nivel = sinais[0].nivel; if (sinais.length > 1) nivel = Math.min(98, nivel + Math.min(8, (sinais.length - 1) * 3)); // vários sinais = mais forte
   if (/\?$/.test(t) && nivel < 60) nivel += 2;
-  return { nivel, tipo: sinais[0].tipo, sinais, rotulo: sinais.map((s) => s.rotulo).join(' + ') };
+  return { nivel, tipo: sinais[0].tipo, direta: true, sinais, rotulo: sinais.map((s) => s.rotulo).join(' + ') };
 }
+const INDIRETOS = [
+  [/(expandir (a |minha |nossa )?(propriedade|criacao|fazenda|area|lavoura|producao)|aumentar (minha |a )?(propriedade|criacao|area))/, 62, 'expansao', 'quer expandir a propriedade/criação'],
+  [/(procuro|busco|estou procurando|preciso de) (uma )?(area|propriedade|terra)s? (maior|para (pecuaria|producao|plantio|lavoura|agricultura|gado|criar))/, 66, 'area_maior', 'procura área maior/para produção'],
+  [/(investir|investimento) (no |em )?(agronegocio|agro\b|pecuaria|agricultura|terras|fazendas?)/, 60, 'investimento', 'quer investir no agronegócio/terras'],
+  [/(pretendo|quero|vou) (entrar|comecar|iniciar) (no )?(agronegocio|agro\b|pecuaria|criacao de gado)/, 56, 'iniciar_agro', 'pretende começar no agro'],
+  [/(interesse|interessad[oa]) (em )?(terras?|areas?) (na|da|nessa) regiao/, 58, 'regiao', 'interesse em terras na região'],
+  [/(quero|preciso) (de )?(terra|pasto|area) para (o )?(meu )?(gado|criacao|plantio|lavoura)/, 64, 'producao', 'precisa de terra para produzir'],
+];
 const NIVEIS = (n) => (n >= 80 ? 'alta' : n >= 55 ? 'média' : n > 0 ? 'baixa' : 'nenhuma');
 function idadeDias(dataISO, agora) { if (!dataISO) return null; const d = Date.parse(dataISO); if (!Number.isFinite(d)) return null; return Math.max(0, Math.floor(((agora || Date.now()) - d) / 864e5)); }
 // Temperatura = recência + intensidade. Sem data confiável: não inventa (fica "Data desconhecida").
@@ -77,16 +90,24 @@ function compat(im, lead, raioKm) {
   if (tI && tL) { if (tI === tL) { p += 38; mot.push('mesmo tipo (' + tI + ')'); } else if (RURAIS.has(tI) && RURAIS.has(tL)) { p += 28; mot.push('ambos propriedade rural (' + tL + ' x ' + tI + ')'); } else return null; }
   else if (tL == null && im.tipo && RURAIS.has(im.tipo) && lead.rural) { p += 20; mot.push('interesse genérico em imóvel rural'); }
   else if (tL == null) { p += 10; av.push('tipo de interesse não identificado'); } else p += 8;
-  if (lead.ha != null && im.ha != null) { if (lead.haMin) { if (im.ha >= lead.ha) { p += 22; mot.push('área ' + im.ha + ' ha atende o mínimo de ' + lead.ha + ' ha'); } else { p += 4; av.push('área menor que o mínimo citado (' + lead.ha + ' ha)'); } } else { const r = Math.min(im.ha, lead.ha) / Math.max(im.ha, lead.ha); p += Math.round(22 * r); mot.push('área parecida (' + im.ha + ' ha x ' + lead.ha + ' ha)'); } }
+  if (lead.haFaixa && im.ha != null) { const f = lead.haFaixa; if (im.ha >= f.min && im.ha <= f.max) { p += 22; mot.push('área ' + im.ha + ' ha dentro da faixa citada (' + f.min + ' a ' + f.max + ' ha)'); } else if (im.ha >= f.min * 0.7 && im.ha <= f.max * 1.3) { p += 11; mot.push('área ' + im.ha + ' ha perto da faixa citada (' + f.min + ' a ' + f.max + ' ha)'); } else { p += 2; av.push('área fora da faixa citada (' + f.min + ' a ' + f.max + ' ha)'); } }
+  else if (lead.ha != null && im.ha != null) { if (lead.haMin) { if (im.ha >= lead.ha) { p += 22; mot.push('área ' + im.ha + ' ha atende o mínimo de ' + lead.ha + ' ha'); } else { p += 4; av.push('área menor que o mínimo citado (' + lead.ha + ' ha)'); } } else { const r = Math.min(im.ha, lead.ha) / Math.max(im.ha, lead.ha); p += Math.round(22 * r); mot.push('área parecida (' + im.ha + ' ha x ' + lead.ha + ' ha)'); } }
   else { p += 6; av.push(lead.ha == null ? 'área desejada não informada' : 'área do imóvel desconhecida'); }
   if (lead.preco && im.preco) { if (im.preco <= lead.preco * 1.1) { p += 15; mot.push('cabe no valor citado'); } else { p += 2; av.push('valor acima do citado'); } } else av.push('orçamento não informado');
   let km = null, dentro = null; if (im.cidade && lead.cidade) { const a = L.findCity(im.cidade), b = L.findCity(lead.cidade); if (a && b) { km = Math.round(L.dist({ lat: a[2], lng: a[3] }, { lat: b[2], lng: b[3] })); dentro = raioKm ? km <= raioKm : null; if (raioKm && km > raioKm) return null; p += Math.round(15 * Math.max(0, 1 - km / (raioKm ? raioKm * 2 : 800))); mot.push(km + ' km entre o imóvel e a localização ' + (lead.localTipo === 'declarada' ? 'declarada' : 'da publicação')); } }
   else av.push('localização do interessado desconhecida');
   if (im.uf && lead.uf && im.uf === lead.uf) { p += 5; mot.push('mesmo estado'); }
   p = Math.min(100, p); if (p < 25) return null;
-  return { pontos: p, nivel: p >= 70 ? 'alta' : p >= 45 ? 'moderada' : 'baixa', motivos: mot, avisos: av, km, dentroDoRaio: dentro };
+  return { pontos: p, nivel: p >= 70 ? 'alta' : p >= 45 ? 'moderada' : 'baixa', grau: p >= 85 ? 'Muito alto' : p >= 70 ? 'Alto' : p >= 45 ? 'Moderado' : 'Baixo', motivos: mot, avisos: av, km, dentroDoRaio: dentro };
 }
 
+// Pontuação 0-100: intenção (40) + compatibilidade (30) + recência (20) + contato público (10). Contato NÃO prova intenção.
+function pontuar(l, melhorCompat) {
+  const i = Math.round(Math.min(100, l.intencao || 0) * 0.4); const c = Math.round(Math.min(100, melhorCompat || 0) * 0.3); const dias = l.dataConhecida ? idadeDias(l.data) : null;
+  const r = dias == null ? 0 : dias <= 7 ? 20 : dias <= 30 ? 15 : dias <= 60 ? 10 : dias <= 180 ? 5 : 2; const ct = l.contato && (l.contato.telefones.length || l.contato.emails.length) ? 10 : l.perfil ? 3 : 0; const total = Math.min(100, i + c + r + ct);
+  const faixa = total >= 80 ? 'muito_quente' : total >= 60 ? 'quente' : total >= 35 ? 'morno' : 'frio';
+  return { total, faixa, partes: { intencao: i, compatibilidade: c, recencia: r, contato: ct }, explicacao: 'Intenção ' + i + '/40' + (l.intencaoDireta === false ? ' (indireta)' : '') + ' + compatibilidade ' + c + '/30' + (melhorCompat ? '' : ' (sem imóvel comparável ainda)') + ' + recência ' + r + '/20' + (dias == null ? ' (data desconhecida)' : ' (' + dias + ' dia(s))') + ' + contato público ' + ct + '/10 = ' + total };
+}
 // ---------- comando em linguagem natural ----------
 function interpretar(texto, ctx = {}) {
   const n = norm(texto); const out = { acao: null, params: {}, entendi: [] };
@@ -94,7 +115,8 @@ function interpretar(texto, ctx = {}) {
   const m = /(?:em|na regiao de|perto de|proximo a|proximo de|ao redor de|de) ([A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wáéíóúâêôãõç]+(?: (?:de |do |da )?[A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wáéíóúâêôãõç]+)*)/.exec(String(texto).replace(/^\s*(gbizinho|gbi|ia gbizinho)[,:]?\s*/i, ''));
   let cidade = ''; const cs = L.CITIES.map((c) => c[0] + ' ' + c[1]).filter((c) => n.includes(norm(c.split(' ').slice(0, -1).join(' ')))).sort((a, b) => b.length - a.length)[0]; if (cs) cidade = cs; else if (m && L.findCity(m[1])) cidade = m[1];
   const estado = /minas gerais/.test(n) ? 'MG' : /sao paulo/.test(n) ? 'SP' : /goias/.test(n) ? 'GO' : /mato grosso do sul/.test(n) ? 'MS' : /mato grosso/.test(n) ? 'MT' : /parana/.test(n) ? 'PR' : '';
-  if (/(cruz|combin|combinac)/.test(n)) { out.acao = 'combinar'; if (/muito quente/.test(n)) out.params.temp = ['muito_quente']; }
+  if (/(salv|guard|monitor).*(radar|pesquisa)|radar de compradores|monitorar/.test(n)) { out.acao = 'radar'; }
+  else if (/(cruz|combin|combinac)/.test(n)) { out.acao = 'combinar'; if (/muito quente/.test(n)) out.params.temp = ['muito_quente']; }
   else if (/(mostre|mostra|liste|lista|filtre|ver|veja) .*(leads|interessados|compradores)|primeiro os leads/.test(n) && !/(procur|encontr|pesquis|busc)/.test(n)) { out.acao = 'mostrar_leads'; if (/muito quente/.test(n)) out.params.temp = ['muito_quente']; else if (/quentes?\b/.test(n)) out.params.temp = ['muito_quente', 'quente']; }
   else if (/(contatos? publicos?|telefone|achar contato|encontre contato)/.test(n) && /(dessas|desses|deles|delas|pessoas|interessad)/.test(n)) out.acao = 'contatos';
   else if (/(interessad|comprador|quem (quer|procura)|pessoas? (que )?(procura|interessad|demonstr|coment|pergunt)|pessoas? .{0,25}(procurando|buscando|querendo|interessad|comprar)|comentaram|comentarios?|perguntaram)/.test(n)) out.acao = 'busca_compra';
@@ -130,7 +152,9 @@ class Prospeccao {
       const it = { id, titulo: r.titulo || '', url: r.url, fonte: r.fonte || '', perfil: r.perfil || '', tipo: (r.tipoImovel && r.tipoImovel !== 'qualquer') ? r.tipoImovel : (tipoDe(r.titulo) || null), preco: r.preco || null, cidade: r.cidadeAn || '', uf: ((L.findCity(r.cidadeAn || '') || [])[1]) || '', ha: a ? a.ha : null, telefone: r.telefone || '', consultadoEm: agora, confianca: r.preco && r.cidadeAn ? 'média' : 'baixa', origemBusca: params.cidade || '' };
       const ex = this.d.vendaResultados.find((x) => x.id === id); if (ex) Object.assign(ex, it, { primeira: ex.primeira }); else { this.d.vendaResultados.unshift({ ...it, primeira: agora }); novos++; }
     }
-    this.d.vendaResultados = this.d.vendaResultados.slice(0, 400); this._save(); return novos;
+    this.d.vendaResultados = this.d.vendaResultados.slice(0, 400); this._save();
+    if (novos) { try { const novosIt = this.d.vendaResultados.filter((x) => x.primeira === agora); let n = 0, im0 = null; for (const im of novosIt) { const c = this.combinar({ imovelId: im.id, compat: 'moderada' }).combinacoes[0]; if (c && c.interessados.length) { n += c.interessados.length; im0 = im0 || im; } } if (n) this.store.addAviso('Imóvel novo' + (im0 && im0.titulo ? ' ("' + im0.titulo.slice(0, 50) + '")' : '') + ': já existem ' + n + ' potencial(is) comprador(es) compatível(is) na sua base. Veja Busca › Combinações.', 'lead'); } catch (e) { /* ok */ } }
+    return novos;
   }
   imoveisParaCombinar() { // busca de venda + carteira cadastrada
     const v = this.d.vendaResultados.map((x) => ({ ...x, origem: 'Busca de Venda' }));
@@ -140,10 +164,10 @@ class Prospeccao {
   // ----- leads -----
   _montarLead({ nome, perfil, texto, dataISO, plataforma, link, fonteUrl, origem, contexto, confianca, publicacao, avisos }) {
     const it = intencao(texto); if (it.nivel <= 0) return { descartado: it }; const ctxTxt = (contexto || '') + ' ' + (texto || '');
-    const tipo = tipoDe(texto) || tipoDe(contexto || '') || null; const a = areaHa(texto) || null; const valor = (/r\$|reais|milh|mil\b/i.test(texto) ? valorBR(texto) : null); const cid = (L.findCity(String(texto)) || null);
+    const tipoTxt = tipoDe(texto); const tipo = tipoTxt || tipoDe(contexto || '') || null; const a = areaHa(texto) || null; const fx = faixaHa(texto); const valor = (/r\$|reais|milh|mil\b/i.test(texto) ? valorBR(texto) : null); const cid = (L.findCity(String(texto)) || null);
     const pubCid = L.findCity(String(contexto || '')); const cidade = cid ? cid[0] + ' ' + cid[1] : (pubCid ? pubCid[0] + ' ' + pubCid[1] : ''); const localTipo = cid ? 'declarada' : pubCid ? 'publicacao' : 'desconhecida';
     const tmp = temperatura(it.nivel, dataISO); const cont = contatosNoTexto(texto);
-    return { id: 'c' + hash(plataforma + '|' + (perfil || nome || '') + '|' + norm(texto).slice(0, 160)), nome: nome || 'Perfil sem nome público', perfil: perfil || '', plataforma, link: link || '', fonteUrl: fonteUrl || link || '', publicacao: publicacao || '', comentario: String(texto).slice(0, 600), data: dataISO || '', dataConhecida: !!dataISO, tipo, rural: RURAIS.has(tipo) || /(terra|rural|fazenda|sitio|chacara)/.test(norm(ctxTxt)), ha: a ? a.ha : null, haMin: a ? !!a.min : false, preco: valor, cidade, uf: cidade ? cidade.split(' ').pop() : '', localTipo, intencao: it.nivel, intencaoNivel: NIVEIS(it.nivel), sinais: it.rotulo, temp: tmp.temp, justificativa: tmp.justificativa + ' Sinais: ' + it.rotulo + '.', contato: { telefones: cont.telefones, emails: cont.emails, origem: cont.telefones.length || cont.emails.length ? 'escrito pela própria pessoa no comentário' : '', status: cont.telefones.length || cont.emails.length ? 'encontrado' : 'não encontrado — use o link da publicação para conferir' }, origem: origem || '', confianca: confianca || 'média', consultadoEm: new Date().toISOString(), status: 'novo', favorito: false, obs: '', avisos: avisos || [] };
+    return { id: 'c' + hash(plataforma + '|' + (perfil || nome || '') + '|' + norm(texto).slice(0, 160)), nome: nome || 'Perfil sem nome público', perfil: perfil || '', plataforma, link: link || '', fonteUrl: fonteUrl || link || '', publicacao: publicacao || '', comentario: String(texto).slice(0, 600), data: dataISO || '', dataConhecida: !!dataISO, tipo, rural: RURAIS.has(tipo) || /(terra|rural|fazenda|sitio|chacara)/.test(norm(ctxTxt)), ha: fx ? fx.min : (a ? a.ha : null), haMin: a ? !!a.min : false, haFaixa: fx || null, finalidade: finalidadeDe(texto), caracteristicas: caracteristicasDe(texto), intencaoDireta: it.direta !== false, confirmado: it.direta !== false && it.nivel >= 55, campos: { tipo: tipoTxt ? 'dita pela própria pessoa' : tipo ? 'inferido pela IA (do título da publicação)' : 'não identificado', area: a || fx ? 'dita pela própria pessoa' : 'não identificado', local: cid ? 'dita pela própria pessoa' : pubCid ? 'inferido (local da publicação)' : 'não identificado', preco: valor ? 'dito pela própria pessoa' : 'não identificado', contato: cont.telefones.length || cont.emails.length ? 'encontrado em fonte pública' : 'não identificado' }, historico: [], preco: valor, cidade, uf: cidade ? cidade.split(' ').pop() : '', localTipo, intencao: it.nivel, intencaoNivel: NIVEIS(it.nivel), sinais: it.rotulo, temp: tmp.temp, justificativa: tmp.justificativa + ' Sinais: ' + it.rotulo + '.', contato: { telefones: cont.telefones, emails: cont.emails, origem: cont.telefones.length || cont.emails.length ? 'escrito pela própria pessoa no comentário' : '', status: cont.telefones.length || cont.emails.length ? 'encontrado' : 'não encontrado — use o link da publicação para conferir' }, origem: origem || '', confianca: confianca || 'média', consultadoEm: new Date().toISOString(), status: 'novo', favorito: false, obs: '', avisos: avisos || [] };
   }
   adicionarLeads(lista) { // evita duplicidade da mesma pessoa/manifestação; mesma pessoa em outra manifestação = histórico
     let novos = 0, repetidos = 0; const vistos = [];
@@ -152,7 +176,7 @@ class Prospeccao {
       if (ex) { repetidos++; Object.assign(ex, { consultadoEm: l.consultadoEm }); continue; }
       const mesma = l.perfil ? this.d.compradores.find((x) => x.perfil === l.perfil && x.plataforma === l.plataforma) : null;
       if (mesma) { mesma.historico = mesma.historico || []; mesma.historico.push({ data: l.data, comentario: l.comentario, link: l.link, intencao: l.intencao }); if (l.intencao > mesma.intencao || (l.data && (!mesma.data || l.data > mesma.data))) { Object.assign(mesma, { comentario: l.comentario, data: l.data, dataConhecida: l.dataConhecida, link: l.link, intencao: l.intencao, intencaoNivel: l.intencaoNivel, sinais: l.sinais, temp: l.temp, justificativa: l.justificativa, publicacao: l.publicacao }); } repetidos++; continue; }
-      this.d.compradores.unshift(l); novos++; vistos.push(l.id);
+      l.historico = [{ data: l.data, comentario: l.comentario, link: l.link, intencao: l.intencao, registradoEm: l.consultadoEm }]; l.primeiraVez = l.consultadoEm; this.d.compradores.unshift(l); novos++; vistos.push(l.id);
     }
     this.reclassificar(); this._save(); return { novos, repetidos, ids: vistos };
   }
@@ -174,7 +198,7 @@ class Prospeccao {
     if (f.cidade) r = r.filter((x) => norm(x.cidade).includes(norm(f.cidade))); if (f.origem) r = r.filter((x) => norm(x.origem).includes(norm(f.origem))); if (f.favorito) r = r.filter((x) => x.favorito); if (f.status) r = r.filter((x) => x.status === f.status);
     if (f.desde) r = r.filter((x) => x.data && x.data >= f.desde); if (f.q) r = r.filter((x) => norm(x.nome + ' ' + x.comentario + ' ' + x.publicacao).includes(norm(f.q)));
     r.sort((a, b) => (ORD_TEMP[a.temp] - ORD_TEMP[b.temp]) || (b.intencao - a.intencao) || String(b.data).localeCompare(String(a.data)));
-    return r.map((x) => ({ ...x, tempRotulo: ROT_TEMP[x.temp] }));
+    const ims = this.imoveisParaCombinar(); return r.map((x) => { let best = 0; for (const im of ims) { const c = compat(im, x, 0); if (c && c.pontos > best) best = c.pontos; } const pt = pontuar(x, best); return { ...x, tempRotulo: ROT_TEMP[x.temp], pontuacao: pt.total, faixaPontuacao: pt.faixa, explicacaoPontuacao: pt.explicacao, partesPontuacao: pt.partes, melhorCompat: best }; });
   }
   atualizarLead(id, p = {}) { const l = this.d.compradores.find((x) => x.id === id); if (!l) return null; for (const k of ['status', 'favorito', 'obs']) if (p[k] !== undefined) l[k] = k === 'favorito' ? !!p[k] : String(p[k]).slice(0, 1000); this._save(); return l; }
   excluirLead(id) { const n = this.d.compradores.length; this.d.compradores = this.d.compradores.filter((x) => x.id !== id); this._save(); return n !== this.d.compradores.length; }
@@ -220,7 +244,7 @@ class Prospeccao {
     const ref = p.referenciaId ? this.imoveisParaCombinar().find((i) => i.id === p.referenciaId) : null;
     if (ref) { p = { ...p, referencia: ref, imovel: p.imovel || ref.tipo || 'fazenda', cidade: p.cidade || ref.cidade, area: p.area || ref.ha, areaMin: p.areaMin !== undefined ? p.areaMin : true }; }
     else if (p.usarReferencia) { const v = this.d.vendaResultados; if (v.length) { const tipos = {}; for (const i of v) if (i.tipo) tipos[i.tipo] = (tipos[i.tipo] || 0) + 1; const tp = Object.keys(tipos).sort((a, b) => tipos[b] - tipos[a])[0]; const has = v.map((i) => i.ha).filter(Boolean); p = { ...p, imovel: p.imovel || tp || 'fazenda', cidade: p.cidade || (v.find((i) => i.cidade) || {}).cidade || '', area: p.area || (has.length ? Math.min(...has) : undefined), areaMin: true }; } }
-    const id = 'bc' + (++this.n) + '-' + Date.now().toString(36); const qs = this.consultas(p); const job = { id, tipo: 'compra', chatId: p.chatId || '', pct: 0, etapa: 'Começando…', fim: false, cancelado: false, erro: '', params: p, paginas: [], videos: [], leads: 0, repetidos: 0, avisos: [], cobertura: [], t0: Date.now(), relatorio: null, titulo: 'Busca de compra: ' + (p.imovel || 'imóveis') + (p.cidade ? ' · ' + p.cidade : '') + (p.raio ? ' · ' + p.raio + ' km' : '') };
+    this.ultimoParams = { ...p, chatId: undefined, referencia: undefined }; const id = 'bc' + (++this.n) + '-' + Date.now().toString(36); const qs = this.consultas(p); const job = { id, tipo: 'compra', chatId: p.chatId || '', pct: 0, etapa: 'Começando…', fim: false, cancelado: false, erro: '', params: p, paginas: [], videos: [], leads: 0, repetidos: 0, avisos: [], cobertura: [], t0: Date.now(), relatorio: null, titulo: 'Busca de compra: ' + (p.imovel || 'imóveis') + (p.cidade ? ' · ' + p.cidade : '') + (p.raio ? ' · ' + p.raio + ' km' : '') };
     this.jobs.set(id, job); this.ultimo = id; if (this.jobs.size > 20) this.jobs.delete(this.jobs.keys().next().value);
     this._rodar(job, qs).catch((e) => { job.erro = e.message; job.fim = true; job.etapa = 'Não deu certo'; }); return { id, consultas: qs.length };
   }
@@ -231,14 +255,14 @@ class Prospeccao {
     const vistos = new Map(); let falhas = 0, feito = 0; const novosLeads = [];
     for (const q of qs) {
       if (job.cancelado) break; job.etapa = 'Pesquisando: ' + q.fonte + '…';
-      try { const r = await W.buscar(act.fetch, q.q, 10, act.navegador, q.pagina || 1); job.cobertura.push({ fonte: q.fonte, achou: r.length });
+      try { const r = await W.buscar(act.fetch, q.q, 10, act.navegador, q.pagina || 1); job.cobertura.push({ fonte: q.fonte, achou: r.length }); this._disp(/YouTube/.test(q.fonte) ? 'youtube' : /Facebook/.test(q.fonte) ? 'facebook' : /Instagram/.test(q.fonte) ? 'instagram' : /Fóruns/.test(q.fonte) ? 'foruns' : 'web', true);
         for (const x of r) { const k = x.url.split('#')[0].split('?')[0]; if (vistos.has(k)) continue; const plat = plataformaDe(x.url); vistos.set(k, x);
           const txt = (x.titulo || '') + '. ' + (x.resumo || ''); const isVid = /youtube\.com\/watch|youtu\.be\/|\/shorts\//.test(x.url);
           if (isVid) { job.videos.push({ url: x.url, titulo: x.titulo || '', plataforma: plat }); continue; }
           const s = intencao(x.resumo || ''); // trecho público onde a PRÓPRIA pessoa diz que procura imóvel
           if (s.sinais.some((z) => ['procura', 'compra'].includes(z.tipo)) && /(facebook|instagram|tiktok|kwai|forum|reddit|quora|olx|grupo|comunidade)/i.test(plat + ' ' + x.url)) { const l = this._montarLead({ nome: '', texto: x.resumo, dataISO: this._dataSnippet(x.resumo), plataforma: plat, link: x.url, fonteUrl: x.url, origem: 'publicação da própria pessoa (trecho de resultado de busca)', contexto: x.titulo, confianca: 'baixa', publicacao: x.titulo, avisos: ['Veio de um trecho de busca, não da página completa: confira abrindo o link.'] }); if (!l.descartado) { novosLeads.push(l); continue; } }
           job.paginas.push({ titulo: x.titulo || '', url: x.url, plataforma: plat, resumo: String(x.resumo || '').slice(0, 220), tipo: 'página/publicação (não é comentário)' }); }
-      } catch (e) { falhas++; if (falhas <= 3) job.avisos.push(q.fonte + ': ' + e.message); }
+      } catch (e) { falhas++; this._disp('web', false); if (falhas <= 3) job.avisos.push(q.fonte + ': ' + e.message); }
       feito++; job.pct = Math.min(45, Math.round(feito / qs.length * 45));
     }
     // vídeos: comentários REAIS só pela API oficial do YouTube
@@ -246,15 +270,16 @@ class Prospeccao {
     for (let i = 0; i < vids.length; i++) {
       if (job.cancelado) break; const v = vids[i]; job.etapa = 'Lendo comentários do vídeo ' + (i + 1) + ' de ' + vids.length + '…'; const ent = yt.parseEntrada(v.url);
       if (!ent || !ent.video) continue; if (!ytc.apiKey) { semChave = true; break; }
-      try { const cs = await yt.comentariosDoVideo(act.fetch, ytc.apiKey, { id: ent.video, titulo: v.titulo }, 100); vLidos++; lidos += cs.length; for (const c of cs) { const l = this._montarLead({ nome: c.autor, perfil: c.canalUrl || '', texto: c.texto, dataISO: c.quando, plataforma: 'YouTube', link: c.link, fonteUrl: v.url, origem: 'comentário em vídeo: ' + (v.titulo || v.url), contexto: v.titulo, confianca: 'alta', publicacao: v.titulo }); if (!l.descartado) novosLeads.push(l); } }
-      catch (e) { job.avisos.push('YouTube: ' + String(e.message).slice(0, 120)); }
+      try { const cs = await yt.comentariosDoVideo(act.fetch, ytc.apiKey, { id: ent.video, titulo: v.titulo }, 100); vLidos++; this._disp('youtube', true); lidos += cs.length; for (const c of cs) { const l = this._montarLead({ nome: c.autor, perfil: c.canalUrl || '', texto: c.texto, dataISO: c.quando, plataforma: 'YouTube', link: c.link, fonteUrl: v.url, origem: 'comentário em vídeo: ' + (v.titulo || v.url), contexto: v.titulo, confianca: 'alta', publicacao: v.titulo }); if (!l.descartado) novosLeads.push(l); } }
+      catch (e) { this._disp('youtube', false); job.avisos.push('YouTube: ' + String(e.message).slice(0, 120)); }
       job.pct = 45 + Math.round((i + 1) / Math.max(1, vids.length) * 45);
     }
     const r = this.adicionarLeads(novosLeads); job.leads = r.novos; job.repetidos = r.repetidos; job.pct = 100; job.fim = true; job.etapa = job.cancelado ? 'Busca cancelada' : 'Pronto!';
     job.relatorio = this._relatorio(job, { lidos, vLidos, semChave, vids: vids.length, totalVideos: job.videos.length });
     if (r.novos) { try { this.store.addAviso && this.store.addAviso('Busca de compra: ' + r.novos + ' novo(s) potencial(is) comprador(es) encontrado(s).', 'lead'); } catch (e) { /* ok */ } }
-    this._save();
+    this._historico(job, r); this._save();
   }
+  _historico(job, r) { const h = this.d.historicoPesquisas = this.d.historicoPesquisas || []; h.unshift({ id: job.id, tipo: 'compra', titulo: job.titulo, quando: new Date(job.t0).toISOString(), duracaoS: Math.round((Date.now() - job.t0) / 1000), novos: r.novos, repetidos: r.repetidos, paginas: job.paginas.length, videos: job.videos.length, cancelado: !!job.cancelado, erro: job.erro || '', chatId: job.chatId || '', radar: job.radarId || '' }); this.d.historicoPesquisas = h.slice(0, 150); }
   _dataSnippet(t) { const m = /\b(\d{1,2})\/(\d{1,2})\/(20\d{2})\b/.exec(String(t || '')); return m ? this._data(m[0]) : ''; }
   _relatorio(job, c) {
     const p = job.params; const resumo = [];
@@ -269,21 +294,42 @@ class Prospeccao {
     if (!job.leads && !job.paginas.length) resumo.push('Nada apareceu desta vez. Tente outro tipo/região, um raio maior, o nível avançado ou cole comentários que você viu.');
     return { resumo, paginas: job.paginas.slice(0, 60), videos: job.videos.slice(0, 40), cobertura: job.cobertura, comentariosLidos: c.lidos, consultadoEm: new Date().toISOString() };
   }
+  // ----- conectores (fontes) e painel -----
+  conectores() {
+    const y = (this.store.config.youtube || {}).apiKey; const reg = this.d.disponibilidade = this.d.disponibilidade || {}; const R = (k) => reg[k] || { ok: 0, falhas: 0, ultima: '' };
+    const lista = [
+      { id: 'web', nome: 'Google / mecanismos de busca (via navegador do programa)', status: 'disponível', obs: 'Resultados de pesquisa; trechos públicos.' },
+      { id: 'youtube', nome: 'YouTube (API oficial)', status: y ? 'disponível' : 'precisa de chave', obs: y ? 'Lê comentários reais com data e link.' : 'Cole a chave em Configurações para ler comentários.' },
+      { id: 'facebook', nome: 'Facebook (posts/grupos públicos)', status: 'limitado', obs: 'Sem login/API oficial não libera comentários; só trechos públicos do Google. Use "colar comentários".' },
+      { id: 'instagram', nome: 'Instagram', status: 'limitado', obs: 'Idem Facebook.' },
+      { id: 'tiktok', nome: 'TikTok / Kwai', status: 'limitado', obs: 'Sem API aprovada: só trechos públicos.' },
+      { id: 'classificados', nome: 'Classificados (OLX etc.) e portais imobiliários', status: 'disponível', obs: 'Anúncios e páginas públicas.' },
+      { id: 'foruns', nome: 'Fóruns e comunidades públicas', status: 'disponível', obs: 'Quando indexados pelo buscador.' },
+      { id: 'colar', nome: 'Comentários colados pelo corretor', status: 'disponível', obs: 'Funciona para qualquer rede.' },
+    ];
+    return lista.map((c) => ({ ...c, ...R(c.id) }));
+  }
+  _disp(id, ok) { const reg = this.d.disponibilidade = this.d.disponibilidade || {}; const r = reg[id] = reg[id] || { ok: 0, falhas: 0, ultima: '' }; if (ok) r.ok++; else r.falhas++; r.ultima = new Date().toISOString(); }
+  painel() {
+    const ls = this.listarLeads({}); const por = {}; for (const l of ls) por[l.temp] = (por[l.temp] || 0) + 1; const ims = this.imoveisParaCombinar(); const cb = this.combinar({ compat: 'alta' }); const hoje = Date.now() - 864e5 * 7; const novos = ls.filter((l) => Date.parse(l.primeiraVez || l.consultadoEm) >= hoje).length;
+    const h = this.d.historicoPesquisas || []; const total = this.combinar({}).combinacoes.reduce((a, c) => a + c.interessados.length, 0);
+    return { imoveis: ims.length, compradores: ls.length, muitoQuentes: por.muito_quente || 0, quentes: por.quente || 0, mornos: por.morno || 0, frios: por.frio || 0, semData: por.desconhecida || 0, combinacoes: total, altaCompatibilidade: cb.combinacoes.reduce((a, c) => a + c.interessados.length, 0), novosNaSemana: novos, ultimaAtualizacao: (h[0] && h[0].quando) || '', historico: h.slice(0, 30), conectores: this.conectores() };
+  }
   // ----- tarefas / pesquisas salvas / monitoramento -----
   tarefas() {
-    const t = []; for (const j of this.jobs.values()) t.push({ id: j.id, tipo: 'compra', titulo: j.titulo, chatId: j.chatId, pct: j.pct, etapa: j.etapa, fim: j.fim, erro: j.erro, cancelado: j.cancelado, inicio: j.t0 });
-    const ba = this.act.buscaAuto; for (const j of ba.jobs.values()) t.push({ id: j.id, tipo: 'venda', titulo: 'Busca de venda: ' + [j.params.imovel, j.params.cidade, j.params.raio ? j.params.raio + ' km' : ''].filter(Boolean).join(' · '), chatId: (j.params || {}).chatId || '', pct: j.pct, etapa: j.etapa, fim: j.fim, erro: j.erro, cancelado: j.cancelado, inicio: j.t0 });
+    const t = []; for (const j of this.jobs.values()) t.push({ id: j.id, tipo: 'compra', titulo: j.titulo, chatId: j.chatId, pct: j.pct, etapa: j.etapa, fim: j.fim, erro: j.erro, cancelado: j.cancelado, inicio: j.t0, resultado: j.fim ? (j.leads + ' novo(s) comprador(es), ' + j.paginas.length + ' página(s), ' + j.videos.length + ' vídeo(s)') : '' });
+    const ba = this.act.buscaAuto; for (const j of ba.jobs.values()) t.push({ id: j.id, tipo: 'venda', titulo: 'Busca de venda: ' + [j.params.imovel, j.params.cidade, j.params.raio ? j.params.raio + ' km' : ''].filter(Boolean).join(' · '), chatId: (j.params || {}).chatId || '', pct: j.pct, etapa: j.etapa, fim: j.fim, erro: j.erro, cancelado: j.cancelado, inicio: j.t0, resultado: j.fim ? (j.resultados.length + ' anúncio(s) encontrado(s)') : '' });
     return t.sort((a, b) => b.inicio - a.inicio);
   }
-  salvarPesquisa({ nome, tipo, params, auto = false, intervaloH = 24 }) { const s = { id: 'ps' + Date.now().toString(36), nome: nome || (tipo === 'compra' ? 'Busca de compra' : 'Busca de venda'), tipo: tipo === 'compra' ? 'compra' : 'venda', params: { ...params, chatId: undefined }, criada: new Date().toISOString(), ultimaVerificacao: '', auto: !!auto, intervaloH: Math.max(1, Number(intervaloH) || 24), ultimoResultado: '' }; this.d.pesquisasSalvas.unshift(s); this._save(); return s; }
-  configPesquisa(id, p) { const s = this.d.pesquisasSalvas.find((x) => x.id === id); if (!s) return null; if (p.auto !== undefined) s.auto = !!p.auto; if (p.intervaloH) s.intervaloH = Math.max(1, Number(p.intervaloH)); if (p.nome) s.nome = String(p.nome).slice(0, 80); this._save(); return s; }
+  salvarPesquisa({ nome, tipo, params, auto = false, intervaloH = 24 }) { const s = { estado: 'ativo', execucoes: [], novosTotal: 0, id: 'ps' + Date.now().toString(36), nome: nome || (tipo === 'compra' ? 'Busca de compra' : 'Busca de venda'), tipo: tipo === 'compra' ? 'compra' : 'venda', params: { ...params, chatId: undefined }, criada: new Date().toISOString(), ultimaVerificacao: '', auto: !!auto, intervaloH: Math.max(1, Number(intervaloH) || 24), ultimoResultado: '' }; this.d.pesquisasSalvas.unshift(s); this._save(); return s; }
+  configPesquisa(id, p) { const s = this.d.pesquisasSalvas.find((x) => x.id === id); if (!s) return null; if (p.auto !== undefined) s.auto = !!p.auto; if (['ativo', 'pausado', 'encerrado'].includes(p.estado)) { s.estado = p.estado; if (p.estado !== 'ativo') s.auto = false; } if (p.intervaloH) s.intervaloH = Math.max(1, Number(p.intervaloH)); if (p.nome) s.nome = String(p.nome).slice(0, 80); this._save(); return s; }
   apagarPesquisa(id) { this.d.pesquisasSalvas = this.d.pesquisasSalvas.filter((x) => x.id !== id); this._save(); }
   verificar(id) { // roda de novo; compra: só entram leads novos (sem duplicar) e as temperaturas são recalculadas pela data real
-    const s = this.d.pesquisasSalvas.find((x) => x.id === id); if (!s) return null; s.ultimaVerificacao = new Date().toISOString();
-    if (s.tipo === 'compra') { const j = this.iniciar({ ...s.params }); s.ultimoResultado = j.id; this._save(); return { ...j, tipo: 'compra' }; }
+    const s = this.d.pesquisasSalvas.find((x) => x.id === id); if (!s) return null; if (s.estado === 'encerrado') throw new Error('Este radar foi encerrado.'); s.ultimaVerificacao = new Date().toISOString();
+    if (s.tipo === 'compra') { const antes = new Set(this.d.compradores.map((x) => x.id)); const j = this.iniciar({ ...s.params }); this.jobs.get(j.id).radarId = id; s.ultimoResultado = j.id; this._save(); const fim = () => { const jb = this.jobs.get(j.id); if (jb && jb.fim) { const novos = this.d.compradores.filter((x) => !antes.has(x.id)); s.novosTotal = (s.novosTotal || 0) + novos.length; s.execucoes = [{ quando: new Date().toISOString(), novos: novos.length, ids: novos.map((x) => x.id).slice(0, 50) }, ...(s.execucoes || [])].slice(0, 30); if (novos.length) this.store.addAviso('Radar "' + s.nome + '": ' + novos.length + ' comprador(es) novo(s).', 'lead'); this._save(); } else setTimeout(fim, 2000).unref(); }; setTimeout(fim, 2000).unref(); return { ...j, tipo: 'compra' }; }
     const j = this.act.buscaAuto.iniciar({ ...s.params }); s.ultimoResultado = j.id; this._save();
     const jb = this.act.buscaAuto.jobs.get(j.id); const fim = () => { if (jb && jb.fim) { try { const n = this.guardarVenda(jb.resultados, s.params); if (n) this.store.addAviso && this.store.addAviso('Pesquisa salva "' + s.nome + '": ' + n + ' imóvel(is) novo(s).', 'busca'); } catch (e) { /* ok */ } } else setTimeout(fim, 3000).unref(); }; setTimeout(fim, 3000).unref(); return { ...j, tipo: 'venda' };
   }
-  agendar() { if (this.timer) return; this.timer = setInterval(() => { for (const s of this.d.pesquisasSalvas) { if (!s.auto) continue; const ult = s.ultimaVerificacao ? Date.parse(s.ultimaVerificacao) : 0; if (Date.now() - ult >= s.intervaloH * 36e5) { try { this.verificar(s.id); } catch (e) { /* tenta depois */ } } } }, 30 * 60 * 1000); if (this.timer.unref) this.timer.unref(); }
+  agendar() { if (this.timer) return; this.timer = setInterval(() => { for (const s of this.d.pesquisasSalvas) { if (!s.auto || s.estado !== 'ativo') continue; const ult = s.ultimaVerificacao ? Date.parse(s.ultimaVerificacao) : 0; if (Date.now() - ult >= s.intervaloH * 36e5) { try { this.verificar(s.id); } catch (e) { /* tenta depois */ } } } }, 30 * 60 * 1000); if (this.timer.unref) this.timer.unref(); }
 }
-module.exports = { Prospeccao, intencao, temperatura, compat, interpretar, areaHa, tipoDe, raioDe, contatosNoTexto, ROT_TEMP, HA_ALQ };
+module.exports = { pontuar, faixaHa, finalidadeDe, Prospeccao, intencao, temperatura, compat, interpretar, areaHa, tipoDe, raioDe, contatosNoTexto, ROT_TEMP, HA_ALQ };

@@ -55,6 +55,8 @@ class Store {
         this.data.compradores = Array.isArray(d.compradores) ? d.compradores : [];
         this.data.vendaResultados = Array.isArray(d.vendaResultados) ? d.vendaResultados.slice(0, 400) : [];
         this.data.pesquisasSalvas = Array.isArray(d.pesquisasSalvas) ? d.pesquisasSalvas : [];
+        this.data.historicoPesquisas = Array.isArray(d.historicoPesquisas) ? d.historicoPesquisas.slice(0, 150) : [];
+        this.data.disponibilidade = d.disponibilidade && typeof d.disponibilidade === 'object' ? d.disponibilidade : {};
         this.data.execucoes = Array.isArray(d.execucoes) ? d.execucoes.slice(0, 100) : [];
         this.data.feedback = Array.isArray(d.feedback) ? d.feedback.slice(0, 100) : [];
         this.data.memoria = Array.isArray(d.memoria) ? d.memoria.slice(0, 200) : [];

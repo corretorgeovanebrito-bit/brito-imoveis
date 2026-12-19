@@ -305,6 +305,8 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         if (m === 'GET' && sub === 'compra') { const e = pr.estado(Q.id); return e ? json(res, 200, e) : json(res, 404, { erro: 'nenhuma busca de compra' }); }
         mm = /^compra\/([\w-]+)$/.exec(sub); if (mm && m === 'GET') { const e = pr.estado(mm[1]); return e ? json(res, 200, e) : json(res, 404, { erro: 'não encontrada' }); }
         if (mm && m === 'DELETE') return json(res, 200, { ok: pr.cancelar(mm[1]) });
+        if (m === 'GET' && sub === 'painel') return json(res, 200, pr.painel());
+        if (m === 'POST' && sub === 'radar') { const b = await body(req); const par = b.params || pr.ultimoParams; if (!par) return json(res, 400, { erro: 'Faça uma Busca de compra antes, ou informe os critérios.' }); const sv = pr.salvarPesquisa({ nome: b.nome || 'Radar: ' + [par.imovel, par.cidade || par.estado, par.raio ? par.raio + ' km' : ''].filter(Boolean).join(' · '), tipo: 'compra', params: par, auto: b.auto !== false, intervaloH: b.intervaloH || 24 }); return json(res, 200, { pesquisa: sv }); }
         if (m === 'GET' && sub === 'venda') return json(res, 200, { imoveis: pr.imoveisParaCombinar() });
         if (m === 'POST' && sub === 'combinar') { const b = await body(req); return json(res, 200, pr.combinar(b)); }
         if (m === 'GET' && sub === 'tarefas') return json(res, 200, { tarefas: pr.tarefas(), salvas: pr.d.pesquisasSalvas });
