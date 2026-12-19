@@ -14,6 +14,7 @@ class Imoveis {
   constructor(store, dir) { this.store = store; this.dir = path.join(dir, 'fotos'); }
   get all() { return this.store.data.imoveis; }
   get(id) { return this.all.find((x) => x.id === id) || null; }
+  _muda(id) { if (this.store.onMudanca) { try { this.store.onMudanca('imovel', id); } catch (e) { /* ok */ } } }
 
   comissao(i) {
     const v = num(i.preco), pct = num(i.comissaoPct);
@@ -51,21 +52,21 @@ class Imoveis {
       videoLink: txt(d.videoLink, 300),
     };
     if (old) this.all[this.all.indexOf(old)] = r; else this.all.push(r);
-    this.store.save();
+    this.store.save(); this._muda(r.id);
     return this.view(r);
   }
 
   setStatus(id, status) {
     const i = this.get(id); if (!i) throw new Error('Imóvel não encontrado.');
     if (!STATUS.includes(status)) throw new Error('Status inválido.');
-    i.status = status; this.store.save(); return this.view(i);
+    i.status = status; this.store.save(); this._muda(id); return this.view(i);
   }
 
   remove(id) {
     const n = this.all.length;
     this.store.data.imoveis = this.all.filter((x) => x.id !== id);
     try { fs.rmSync(path.join(this.dir, path.basename(id)), { recursive: true, force: true }); } catch (e) {}
-    this.store.save();
+    this.store.save(); this._muda(id);
     return n !== this.all.length;
   }
 

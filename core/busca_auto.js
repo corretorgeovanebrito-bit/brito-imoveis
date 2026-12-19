@@ -105,21 +105,21 @@ class BuscaAuto {
     this._rodar(job, qs).catch((e) => { job.erro = e.message; job.fim = true; job.etapa = 'Não deu certo'; });
     return { id };
   }
-  estado(id) { const j = this.jobs.get(id); if (!j) return null; const { pct, etapa, fim, erro, relatorio, avisos } = j; return { id, pct, etapa, fim, erro, relatorio, avisos, cancelado: j.cancelado, parcial: j.resultados.length }; }
+  estado(id) { const j = this.jobs.get(id); if (!j) return null; const { pct, etapa, fim, erro, relatorio, avisos } = j; const val = j.resultados.length; return { id, pct, etapa, fim, erro, relatorio, avisos, cancelado: j.cancelado, parcial: val, contadores: { encontrados: Math.max(j.achados || 0, val), analisados: Math.max(j.analisados || 0, val), validados: val }, parciais: j.resultados.slice(0, 40).map((r) => ({ titulo: r.titulo, url: r.url, fonte: r.fonte, preco: r.preco, perfil: r.perfil })) }; }
   cancelar(id) { const j = this.jobs.get(id); if (j) { j.cancelado = true; } return !!j; }
   async _rodar(job, qs) {
     const act = this.act, nav = act.navegador, b = job.params; const vistos = new Map(); let falhas = 0;
     const nivel = b.nivel || (b.fino ? 'avancada' : 'media'); const capQ = { rapida: 6, media: 16, avancada: 42 }[nivel] || 16, capL = { rapida: 6, media: 16, avancada: 36 }[nivel] || 16; qs = qs.slice(0, capQ); let feito = 0;
     for (const q of qs) {
       if (job.cancelado) break; job.etapa = 'Pesquisando: ' + q.fonte + '…';
-      try { const r = await W.buscar(act.fetch, q.q, 10, nav, q.pagina || 1); for (const x of r) { const k = x.url.split('#')[0].split('?')[0]; if (!vistos.has(k)) vistos.set(k, { ...x, fonte: fonteDe(x.url) }); } }
+      try { const r = await W.buscar(act.fetch, q.q, 10, nav, q.pagina || 1); job.achados = (job.achados || 0) + r.length; for (const x of r) { const k = x.url.split('#')[0].split('?')[0]; if (!vistos.has(k)) vistos.set(k, { ...x, fonte: fonteDe(x.url) }); } }
       catch (e) { falhas++; if (falhas <= 3) job.avisos.push(q.fonte + ': ' + e.message); }
       feito++; job.pct = Math.min(50, Math.round(feito / qs.length * 50));
     }
     const todos = [...vistos.values()]; const lista = todos.filter(relevante); job.descartados = todos.length - lista.length; job.acimaValor = 0;
     const ler = lista.slice(0, capL); const evitar = String(b.evitar || '').split(/[,;]/).map((w) => L.norm(w).trim()).filter(Boolean);
     const maxP = Number(b.preco) || 0; const palavras = String(b.extra || '').split(/[,;\s]+/).map((w) => L.norm(w)).filter((w) => w.length > 3 && !/^(ate|reais|mil|milhoes)$/.test(w));
-    const finalizar = (x, d, texto) => {
+    const finalizar = (x, d, texto) => { job.analisados = (job.analisados || 0) + 1;
       Object.assign(x, { preco: d.preco || null, telefone: d.contato || '', cidadeAn: d.cidade || '', tipoImovel: d.imovel, tipoNeg: d.tipo, obs: d.obs || '', rascunho: d });
       const tn = L.norm((x.titulo || '') + ' ' + (x.resumo || '') + ' ' + (texto || ''));
       if (evitar.some((w) => tn.includes(w))) { job.descartados++; return; }

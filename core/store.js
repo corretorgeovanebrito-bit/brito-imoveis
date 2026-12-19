@@ -52,6 +52,7 @@ class Store {
         const fi = d.financas || {};
         this.data.financas = { lancamentos: Array.isArray(fi.lancamentos) ? fi.lancamentos : [], metas: Array.isArray(fi.metas) ? fi.metas : [], guardados: Array.isArray(fi.guardados) ? fi.guardados : [] };
         this.data.publicacoes = Array.isArray(d.publicacoes) ? d.publicacoes : [];
+        this.data.oportunidades = Array.isArray(d.oportunidades) ? d.oportunidades.slice(0, 2000) : [];
         this.data.compradores = Array.isArray(d.compradores) ? d.compradores : [];
         this.data.vendaResultados = Array.isArray(d.vendaResultados) ? d.vendaResultados.slice(0, 400) : [];
         this.data.pesquisasSalvas = Array.isArray(d.pesquisasSalvas) ? d.pesquisasSalvas : [];
@@ -101,12 +102,14 @@ class Store {
     const i = this.data.records.findIndex((x) => x.id === r.id);
     if (i >= 0) this.data.records[i] = r; else this.data.records.push(r);
     this.save();
+    if (this.onMudanca) { try { this.onMudanca('registro', r.id); } catch (e) { /* ok */ } }
     return r;
   }
   remove(id) {
     const n = this.data.records.length;
     this.data.records = this.data.records.filter((x) => x.id !== id);
     this.save();
+    if (this.onMudanca) { try { this.onMudanca('registro', id); } catch (e) { /* ok */ } }
     return n !== this.data.records.length;
   }
   addAviso(texto, tipo = 'info', acoes = []) {

@@ -153,7 +153,8 @@ class Prospeccao {
       const ex = this.d.vendaResultados.find((x) => x.id === id); if (ex) Object.assign(ex, it, { primeira: ex.primeira }); else { this.d.vendaResultados.unshift({ ...it, primeira: agora }); novos++; }
     }
     this.d.vendaResultados = this.d.vendaResultados.slice(0, 400); this._save();
-    if (novos) { try { const novosIt = this.d.vendaResultados.filter((x) => x.primeira === agora); let n = 0, im0 = null; for (const im of novosIt) { const c = this.combinar({ imovelId: im.id, compat: 'moderada' }).combinacoes[0]; if (c && c.interessados.length) { n += c.interessados.length; im0 = im0 || im; } } if (n) this.store.addAviso('Imóvel novo' + (im0 && im0.titulo ? ' ("' + im0.titulo.slice(0, 50) + '")' : '') + ': já existem ' + n + ' potencial(is) comprador(es) compatível(is) na sua base. Veja Busca › Combinações.', 'lead'); } catch (e) { /* ok */ } }
+    try { for (const it of this.d.vendaResultados) { if (it.naCarteira !== undefined) continue; const im = this.act.oport.jaCadastrado(it); it.naCarteira = !!im; if (im) it.carteiraImovelId = im.id; } } catch (e) { /* ok */ }
+    try { for (const it of this.d.vendaResultados.filter((x) => x.primeira === agora)) this.act.oport.aoMudar('anuncio', it.id); } catch (e) { /* ok */ }
     return novos;
   }
   imoveisParaCombinar() { // busca de venda + carteira cadastrada
@@ -176,9 +177,10 @@ class Prospeccao {
       if (ex) { repetidos++; Object.assign(ex, { consultadoEm: l.consultadoEm }); continue; }
       const mesma = l.perfil ? this.d.compradores.find((x) => x.perfil === l.perfil && x.plataforma === l.plataforma) : null;
       if (mesma) { mesma.historico = mesma.historico || []; mesma.historico.push({ data: l.data, comentario: l.comentario, link: l.link, intencao: l.intencao }); if (l.intencao > mesma.intencao || (l.data && (!mesma.data || l.data > mesma.data))) { Object.assign(mesma, { comentario: l.comentario, data: l.data, dataConhecida: l.dataConhecida, link: l.link, intencao: l.intencao, intencaoNivel: l.intencaoNivel, sinais: l.sinais, temp: l.temp, justificativa: l.justificativa, publicacao: l.publicacao }); } repetidos++; continue; }
+      try { const rel = this.act.oport.relacionarLead(l); if (rel) { if (rel.forca === 'forte') { l.carteiraId = rel.id; l.vinculo = rel; } else l.possivelDuplicidade = rel; } } catch (e) { /* ok */ }
       l.historico = [{ data: l.data, comentario: l.comentario, link: l.link, intencao: l.intencao, registradoEm: l.consultadoEm }]; l.primeiraVez = l.consultadoEm; this.d.compradores.unshift(l); novos++; vistos.push(l.id);
     }
-    this.reclassificar(); this._save(); return { novos, repetidos, ids: vistos };
+    this.reclassificar(); this._save(); try { for (const id of vistos) this.act.oport.aoMudar('lead', id); } catch (e) { /* ok */ } return { novos, repetidos, ids: vistos };
   }
   reclassificar(agora) { for (const l of this.d.compradores) { const t = temperatura(l.intencao, l.dataConhecida ? l.data : null, agora); l.temp = t.temp; l.justificativa = t.justificativa + ' Sinais: ' + l.sinais + '.'; } }
   importarComentarios({ texto, link = '', plataforma = '', data = '', publicacao = '', tipoImovel = '', cidade = '' }) {
@@ -201,6 +203,14 @@ class Prospeccao {
     const ims = this.imoveisParaCombinar(); return r.map((x) => { let best = 0; for (const im of ims) { const c = compat(im, x, 0); if (c && c.pontos > best) best = c.pontos; } const pt = pontuar(x, best); return { ...x, tempRotulo: ROT_TEMP[x.temp], pontuacao: pt.total, faixaPontuacao: pt.faixa, explicacaoPontuacao: pt.explicacao, partesPontuacao: pt.partes, melhorCompat: best }; });
   }
   atualizarLead(id, p = {}) { const l = this.d.compradores.find((x) => x.id === id); if (!l) return null; for (const k of ['status', 'favorito', 'obs']) if (p[k] !== undefined) l[k] = k === 'favorito' ? !!p[k] : String(p[k]).slice(0, 1000); this._save(); return l; }
+  async salvarNaCarteira(id, forcar) {
+    const l = this.d.compradores.find((x) => x.id === id); if (!l) throw new Error('Lead não encontrado'); const ja = l.carteiraId && this.store.records.find((r) => r.id === l.carteiraId); if (ja) return { registro: ja, jaExistia: true };
+    if (l.possivelDuplicidade && !forcar) return { possivelDuplicidade: l.possivelDuplicidade, aviso: 'Já existe na carteira "' + l.possivelDuplicidade.nome + '" (' + l.possivelDuplicidade.motivo + '). Confira antes de criar outro cadastro.' };
+    const alq = l.haFaixa ? [l.haFaixa.min / HA_ALQ, l.haFaixa.max / HA_ALQ] : l.ha ? [l.ha / HA_ALQ, l.haMin ? null : l.ha / HA_ALQ] : [null, null]; const tp = l.tipo === 'rural' ? 'fazenda' : (L.IMOVEIS.includes(l.tipo) ? l.tipo : 'qualquer');
+    const obs = ['Veio da Busca de Compradores (' + l.plataforma + ', ' + (l.dataConhecida ? new Date(l.data).toLocaleDateString('pt-BR') : 'data desconhecida') + ').', 'Comentário: ' + l.comentario, l.link ? 'Link: ' + l.link : '', l.perfil ? 'Perfil: ' + l.perfil : '', (l.finalidade || []).length ? 'Finalidade: ' + l.finalidade.join(', ') : ''].filter(Boolean).join('\n').slice(0, 600);
+    const r = await this.act.save({ nome: l.nome && !/sem nome/i.test(l.nome) ? l.nome : 'Comprador ' + l.plataforma + ' ' + l.id.slice(-4), tipo: 'quer_comprar', contato: (l.contato.telefones[0] || l.contato.emails[0] || ''), imovel: tp, cidade: l.cidade || '', areaMin: alq[0] != null ? Math.round(alq[0] * 10) / 10 : undefined, areaMax: alq[1] != null ? Math.round(alq[1] * 10) / 10 : undefined, preco: l.preco || undefined, obs, origem: 'busca_compradores' });
+    l.carteiraId = r.id; l.vinculo = { id: r.id, nome: r.nome, forca: 'forte', motivo: 'salvo na carteira' }; this._save(); return { registro: r };
+  }
   excluirLead(id) { const n = this.d.compradores.length; this.d.compradores = this.d.compradores.filter((x) => x.id !== id); this._save(); return n !== this.d.compradores.length; }
   exportarLeads(f) { const rs = this.listarLeads(f); const esc = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; const cab = ['Nome', 'Plataforma', 'Temperatura', 'Data do comentário', 'Tipo', 'Comentário', 'Link da publicação', 'Perfil', 'Telefone público', 'E-mail público', 'Justificativa', 'Status']; return [cab.join(';'), ...rs.map((x) => [x.nome, x.plataforma, x.tempRotulo, x.dataConhecida ? x.data.slice(0, 10) : 'Data desconhecida', x.tipo || '', x.comentario, x.link, x.perfil, x.contato.telefones.join(' / '), x.contato.emails.join(' / '), x.justificativa, x.status].map(esc).join(';'))].join('\n'); }
   // ----- contato público (só a partir de página pública do perfil; nunca inventa) -----
@@ -244,37 +254,37 @@ class Prospeccao {
     const ref = p.referenciaId ? this.imoveisParaCombinar().find((i) => i.id === p.referenciaId) : null;
     if (ref) { p = { ...p, referencia: ref, imovel: p.imovel || ref.tipo || 'fazenda', cidade: p.cidade || ref.cidade, area: p.area || ref.ha, areaMin: p.areaMin !== undefined ? p.areaMin : true }; }
     else if (p.usarReferencia) { const v = this.d.vendaResultados; if (v.length) { const tipos = {}; for (const i of v) if (i.tipo) tipos[i.tipo] = (tipos[i.tipo] || 0) + 1; const tp = Object.keys(tipos).sort((a, b) => tipos[b] - tipos[a])[0]; const has = v.map((i) => i.ha).filter(Boolean); p = { ...p, imovel: p.imovel || tp || 'fazenda', cidade: p.cidade || (v.find((i) => i.cidade) || {}).cidade || '', area: p.area || (has.length ? Math.min(...has) : undefined), areaMin: true }; } }
-    this.ultimoParams = { ...p, chatId: undefined, referencia: undefined }; const id = 'bc' + (++this.n) + '-' + Date.now().toString(36); const qs = this.consultas(p); const job = { id, tipo: 'compra', chatId: p.chatId || '', pct: 0, etapa: 'Começando…', fim: false, cancelado: false, erro: '', params: p, paginas: [], videos: [], leads: 0, repetidos: 0, avisos: [], cobertura: [], t0: Date.now(), relatorio: null, titulo: 'Busca de compra: ' + (p.imovel || 'imóveis') + (p.cidade ? ' · ' + p.cidade : '') + (p.raio ? ' · ' + p.raio + ' km' : '') };
+    this.ultimoParams = { ...p, chatId: undefined, referencia: undefined }; const id = 'bc' + (++this.n) + '-' + Date.now().toString(36); const qs = this.consultas(p); const job = { id, tipo: 'compra', chatId: p.chatId || '', pct: 0, etapa: 'Começando…', fim: false, cancelado: false, erro: '', params: p, paginas: [], videos: [], leads: 0, repetidos: 0, avisos: [], cobertura: [], contadores: { encontrados: 0, analisados: 0, validados: 0 }, etapas: [], parciais: [], t0: Date.now(), relatorio: null, titulo: 'Busca de compra: ' + (p.imovel || 'imóveis') + (p.cidade ? ' · ' + p.cidade : '') + (p.raio ? ' · ' + p.raio + ' km' : '') };
     this.jobs.set(id, job); this.ultimo = id; if (this.jobs.size > 20) this.jobs.delete(this.jobs.keys().next().value);
     this._rodar(job, qs).catch((e) => { job.erro = e.message; job.fim = true; job.etapa = 'Não deu certo'; }); return { id, consultas: qs.length };
   }
-  estado(id) { const j = this.jobs.get(id || this.ultimo); if (!j) return null; const { pct, etapa, fim, erro, relatorio, avisos, cancelado, titulo, chatId } = j; return { id: j.id, pct, etapa, fim, erro, relatorio, avisos, cancelado, titulo, chatId, leads: j.leads }; }
+  estado(id) { const j = this.jobs.get(id || this.ultimo); if (!j) return null; const { pct, etapa, fim, erro, relatorio, avisos, cancelado, titulo, chatId } = j; const c = j.contadores || { encontrados: 0, analisados: 0, validados: 0 }; return { id: j.id, pct, etapa, fim, erro, relatorio, avisos, cancelado, titulo, chatId, leads: j.leads, contadores: { ...c, validados: fim ? j.leads : c.validados }, etapas: j.etapas || [], parciais: (j.parciais || []).slice(0, 40) }; }
   cancelar(id) { const j = this.jobs.get(id); if (j) j.cancelado = true; return !!j; }
   async _rodar(job, qs) {
     const act = this.act, p = job.params; const nivel = p.nivel || 'media'; const capQ = { rapida: 6, media: 14, avancada: 28 }[nivel] || 14, capV = { rapida: 3, media: 8, avancada: 20 }[nivel] || 8; qs = qs.slice(0, capQ);
     const vistos = new Map(); let falhas = 0, feito = 0; const novosLeads = [];
     for (const q of qs) {
-      if (job.cancelado) break; job.etapa = 'Pesquisando: ' + q.fonte + '…';
-      try { const r = await W.buscar(act.fetch, q.q, 10, act.navegador, q.pagina || 1); job.cobertura.push({ fonte: q.fonte, achou: r.length }); this._disp(/YouTube/.test(q.fonte) ? 'youtube' : /Facebook/.test(q.fonte) ? 'facebook' : /Instagram/.test(q.fonte) ? 'instagram' : /Fóruns/.test(q.fonte) ? 'foruns' : 'web', true);
-        for (const x of r) { const k = x.url.split('#')[0].split('?')[0]; if (vistos.has(k)) continue; const plat = plataformaDe(x.url); vistos.set(k, x);
+      if (job.cancelado) break; job.etapa = 'Pesquisando: ' + q.fonte + '…'; if (!job.etapas.includes('Pesquisar nas fontes')) job.etapas.push('Pesquisar nas fontes');
+      try { const r = await W.buscar(act.fetch, q.q, 10, act.navegador, q.pagina || 1); job.cobertura.push({ fonte: q.fonte, achou: r.length }); job.contadores.encontrados += r.length; this._disp(/YouTube/.test(q.fonte) ? 'youtube' : /Facebook/.test(q.fonte) ? 'facebook' : /Instagram/.test(q.fonte) ? 'instagram' : /Fóruns/.test(q.fonte) ? 'foruns' : 'web', true);
+        for (const x of r) { const k = x.url.split('#')[0].split('?')[0]; if (vistos.has(k)) continue; const plat = plataformaDe(x.url); vistos.set(k, x); job.contadores.analisados++;
           const txt = (x.titulo || '') + '. ' + (x.resumo || ''); const isVid = /youtube\.com\/watch|youtu\.be\/|\/shorts\//.test(x.url);
           if (isVid) { job.videos.push({ url: x.url, titulo: x.titulo || '', plataforma: plat }); continue; }
           const s = intencao(x.resumo || ''); // trecho público onde a PRÓPRIA pessoa diz que procura imóvel
-          if (s.sinais.some((z) => ['procura', 'compra'].includes(z.tipo)) && /(facebook|instagram|tiktok|kwai|forum|reddit|quora|olx|grupo|comunidade)/i.test(plat + ' ' + x.url)) { const l = this._montarLead({ nome: '', texto: x.resumo, dataISO: this._dataSnippet(x.resumo), plataforma: plat, link: x.url, fonteUrl: x.url, origem: 'publicação da própria pessoa (trecho de resultado de busca)', contexto: x.titulo, confianca: 'baixa', publicacao: x.titulo, avisos: ['Veio de um trecho de busca, não da página completa: confira abrindo o link.'] }); if (!l.descartado) { novosLeads.push(l); continue; } }
+          if (s.sinais.some((z) => ['procura', 'compra'].includes(z.tipo)) && /(facebook|instagram|tiktok|kwai|forum|reddit|quora|olx|grupo|comunidade)/i.test(plat + ' ' + x.url)) { const l = this._montarLead({ nome: '', texto: x.resumo, dataISO: this._dataSnippet(x.resumo), plataforma: plat, link: x.url, fonteUrl: x.url, origem: 'publicação da própria pessoa (trecho de resultado de busca)', contexto: x.titulo, confianca: 'baixa', publicacao: x.titulo, avisos: ['Veio de um trecho de busca, não da página completa: confira abrindo o link.'] }); if (!l.descartado) { novosLeads.push(l); job.contadores.validados++; job.parciais.unshift({ nome: l.nome, plataforma: l.plataforma, comentario: l.comentario.slice(0, 120), temp: l.temp, link: l.link }); continue; } }
           job.paginas.push({ titulo: x.titulo || '', url: x.url, plataforma: plat, resumo: String(x.resumo || '').slice(0, 220), tipo: 'página/publicação (não é comentário)' }); }
       } catch (e) { falhas++; this._disp('web', false); if (falhas <= 3) job.avisos.push(q.fonte + ': ' + e.message); }
-      feito++; job.pct = Math.min(45, Math.round(feito / qs.length * 45));
+      feito++; job.pct = Math.min(60, Math.round(feito / qs.length * 60));
     }
     // vídeos: comentários REAIS só pela API oficial do YouTube
     const ytc = act.store.config.youtube || {}; const vids = [...new Map(job.videos.map((v) => [v.url, v])).values()].slice(0, capV); let lidos = 0, vLidos = 0, semChave = false;
     for (let i = 0; i < vids.length; i++) {
-      if (job.cancelado) break; const v = vids[i]; job.etapa = 'Lendo comentários do vídeo ' + (i + 1) + ' de ' + vids.length + '…'; const ent = yt.parseEntrada(v.url);
+      if (job.cancelado) break; const v = vids[i]; if (!job.etapas.includes('Ler comentários dos vídeos')) job.etapas.push('Ler comentários dos vídeos'); job.etapa = 'Lendo comentários do vídeo ' + (i + 1) + ' de ' + vids.length + '…'; const ent = yt.parseEntrada(v.url);
       if (!ent || !ent.video) continue; if (!ytc.apiKey) { semChave = true; break; }
-      try { const cs = await yt.comentariosDoVideo(act.fetch, ytc.apiKey, { id: ent.video, titulo: v.titulo }, 100); vLidos++; this._disp('youtube', true); lidos += cs.length; for (const c of cs) { const l = this._montarLead({ nome: c.autor, perfil: c.canalUrl || '', texto: c.texto, dataISO: c.quando, plataforma: 'YouTube', link: c.link, fonteUrl: v.url, origem: 'comentário em vídeo: ' + (v.titulo || v.url), contexto: v.titulo, confianca: 'alta', publicacao: v.titulo }); if (!l.descartado) novosLeads.push(l); } }
+      try { const cs = await yt.comentariosDoVideo(act.fetch, ytc.apiKey, { id: ent.video, titulo: v.titulo }, 100); vLidos++; this._disp('youtube', true); lidos += cs.length; for (const c of cs) { job.contadores.analisados++; const l = this._montarLead({ nome: c.autor, perfil: c.canalUrl || '', texto: c.texto, dataISO: c.quando, plataforma: 'YouTube', link: c.link, fonteUrl: v.url, origem: 'comentário em vídeo: ' + (v.titulo || v.url), contexto: v.titulo, confianca: 'alta', publicacao: v.titulo }); if (!l.descartado) { novosLeads.push(l); job.contadores.validados++; job.parciais.unshift({ nome: l.nome, plataforma: l.plataforma, comentario: l.comentario.slice(0, 120), temp: l.temp, link: l.link }); } } }
       catch (e) { this._disp('youtube', false); job.avisos.push('YouTube: ' + String(e.message).slice(0, 120)); }
-      job.pct = 45 + Math.round((i + 1) / Math.max(1, vids.length) * 45);
+      job.pct = 60 + Math.round((i + 1) / Math.max(1, vids.length) * 35);
     }
-    const r = this.adicionarLeads(novosLeads); job.leads = r.novos; job.repetidos = r.repetidos; job.pct = 100; job.fim = true; job.etapa = job.cancelado ? 'Busca cancelada' : 'Pronto!';
+    job.etapas.push('Validar, evitar duplicidade e cruzar com a carteira'); job.pct = 96; job.etapa = 'Validando e cruzando com a carteira…'; const r = this.adicionarLeads(novosLeads); job.leads = r.novos; job.repetidos = r.repetidos; job.pct = 100; job.fim = true; job.etapa = job.cancelado ? 'Busca cancelada' : 'Pronto!';
     job.relatorio = this._relatorio(job, { lidos, vLidos, semChave, vids: vids.length, totalVideos: job.videos.length });
     if (r.novos) { try { this.store.addAviso && this.store.addAviso('Busca de compra: ' + r.novos + ' novo(s) potencial(is) comprador(es) encontrado(s).', 'lead'); } catch (e) { /* ok */ } }
     this._historico(job, r); this._save();
@@ -313,7 +323,8 @@ class Prospeccao {
   painel() {
     const ls = this.listarLeads({}); const por = {}; for (const l of ls) por[l.temp] = (por[l.temp] || 0) + 1; const ims = this.imoveisParaCombinar(); const cb = this.combinar({ compat: 'alta' }); const hoje = Date.now() - 864e5 * 7; const novos = ls.filter((l) => Date.parse(l.primeiraVez || l.consultadoEm) >= hoje).length;
     const h = this.d.historicoPesquisas || []; const total = this.combinar({}).combinacoes.reduce((a, c) => a + c.interessados.length, 0);
-    return { imoveis: ims.length, compradores: ls.length, muitoQuentes: por.muito_quente || 0, quentes: por.quente || 0, mornos: por.morno || 0, frios: por.frio || 0, semData: por.desconhecida || 0, combinacoes: total, altaCompatibilidade: cb.combinacoes.reduce((a, c) => a + c.interessados.length, 0), novosNaSemana: novos, ultimaAtualizacao: (h[0] && h[0].quando) || '', historico: h.slice(0, 30), conectores: this.conectores() };
+    const op = this.act.oport.resumo(); const reg = this.store.records; const sv = this.d.vendaResultados || []; const sem = Date.now() - 7 * 864e5;
+    return { oportunidades: op, carteira: { imoveis: (this.store.data.imoveis || []).length, compradores: reg.filter((r) => r.tipo === 'quer_comprar' && !r.descartado).length, vendedores: reg.filter((r) => r.tipo === 'quer_vender' && !r.descartado).length }, novosVendedores: sv.filter((x) => Date.parse(x.primeira || 0) >= sem).length, imoveis: ims.length, compradores: ls.length, muitoQuentes: por.muito_quente || 0, quentes: por.quente || 0, mornos: por.morno || 0, frios: por.frio || 0, semData: por.desconhecida || 0, combinacoes: total, altaCompatibilidade: cb.combinacoes.reduce((a, c) => a + c.interessados.length, 0), novosNaSemana: novos, ultimaAtualizacao: (h[0] && h[0].quando) || '', historico: h.slice(0, 30), conectores: this.conectores() };
   }
   // ----- tarefas / pesquisas salvas / monitoramento -----
   tarefas() {

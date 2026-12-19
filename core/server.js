@@ -58,7 +58,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
   const bk = new Backup(store, dataDir);
   const mem = new (require('./memoria_gbi').MemoriaGbi)(store, dataDir, require('./backup').NOME); act.mem = mem;
   imv.nuvem = (id, nome) => mem.nuvemPath(id, nome);
-  const chats = new (require('./chats').Chats)(store, dataDir, act); act.chats = chats; chats.agendar(); act.prospeccao.agendar();
+  const chats = new (require('./chats').Chats)(store, dataDir, act); act.chats = chats; chats.agendar(); act.prospeccao.agendar(); store.onMudanca = (k, id) => act.oport.aoMudar(k, id); act.oport.agendar();
   for (const nome of ['save', 'addFoto', 'addVideo', 'delFoto', 'delVideo']) { const f = imv[nome].bind(imv); imv[nome] = (...a) => { const r = f(...a); try { mem.organizarTodos(); } catch (e) { /* organização é extra */ } return r; }; }
   try { mem.organizarTodos(); mem.avisarSeCheio(); } catch (e) { /* ok */ }
   const lic = new Licenca(dataDir, { fetchImpl, ...(licOpts || {}) });
@@ -289,6 +289,12 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'POST' && p === '/api/busca/links') { const b = await body(req); for (const f of ['extra', 'cidade']) act.escopo.exigir(b[f], 'compl', 'busca manual'); return json(res, 200, manual.linksBusca(b)); }
       if (m === 'POST' && p === '/api/escopo/verificar') { const b = await body(req); try { if ((act._ctr || act._post) && String(b.texto || '').length <= 300) { /* respondendo uma pergunta do contrato */ } else if (['financas', 'compl'].includes(b.contexto)) act.escopo.exigir(b.texto, b.contexto, 'tela'); else act.escopo.exigirComando(act.corrige(b.texto), 'tela'); return json(res, 200, { ok: true }); } catch (e) { if (e.escopo) return json(res, 200, { ok: false, mensagem: e.message }); throw e; } }
       if (m === 'GET' && p === '/api/escopo/log') return json(res, 200, { bloqueios: store.data.bloqueios || [] });
+      if (p.startsWith('/api/oportunidades')) {
+        const op = act.oport; const Q = Object.fromEntries(url.searchParams);
+        if (m === 'GET' && p === '/api/oportunidades') return json(res, 200, { oportunidades: op.listar({ tipo: Q.tipo, status: Q.status, compat: Q.compat, q: Q.q, ativas: Q.todas !== '1' }), resumo: op.resumo() });
+        if (m === 'POST' && p === '/api/oportunidades/verificar') return json(res, 200, { ...op.completa(), resumo: op.resumo() });
+        const mo = /^\/api\/oportunidades\/([\w-]+)$/.exec(p); if (mo && m === 'POST') { const b = await body(req); const o = op.marcar(mo[1], b.status); return o ? json(res, 200, { oportunidade: o }) : json(res, 404, { erro: 'não encontrada' }); }
+      }
       // ----- prospecção: busca de compra, leads, combinações, tarefas, pesquisas salvas -----
       if (p.startsWith('/api/prospeccao/')) {
         const pr = act.prospeccao; const sub = p.slice('/api/prospeccao/'.length); const Q = Object.fromEntries(url.searchParams);
@@ -298,6 +304,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         if (m === 'GET' && sub === 'leads/exportar') { res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="potenciais-compradores.csv"' }); return res.end('\ufeff' + pr.exportarLeads(filtros(Q))); }
         let mm = /^leads\/([\w-]+)$/.exec(sub); if (mm && m === 'POST') { const b = await body(req); act.escopo.exigir(b.obs || '', 'compl', 'busca'); const l = pr.atualizarLead(mm[1], b); return l ? json(res, 200, { lead: l }) : json(res, 404, { erro: 'não encontrado' }); }
         if (mm && m === 'DELETE') return json(res, 200, { ok: pr.excluirLead(mm[1]) });
+        mm = /^leads\/([\w-]+)\/carteira$/.exec(sub); if (mm && m === 'POST') { const b = await body(req); return json(res, 200, await pr.salvarNaCarteira(mm[1], !!b.forcar)); }
         mm = /^leads\/([\w-]+)\/contato$/.exec(sub); if (mm && m === 'POST') return json(res, 200, { contato: await pr.investigarContato(mm[1]) });
         if (m === 'POST' && sub === 'comentarios') { const b = await body(req); return json(res, 200, pr.importarComentarios({ texto: String(b.texto || '').slice(0, 60000), link: b.link, plataforma: b.plataforma, data: b.data, publicacao: b.publicacao, tipoImovel: b.tipoImovel, cidade: b.cidade })); }
         if (m === 'POST' && sub === 'comando') { const b = await body(req); const r = require('./prospeccao').interpretar(String(b.texto || '').slice(0, 1000)); return json(res, 200, r); }
