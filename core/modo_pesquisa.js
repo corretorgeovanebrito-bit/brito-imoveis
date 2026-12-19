@@ -4,7 +4,12 @@
 const W = require('./web'); const L = require('./logic');
 const PRECISA_ATUAL = /\b(atual|atuais|hoje|agora|recente|recentes|ultim[oa]s?|tendencias?|noticias?|preco|precos|valor|valores|cotacao|lei|leis|legislacao|regulament\w+|mercado|202\d|este ano|esse ano)\b/;
 const SAUDACAO = /^(oi|ola|bom dia|boa tarde|boa noite|e ai|tudo bem|opa|hey|hello)\b[\s!?.,]*(tudo bem)?[\s!?.,]*$/;
-function consulta(msg) { return String(msg || '').replace(/^(gostaria que voc[eê]|por favor|poderia|pode|me d[êe]|me ajud[ae]|me explique|explique|como posso|qual seria)\s+/i, '').replace(/[?!]+$/, '').slice(0, 160); }
+function consulta(msg) { // limpa o jeito de falar por áudio ("né", "aí", "eu gostaria que você me desse uma dica sobre...") para sobrar só o assunto
+  const P = '(?<![\\p{L}])', Q = '(?![\\p{L}])'; let t = ' ' + String(msg || '') + ' ';
+  t = t.replace(new RegExp(P + '(né|ne|então|entao|aí|ai|tipo|assim|ó|olha|sabe|cara|bom|ah|hm+|eh+|uhm+|tá|ta|vamos lá)' + Q + '[,.]?', 'giu'), ' ');
+  t = t.replace(new RegExp('^\\s*' + '(eu\\s+)?(gostaria|queria|quero|preciso|precisava|estou querendo|tô querendo|to querendo)\\s+(de\\s+)?(que\\s+(você|voce|vc|tu)\\s+)?(me\\s+)?(desse|dê|de|dar|ajude|ajudasse|ajudar|explique|explicasse|explicar|fale|falasse|falar|conte|contasse|mostre|mostrasse|indique|sugira|sugerir|saber|entender|pesquisar|pesquise)?\\s*(uma?\\s+)?(dicas?|ideias?|sugestão|sugestões|informações|informação|ajuda)?\\s*(a respeito d[eao]s?|sobre|de|do|da|para)?\\s+', 'iu'), '');
+  t = t.replace(/^\s*(por favor|poderia|pode|me d[êe]|me ajud[ae]|me explique|explique|qual seria)\s+/iu, '').replace(/\s+/g, ' ').replace(/[?!.,\s]+$/, '').trim();
+  return t.slice(0, 160); }
 async function pesquisar(act, msg, max = 5) { const r = await W.buscar(act.fetch, consulta(msg) || msg, max, act.navegador, 1); return r.slice(0, max); }
 // contexto para provedores sem busca embutida (Gemini/Groq): só quando a pergunta depende de informação atual
 async function contexto(act, msg) {
@@ -22,4 +27,4 @@ async function responder(act, msg) {
   const lista = r.map((x, i) => `${i + 1}. ${x.titulo}${x.resumo ? '\n   ' + String(x.resumo).replace(/\s+/g, ' ').slice(0, 220) : ''}\n   🔗 ${x.url}`).join('\n');
   return { estado: 'concluida', pesquisaSemIA: true, fontes: r.map((x) => ({ titulo: x.titulo, url: x.url })), resposta: '🔎 Pesquisei na internet sobre "' + consulta(msg) + '". Sem IA conectada eu não interpreto: abaixo está o que as fontes dizem (trechos), para você conferir.\n\n' + lista + '\n\n⚠️ Isto é resultado de pesquisa, não análise minha. Confirme nas fontes.' + guia, acoes };
 }
-module.exports = { responder, contexto, PRECISA_ATUAL };
+module.exports = { responder, contexto, PRECISA_ATUAL, consulta };
