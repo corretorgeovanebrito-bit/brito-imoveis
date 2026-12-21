@@ -210,7 +210,7 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
    <div><label for="ai-prov">Qual IA</label><select id="ai-prov"><option value="claude">Claude (Anthropic)</option><option value="openai">ChatGPT (OpenAI)</option><option value="meta">Muse (Meta)</option><option value="gemini">Gemini (Google) — chave GRÁTIS</option><option value="groq">Groq (Llama) — chave GRÁTIS</option></select></div>
    <div><label for="ai-key">Chave da IA</label><input id="ai-key" type="password" autocomplete="off" placeholder="cole a chave aqui"></div>
   </div>
-  <div class="row" style="margin-top:8px"><button class="b p" id="ai-save">Conectar</button><button class="b" id="ai-test">Testar</button><button type="button" class="b" id="ai-ext" title="Sem chave de API: usa o seu plano do Claude no Claude Desktop">Conectar ao Claude Desktop (sem chave)</button></div>
+  <div class="row" style="margin-top:8px"><button class="b p" id="ai-save">Conectar</button><button class="b" id="ai-test">Testar</button><button type="button" class="b" id="ai-ext" title="Sem chave de API: usa o seu plano do Claude no Claude Desktop">Conectar ao Claude Desktop (sem chave)</button><button type="button" class="b" id="ai-con" title="Endereço para colar em qualquer IA">🔌 Conexões com IA</button></div>
   <div class="mu" id="ai-res" style="margin-top:6px"></div>
  </div>
  <div class="card" id="as-card">
@@ -703,14 +703,8 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
  </div>
  <div class="card">
   <b>Conectar a qualquer IA (online)</b>
-  <div class="mu" style="margin-top:6px">Funciona no Claude (computador e celular), ChatGPT e outras IAs que aceitam “conector personalizado”. O GBI IMOB precisa ficar <b>aberto</b> no computador. O site só repassa os pedidos: não guarda os seus dados.</div>
-  <div class="mu" style="margin-top:8px"><b>Endereço para colar na IA:</b></div>
-  <div class="row" style="margin-top:4px;flex-wrap:wrap"><input id="po-url" readonly style="flex:1;min-width:220px;font-family:monospace"><button class="b p" id="po-copy">Copiar</button></div>
-  <ol class="mu" style="margin:8px 0 0 18px;padding:0;line-height:1.6"><li>No site, entre na sua conta e clique em <b>Gerar token do programa</b>. Cole o token abaixo.</li><li>Ligue a ponte (botão abaixo). O status deve ficar <b>Conectado</b>.</li><li>Na IA (ex.: Claude › Configurações › Conectores › Adicionar conector personalizado), cole o endereço acima e entre com a conta do site.</li></ol>
-  <div class="row" style="margin-top:8px;flex-wrap:wrap"><input id="po-tok" type="password" placeholder="Cole aqui o token do programa" style="flex:1;min-width:220px"><button class="b p" id="po-on">Salvar e ligar</button><button class="b" id="po-off">Desligar</button></div>
-  <label class="mu" style="display:flex;gap:8px;margin-top:8px;align-items:flex-start"><input type="checkbox" id="po-alt" style="margin-top:3px"><span>Deixar a IA online <b>alterar</b> dados (cadastrar, mudar etapa, criar compromisso, lançar no caixa, gerar contrato, divulgar). Desligado: ela só consulta.</span></label>
-  <div class="mu" id="po-st" style="margin-top:8px"></div>
-  <div class="row" style="margin-top:6px"><button class="b" id="po-del">Apagar o token deste computador</button></div>
+  <div class="mu" style="margin-top:6px">Tela com o endereço para copiar, o que a IA pode fazer e as IAs conectadas. Funciona no Claude (computador e celular), ChatGPT e outras que aceitam “conector personalizado”.</div>
+  <div class="row" style="margin-top:8px"><button class="b p" id="po-abrir">Abrir Conexões com IA</button></div>
  </div>
 <div class="card">
   <b>Restrição ao setor imobiliário</b>
@@ -823,15 +817,52 @@ const SUBS={"Permissões do Gbizinho":"O que ele pode fazer: conversar, pesquisa
 const ORDEM=["Aparência","Inteligência artificial","Backup na nuvem","💾 Armazenamento e memória","Permissões do Gbizinho","Conectar ao Claude (sem chave de API)","Conectar a qualquer IA (online)","Ensinar outra IA a usar o programa","Atualização do programa","Página de captação","Inteligência artificial","Meus perfis (comentários sem resposta)","YouTube (comentários)","Licença deste computador","Restrição ao setor imobiliário","Sobre o GBI IMOB"];
 function baixarExtensao(){try{localStorage.setItem("pp-claude","1")}catch(e){}const a=document.createElement("a");a.href="/gbi-imob.mcpb?t="+encodeURIComponent(TOKEN);a.download="GBI-IMOB.mcpb";document.body.append(a);a.click();a.remove();toast("Baixando. Abra o arquivo GBI-IMOB.mcpb (duplo clique) com o Claude Desktop instalado.")}
 
-const PONTE_TXT={desconectado:"⚪ Desligada.",conectando:"🟡 Conectando ao site…",conectado:"🟢 Conectado. Já pode usar na IA.",erro:"🔴 Com problema."};
-async function ponteCarregar(){try{const e=await api("GET","/api/ponte");$("po-url").value=e.conector;$("po-alt").checked=!!e.alterar;$("po-tok").placeholder=e.tokenSalvo?"Token salvo neste computador (cole outro para trocar)":"Cole aqui o token do programa";const st=$("po-st");st.textContent=PONTE_TXT[e.estado]+(e.erro?" "+e.erro:"")+(e.chamadas?" · pedidos atendidos: "+e.chamadas:"");return e}catch(x){return null}}
+const PONTE_TXT={desconectado:"⚪ Desligada",conectando:"🟡 Conectando ao site…",conectado:"🟢 IA conectada",erro:"🔴 Com problema"};
+const PROJETO_TXT="Você usa o GBI IMOB, programa de uma corretora de imóveis (Brito Imóveis, Guaranésia-MG), pelo conector. Regras:\n1) Responda em português simples e curto.\n2) Antes de cadastrar, mudar, apagar ou divulgar algo, diga o que vai fazer e espere o meu sim.\n3) Nunca invente telefone, e-mail, nome, endereço, valor ou localização. O que faltar, diga que falta.\n4) Mensagens de WhatsApp só prepare o texto; quem envia sou eu. Nunca mande mensagem em massa.\n5) Só use informações públicas; não acesse perfis privados.\n6) Se o programa estiver fechado, peça para eu abrir o GBI IMOB no computador.";
+function conexoesIA(){const ov=h("div",{id:"po-ov",style:"position:fixed;inset:0;z-index:9000;background:var(--bg);overflow:auto;padding:14px"});
+ ov.innerHTML=`<div style="max-width:1050px;margin:0 auto">
+ <div class="row" style="gap:12px;align-items:center;flex-wrap:wrap"><button class="b" id="po-volta">← Voltar</button><h2 style="margin:0;flex:1">Conexões com IA</h2><span id="po-chip" class="mu"></span></div>
+ <div class="mu" style="margin:6px 0 4px">Use o GBI IMOB conversando com o Claude, o ChatGPT ou outra IA. Você escolhe o que a IA pode fazer e desliga quando quiser.</div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:12px;align-items:start">
+ <div>
+  <div class="card"><b>Como conectar</b>
+   <div class="row" style="margin-top:8px;flex-wrap:wrap"><input id="po-url" readonly style="flex:1;min-width:200px;font-family:monospace"><button class="b p" id="po-copy">Copiar</button></div>
+   <ol class="mu" style="margin:10px 0 0 18px;padding:0;line-height:1.7"><li>No Claude, abra <b>Configurações</b> e depois <b>Conectores</b>.</li><li>Escolha <b>“Adicionar conector personalizado”</b> e cole o endereço acima.</li><li>Entre com o seu e-mail e senha do site e clique em <b>Permitir</b>.</li></ol>
+   <div class="mu" style="margin-top:6px">Pelo celular é igual: o conector vale na sua conta do Claude.</div></div>
+  <div class="card"><b>Primeiro: ligar este computador ao site</b>
+   <div class="mu" style="margin-top:6px">No site, entre no <b>Painel</b> e clique em <b>Gerar token do programa</b>. Cole o token aqui. O GBI IMOB precisa ficar aberto.</div>
+   <div class="row" style="margin-top:8px;flex-wrap:wrap"><input id="po-tok" type="password" placeholder="Cole aqui o token do programa" style="flex:1;min-width:200px"><button class="b p" id="po-on">Salvar e ligar</button><button class="b" id="po-off">Desligar</button></div>
+   <div class="mu" id="po-st" style="margin-top:8px"></div>
+   <div class="row" style="margin-top:6px;gap:8px;flex-wrap:wrap"><a class="b" id="po-painel" target="_blank" rel="noopener">Abrir o painel do site</a><button class="b" id="po-del">Apagar o token deste computador</button></div></div>
+  <div class="card"><b>Para o seu Projeto no Claude</b> <span class="mu">(recomendado)</span>
+   <div class="mu" style="margin-top:6px">No Claude, abra <b>Projetos</b>, crie um projeto novo e cole esta instrução. Assim o Claude já entra em toda conversa sabendo as regras.</div>
+   <textarea id="po-proj" readonly style="min-height:150px;margin-top:8px;font-size:13px"></textarea>
+   <div class="row" style="margin-top:6px"><button class="b" id="po-pcopy">Copiar instrução</button></div></div>
+ </div>
+ <div>
+  <div class="card"><b>O que a IA pode fazer</b><div id="po-gr" style="margin-top:6px"></div>
+   <div class="mu" style="margin-top:10px">🔒 Senhas, pagamentos e envio de mensagens você faz no programa. A IA nunca manda WhatsApp sozinha.</div></div>
+  <div class="card"><b>IAs conectadas</b><div id="po-ias" class="mu" style="margin-top:6px"></div></div>
+ </div></div></div>`;
+ document.body.append(ov);
+ const fechar=()=>{clearInterval(ponteTimer);ov.remove()};
+ ov.querySelector("#po-volta").onclick=fechar;
+ ov.querySelector("#po-proj").value=PROJETO_TXT;
+ ov.querySelector("#po-pcopy").onclick=()=>copy(PROJETO_TXT);
+ ov.querySelector("#po-copy").onclick=()=>copy(ov.querySelector("#po-url").value);
+ ov.querySelector("#po-on").onclick=async()=>{try{const tok=ov.querySelector("#po-tok").value.trim();await api("POST","/api/ponte",{...(tok?{token:tok}:{}),ativa:true});ov.querySelector("#po-tok").value="";toast("Ligando a ponte…");ponteCarregar()}catch(x){toast(x.message||"Não deu certo.")}};
+ ov.querySelector("#po-off").onclick=async()=>{try{await api("POST","/api/ponte",{ativa:false});ponteCarregar()}catch(x){toast(x.message)}};
+ ov.querySelector("#po-del").onclick=async()=>{if(!confirm("Apagar o token e desligar a ponte neste computador?"))return;try{await api("DELETE","/api/ponte");ponteCarregar()}catch(x){toast(x.message)}};
+ document.addEventListener("keydown",function k(e){if(!document.body.contains(ov))return document.removeEventListener("keydown",k);if(e.key==="Escape")fechar()});
+ ponteCarregar();clearInterval(ponteTimer);ponteTimer=setInterval(()=>{if(!document.body.contains(ov))return clearInterval(ponteTimer);ponteCarregar()},4000)}
 let ponteTimer=null;
-function ponteIniciar(){if(!$("po-on"))return;$("po-copy").onclick=()=>{copy($("po-url").value);toast("Endereço copiado.")};
- $("po-on").onclick=async()=>{try{const tok=$("po-tok").value.trim();await api("POST","/api/ponte",{...(tok?{token:tok}:{}),ativa:true});$("po-tok").value="";toast("Ligando a ponte…");ponteCarregar()}catch(x){toast(x.message||"Não deu certo.")}};
- $("po-off").onclick=async()=>{try{await api("POST","/api/ponte",{ativa:false});ponteCarregar()}catch(x){toast(x.message)}};
- $("po-alt").onchange=async()=>{try{await api("POST","/api/ponte",{alterar:$("po-alt").checked});toast($("po-alt").checked?"A IA online agora pode alterar dados.":"A IA online só consulta.");ponteCarregar()}catch(x){toast(x.message)}};
- $("po-del").onclick=async()=>{if(!confirm("Apagar o token e desligar a ponte neste computador?"))return;try{await api("DELETE","/api/ponte");ponteCarregar()}catch(x){toast(x.message)}};
- ponteCarregar();clearInterval(ponteTimer);ponteTimer=setInterval(()=>{if(!document.body.contains($("po-st")))return clearInterval(ponteTimer);ponteCarregar()},4000)}
+async function ponteCarregar(){const ov=$("po-ov");if(!ov)return;try{const e=await api("GET","/api/ponte");ov.querySelector("#po-url").value=e.conector;ov.querySelector("#po-painel").href=e.site+"/painel";ov.querySelector("#po-tok").placeholder=e.tokenSalvo?"Token salvo neste computador (cole outro para trocar)":"Cole aqui o token do programa";
+  ov.querySelector("#po-chip").textContent=PONTE_TXT[e.estado];ov.querySelector("#po-st").textContent=PONTE_TXT[e.estado]+(e.erro?" — "+e.erro:"")+(e.chamadas?" · pedidos atendidos: "+e.chamadas:"");
+  const gr=ov.querySelector("#po-gr");if(!gr.firstChild||gr.dataset.n!==String(e.grupos.length)){gr.dataset.n=e.grupos.length;gr.innerHTML="";for(const g of e.grupos){const l=h("label",{style:"display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--bd);cursor:pointer"});const c=h("input",{type:"checkbox",id:"po-g-"+g.id,style:"margin-top:3px;width:18px;height:18px"});c.onchange=async()=>{try{await api("POST","/api/ponte",{permissoes:{[g.id]:c.checked}});toast(c.checked?"Liberado para a IA.":"Desligado para a IA.");ponteCarregar()}catch(x){toast(x.message);c.checked=!c.checked}};const t=h("span",{});const b=h("b",{});b.textContent=g.rotulo;t.append(b);if(g.obs){const o=h("div",{class:"mu"});o.textContent=g.obs;t.append(o)}l.append(c,t);gr.append(l)}}
+  for(const g of e.grupos){const c=ov.querySelector("#po-g-"+g.id);if(c&&document.activeElement!==c)c.checked=!!e.permissoes[g.id]}
+  const ia=ov.querySelector("#po-ias");ia.innerHTML="";if(!e.ias.length){ia.textContent=e.estado==="conectado"?"Nenhuma IA usou ainda. Quando você pedir algo no Claude, ele aparece aqui.":"Ligue a ponte e conecte a sua IA. Ela aparece aqui quando começar a usar."}else for(const x of e.ias){const d=h("div",{style:"padding:6px 0;border-bottom:1px solid var(--bd)"});const b=h("b",{});b.textContent="🟢 "+x.nome;const o=h("div",{class:"mu"});o.textContent=(x.chamadas?x.chamadas+" pedido(s)":"conectada")+(x.ultimo?" · último uso: "+new Date(x.ultimo).toLocaleString("pt-BR"):"");d.append(b,o);ia.append(d)}
+ }catch(x){}}
+function ponteIniciar(){if($("po-abrir"))$("po-abrir").onclick=conexoesIA;if($("ai-con"))$("ai-con").onclick=conexoesIA}
 async function instalarClaude(){try{const j=await api("POST","/api/claude/instalar",{});const m="Pronto! Agora FECHE o Claude Desktop por completo (clique com o botão direito no ícone ao lado do relógio e escolha Sair) e abra de novo. Deixe o GBI IMOB aberto.";const r=$("c-mcpi-r");if(r)r.textContent=m;try{localStorage.setItem("pp-claude","1")}catch(e){}toast("Instalado no Claude Desktop")}catch(e){const r=$("c-mcpi-r");if(r)r.textContent=e.message;toast(e.message)}}
 let PPIM=null;
 function segCart(){const cli=tab==="cart"||tab==="leads";const mk=(k,t,on)=>h("button",{type:"button",class:"b sm"+(on?" p":""),"data-seg":k,onclick:()=>{tab=k;render();scrollTo(0,0)}},t);
@@ -1320,7 +1351,7 @@ function init(){
  $("c-mcp").value=JSON.stringify({mcpServers:{"brito-imoveis":{command:"node",args:["CAMINHO\\brito-imoveis\\mcp\\brito-mcp.js"]}}},null,2);
  $("c-mcpcopy").onclick=()=>copy($("c-mcp").value);
  ponteIniciar();
- if($("ai-ext"))$("ai-ext").onclick=async()=>{await instalarClaude();const d=$("ai-ext").closest("div");toast("Se der erro, use Configurações › Conectar ao Claude.")};
+ ponteIniciar();if($("ai-ext"))$("ai-ext").onclick=async()=>{await instalarClaude();const d=$("ai-ext").closest("div");toast("Se der erro, use Configurações › Conectar ao Claude.")};
  $("mi-copy").onclick=async()=>{try{copy((await api("GET","/api/manual-ia")).texto)}catch(e){toast(e.message)}};
  $("mi-down").onclick=async()=>{try{const t=(await api("GET","/api/manual-ia")).texto,a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/plain;charset=utf-8"}));a.download="GBI-IMOB-comando-de-estudo.txt";document.body.append(a);a.click();a.remove()}catch(e){toast(e.message)}};
  $("c-mcpb").onclick=baixarExtensao;

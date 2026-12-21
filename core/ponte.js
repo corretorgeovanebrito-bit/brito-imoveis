@@ -9,7 +9,16 @@ const crypto = require('crypto');
 const { URL } = require('url');
 
 const SITE_PADRAO = 'https://www.britoimoveisminas.com.br';
-const LEITURA = ['bm_listar', 'bm_cruzamentos', 'bm_avisos', 'bm_agenda', 'bm_imoveis', 'bm_caixa_fluxo']; // só consultam; o resto altera dados, envia ou publica
+const GRUPOS = { // o que a IA online pode fazer (cada grupo liga/desliga sozinho)
+  consultar: { rotulo: 'Ver clientes, imóveis, agenda, avisos e caixa', obs: 'Só consulta, não muda nada.', tools: ['bm_listar', 'bm_cruzamentos', 'bm_avisos', 'bm_agenda', 'bm_imoveis', 'bm_caixa_fluxo'] },
+  cadastrar: { rotulo: 'Cadastrar e mudar clientes, imóveis e parceiros', obs: 'Inclui mudar etapa e descartar.', tools: ['bm_cadastrar', 'bm_mudar_etapa', 'bm_parceiro', 'bm_descartar', 'bm_imovel_cadastrar'] },
+  agenda: { rotulo: 'Criar compromissos na agenda', obs: '', tools: ['bm_agenda_criar'] },
+  busca: { rotulo: 'Fazer busca e varredura de oportunidades', obs: 'Pesquisa em fontes públicas.', tools: ['bm_varredura'] },
+  contratos: { rotulo: 'Gerar contratos e mensagens', obs: 'Mensagens só são preparadas; você é quem envia.', tools: ['bm_contrato', 'bm_mensagem'] },
+  divulgar: { rotulo: 'Divulgar imóveis', obs: 'Publicar para o público sempre pede a sua permissão no programa.', tools: ['bm_divulgar'] },
+  caixa: { rotulo: 'Lançar no caixa (finanças)', obs: '', tools: ['bm_caixa_lancar'] },
+};
+const LEITURA = GRUPOS.consultar.tools;
 const ESPERAS = [2000, 5000, 10000, 30000];
 
 // ---- WebSocket cliente mínimo (RFC 6455): texto, ping/pong, fechamento, fragmentação ----
@@ -76,9 +85,12 @@ class Ponte {
   constructor({ dataDir, versao, tools }) {
     this.arq = path.join(dataDir, 'ponte.json'); this.versao = versao || ''; this.dataDir = dataDir;
     this.tools = tools; if (tools.setDir) tools.setDir(dataDir);
-    this.cfg = { site: SITE_PADRAO, token: '', ativa: false, alterar: false };
+    this.cfg = { site: SITE_PADRAO, token: '', ativa: false, perm: { consultar: true } };
     try { this.cfg = { ...this.cfg, ...JSON.parse(fs.readFileSync(this.arq, 'utf8')) }; } catch (e) { /* primeira vez */ }
     if (this.cfg.site === 'https://britoimoveisminas.com.br') this.cfg.site = SITE_PADRAO; // endereço antigo (sem www)
+    if (!this.cfg.perm || typeof this.cfg.perm !== 'object') this.cfg.perm = { consultar: true };
+    if (this.cfg.alterar === true) { for (const g of Object.keys(GRUPOS)) this.cfg.perm[g] = true; delete this.cfg.alterar; } // versão 0.51.0 tinha uma chave só
+    this.clientes = new Map();
     this.estado_ = 'desconectado'; this.erro = ''; this.chamadas = 0; this.ultima = ''; this.tentativa = 0; this.ws = null; this.timers = {};
     this.esperas = ESPERAS; this.tempoMax = 55000;
   }
@@ -87,19 +99,19 @@ class Ponte {
   enderecoConector() { return this._base() + '/mcp'; }
   enderecoPonte() { return this._base().replace(/^http/i, 'ws') + '/bridge'; }
   estado() {
-    return { site: this._base(), conector: this.enderecoConector(), ativa: !!this.cfg.ativa, alterar: !!this.cfg.alterar, tokenSalvo: !!this.cfg.token, estado: this.estado_, erro: this.erro, chamadas: this.chamadas, ultimaChamada: this.ultima };
+    return { site: this._base(), conector: this.enderecoConector(), ativa: !!this.cfg.ativa, permissoes: Object.fromEntries(Object.keys(GRUPOS).map((g) => [g, !!this.cfg.perm[g]])), grupos: Object.entries(GRUPOS).map(([id, g]) => ({ id, rotulo: g.rotulo, obs: g.obs })), ias: [...this.clientes.entries()].map(([nome, v]) => ({ nome, ...v })).sort((a, b) => (b.ultimo || '').localeCompare(a.ultimo || '')), tokenSalvo: !!this.cfg.token, estado: this.estado_, erro: this.erro, chamadas: this.chamadas, ultimaChamada: this.ultima };
   }
   config(b) {
     if (typeof b.site === 'string' && b.site.trim()) { if (!/^https?:\/\/[^\s]+$/i.test(b.site.trim())) throw new Error('O endereço do site precisa começar com https://'); this.cfg.site = b.site.trim(); }
     if (typeof b.token === 'string' && b.token.trim() && !b.token.startsWith('••••')) this.cfg.token = b.token.trim();
-    if (typeof b.alterar === 'boolean') this.cfg.alterar = b.alterar;
+    if (b.permissoes && typeof b.permissoes === 'object') for (const g of Object.keys(GRUPOS)) if (typeof b.permissoes[g] === 'boolean') this.cfg.perm[g] = b.permissoes[g];
     if (typeof b.ativa === 'boolean') { if (b.ativa && !this.cfg.token) throw new Error('Cole primeiro o token que o site gerou para você.'); this.cfg.ativa = b.ativa; }
     this._salvar(); this.parar(); this.erro = '';
     if (this.cfg.ativa && this.cfg.token) this.conectar();
     return this.estado();
   }
   remover() { this.cfg.token = ''; this.cfg.ativa = false; this._salvar(); this.parar(); this.erro = ''; return this.estado(); }
-  _ferramentas() { return this.tools.TOOLS.filter((t) => this.cfg.alterar || LEITURA.includes(t.name)); }
+  _ferramentas() { const ok = new Set(); for (const [g, d] of Object.entries(GRUPOS)) if (this.cfg.perm[g]) d.tools.forEach((n) => ok.add(n)); return this.tools.TOOLS.filter((t) => ok.has(t.name)); }
   conectar() {
     if (!this.cfg.ativa || !this.cfg.token || this.ws) return;
     this.estado_ = 'conectando'; let ws;
@@ -116,13 +128,19 @@ class Ponte {
     let m; try { m = JSON.parse(t); } catch (e) { return; }
     if (m.type === 'ready') { this.estado_ = 'conectado'; this.erro = ''; this.tentativa = 0; clearInterval(this.timers.ping); this.timers.ping = setInterval(() => { try { ws.enviar({ type: 'ping' }); } catch (e) { /* cai e reconecta */ } }, 25000); this.timers.ping.unref && this.timers.ping.unref(); }
     else if (m.type === 'call') this._chamar(ws, m);
+    else if (m.type === 'clientes' && Array.isArray(m.lista)) { for (const c of m.lista.slice(0, 20)) this._viuCliente(c && (c.nome || c.name), false, c && c.desde); }
     else if (m.type === 'error') { this.erro = String(m.message || m.code || 'erro do site').slice(0, 200); }
+  }
+  _viuCliente(nome, chamada, desde) {
+    nome = String(nome || '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 40); if (!nome) return;
+    const v = this.clientes.get(nome) || { desde: desde || new Date().toISOString(), chamadas: 0, ultimo: '' };
+    if (chamada) { v.chamadas++; v.ultimo = new Date().toISOString(); } this.clientes.set(nome, v);
   }
   async _chamar(ws, m) {
     const id = m.id; const resp = (o) => { try { ws.enviar({ type: 'result', id, ...o }); } catch (e) { /* conexão caiu */ } };
     const t = this._ferramentas().find((x) => x.name === m.tool);
-    if (!t) { const existe = this.tools.TOOLS.some((x) => x.name === m.tool); return resp({ ok: false, error: existe ? 'Esta ação altera dados e está desligada para a IA online. Ligue em Configurações › Conectar ao Claude, no GBI IMOB.' : 'Ferramenta desconhecida.' }); }
-    this.chamadas++; this.ultima = new Date().toISOString();
+    if (!t) { const existe = this.tools.TOOLS.some((x) => x.name === m.tool); return resp({ ok: false, error: existe ? 'Esta ação está desligada para a IA online. Ligue em Conexões com IA, no GBI IMOB.' : 'Ferramenta desconhecida.' }); }
+    this.chamadas++; this.ultima = new Date().toISOString(); this._viuCliente(m.cliente, true);
     try {
       const r = await Promise.race([t.run(m.args && typeof m.args === 'object' ? m.args : {}), new Promise((_, no) => setTimeout(() => no(new Error('O programa demorou para responder.')), this.tempoMax))]);
       resp({ ok: true, content: [{ type: 'text', text: JSON.stringify(r, null, 1) }] });
@@ -145,4 +163,4 @@ class Ponte {
   iniciar() { if (this.cfg.ativa && this.cfg.token) this.conectar(); }
 }
 
-module.exports = { Ponte, WS, LEITURA, SITE_PADRAO };
+module.exports = { Ponte, WS, LEITURA, GRUPOS, SITE_PADRAO };
