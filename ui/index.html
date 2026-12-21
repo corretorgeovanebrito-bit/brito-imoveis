@@ -170,6 +170,7 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
  main{padding:0 12px 60px}
  .top{top:auto;position:static;margin:12px 0}.pill{padding:9px 16px;font-size:14px}.user .ut small{display:none}
 }
+.ponto{display:inline-block;width:10px;height:10px;border-radius:50%;background:#22c55e;margin-right:6px;box-shadow:0 0 0 0 rgba(34,197,94,.7);animation:pulsa 1.8s infinite}.ponto.off{background:#9ca3af;animation:none}@keyframes pulsa{70%{box-shadow:0 0 0 7px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
 </style>
 </head>
 <body>
@@ -203,8 +204,15 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
   <div class="row" style="margin-top:6px"><input id="lc-tk" type="password" autocomplete="off" placeholder="token do GitHub" style="flex:1"><button class="b" id="lc-tk-s">Salvar</button></div></div>
 </section>
 <section id="t-ia" hidden>
- <div class="card" id="ai-card">
-  <div class="row" style="justify-content:space-between;align-items:center"><b>Conectar a IA</b><span id="ai-st" class="tag" style="background:var(--q)">Não conectada</span></div>
+ <div class="card" id="po-card">
+  <div class="row" style="justify-content:space-between;align-items:center"><b>Conexões com IA</b><span id="pc-st" class="tag">⚪ Desligada</span></div>
+  <div class="mu" style="margin:6px 0">Copie o endereço e cole na sua IA (Claude, ChatGPT…), em <b>Conectores → Adicionar conector personalizado</b>. Depois é só pedir a ela: o programa faz por dentro e mostra na tela.</div>
+  <div class="row" style="flex-wrap:wrap"><input id="pc-url" readonly style="flex:1;min-width:220px;font-family:monospace"><button class="b p" id="pc-copy">Copiar</button></div>
+  <div id="pc-ias" style="margin-top:10px"></div>
+  <div class="row" style="margin-top:8px"><button class="b p" id="pc-abrir">Abrir Conexões com IA</button></div>
+ </div>
+ <details class="card" id="ai-card">
+  <summary style="cursor:pointer"><b>Avançado: usar uma chave de IA</b> <span id="ai-st" class="tag" style="background:var(--q)">Não conectada</span></summary>
   <div class="mu" id="ai-msg" style="margin:6px 0">Opcional: para o Gbizinho ficar ainda mais esperto, cole aqui a chave da IA que você quer usar. A chave fica só neste computador. Você pega a chave no site da empresa da IA (console.anthropic.com para o Claude, platform.openai.com para o ChatGPT).</div>
   <div class="grid">
    <div><label for="ai-prov">Qual IA</label><select id="ai-prov"><option value="claude">Claude (Anthropic)</option><option value="openai">ChatGPT (OpenAI)</option><option value="meta">Muse (Meta)</option><option value="gemini">Gemini (Google) — chave GRÁTIS</option><option value="groq">Groq (Llama) — chave GRÁTIS</option></select></div>
@@ -212,7 +220,7 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
   </div>
   <div class="row" style="margin-top:8px"><button class="b p" id="ai-save">Conectar</button><button class="b" id="ai-test">Testar</button><button type="button" class="b" id="ai-ext" title="Sem chave de API: usa o seu plano do Claude no Claude Desktop">Conectar ao Claude Desktop (sem chave)</button><button type="button" class="b" id="ai-con" title="Endereço para colar em qualquer IA">🔌 Conexões com IA</button></div>
   <div class="mu" id="ai-res" style="margin-top:6px"></div>
- </div>
+ </details>
  <div class="card" id="as-card">
   <div class="row" style="justify-content:space-between;align-items:center"><b>Assistente</b>
    <label class="row" style="gap:6px;margin:0;font-size:12px">Ações do programa:<select id="as-modo"><option value="perguntar">Perguntar antes de tudo</option><option value="interno">Fazer sozinho o que é interno</option></select></label></div>
@@ -862,6 +870,21 @@ async function ponteCarregar(){const ov=$("po-ov");if(!ov)return;try{const e=awa
   for(const g of e.grupos){const c=ov.querySelector("#po-g-"+g.id);if(c&&document.activeElement!==c)c.checked=!!e.permissoes[g.id]}
   const ia=ov.querySelector("#po-ias");ia.innerHTML="";if(!e.ias.length){ia.textContent=e.estado==="conectado"?"Nenhuma IA usou ainda. Quando você pedir algo no Claude, ele aparece aqui.":"Ligue a ponte e conecte a sua IA. Ela aparece aqui quando começar a usar."}else for(const x of e.ias){const d=h("div",{style:"padding:6px 0;border-bottom:1px solid var(--bd)"});const b=h("b",{});b.textContent="🟢 "+x.nome;const o=h("div",{class:"mu"});o.textContent=(x.chamadas?x.chamadas+" pedido(s)":"conectada")+(x.ultimo?" · último uso: "+new Date(x.ultimo).toLocaleString("pt-BR"):"");d.append(b,o);ia.append(d)}
  }catch(x){}}
+
+let ponteUlt=null;
+async function ponteVigia(){
+ const rec=$("pc-st");
+ try{const e=await api("GET","/api/ponte");
+  if(rec){const on=e.estado==="conectado";$("pc-st").textContent=PONTE_TXT[e.estado];$("pc-url").value=e.conector;const box=$("pc-ias");box.innerHTML="";
+   if(on){const nomes=e.ias.length?e.ias:[{nome:"IA conectada",chamadas:0,semNome:true}];for(const x of nomes){const d=h("div",{style:"padding:5px 0"});const pt=h("span",{class:"ponto"});const b=h("b",{});b.textContent=x.nome;const o=h("span",{class:"mu"});o.textContent=" · online"+(x.ultimo?" · último pedido: "+new Date(x.ultimo).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"");d.append(pt,b,o);box.append(d)}}
+   else{const d=h("div",{class:"mu"});const pt=h("span",{class:"ponto off"});d.append(pt,document.createTextNode(e.tokenSalvo?(e.erro||"Programa desligado do site."):"Nenhuma IA conectada ainda. Abra Conexões com IA para ligar."));box.append(d)}
+   $("pc-copy").onclick=()=>copy($("pc-url").value);$("pc-abrir").onclick=conexoesIA}
+  const ev=await api("GET","/api/ponte/atividade"+(ponteUlt===null?"":"?desde="+ponteUlt));
+  if(ponteUlt!==null)for(const x of ev.eventos){toast("🔌 "+x.ia+" "+x.resumo);if(x.aba){const o=$("po-ov");if(o)o.remove();tab=x.aba;render();scrollTo(0,0);if(x.aba==="scan"&&x.modo)setTimeout(()=>{try{scModo(x.modo)}catch(e){}},150)}}
+  ponteUlt=ev.ultimo
+ }catch(x){}
+ setTimeout(ponteVigia,rec?3000:3000)}
+setTimeout(ponteVigia,1500);
 function ponteIniciar(){if($("po-abrir"))$("po-abrir").onclick=conexoesIA;if($("ai-con"))$("ai-con").onclick=conexoesIA}
 async function instalarClaude(){try{const j=await api("POST","/api/claude/instalar",{});const m="Pronto! Agora FECHE o Claude Desktop por completo (clique com o botão direito no ícone ao lado do relógio e escolha Sair) e abra de novo. Deixe o GBI IMOB aberto.";const r=$("c-mcpi-r");if(r)r.textContent=m;try{localStorage.setItem("pp-claude","1")}catch(e){}toast("Instalado no Claude Desktop")}catch(e){const r=$("c-mcpi-r");if(r)r.textContent=e.message;toast(e.message)}}
 let PPIM=null;

@@ -10,6 +10,7 @@ const { URL } = require('url');
 
 const SITE_PADRAO = 'https://www.britoimoveisminas.com.br';
 const GRUPOS = { // o que a IA online pode fazer (cada grupo liga/desliga sozinho)
+  gbizinho: { rotulo: 'Pedir ao Gbizinho (buscas e tarefas feitas por dentro do programa)', obs: 'Igual ao robozinho: a busca começa sozinha e aparece na tela. O que muda dados ou publica continua pedindo o seu “Permitir” no programa.', tools: ['gbizinho', 'gbizinho_tarefas'] },
   consultar: { rotulo: 'Ver clientes, imóveis, agenda, avisos e caixa', obs: 'Só consulta, não muda nada.', tools: ['bm_listar', 'bm_cruzamentos', 'bm_avisos', 'bm_agenda', 'bm_imoveis', 'bm_caixa_fluxo'] },
   cadastrar: { rotulo: 'Cadastrar e mudar clientes, imóveis e parceiros', obs: 'Inclui mudar etapa e descartar.', tools: ['bm_cadastrar', 'bm_mudar_etapa', 'bm_parceiro', 'bm_descartar', 'bm_imovel_cadastrar'] },
   agenda: { rotulo: 'Criar compromissos na agenda', obs: '', tools: ['bm_agenda_criar'] },
@@ -20,6 +21,8 @@ const GRUPOS = { // o que a IA online pode fazer (cada grupo liga/desliga sozinh
 };
 const LEITURA = GRUPOS.consultar.tools;
 const ESPERAS = [2000, 5000, 10000, 30000];
+const ABA_BM = { bm_listar: 'cart', bm_cadastrar: 'cart', bm_mudar_etapa: 'cart', bm_parceiro: 'cart', bm_descartar: 'cart', bm_cruzamentos: 'match', bm_varredura: 'scan', bm_agenda: 'ag', bm_agenda_criar: 'ag', bm_imoveis: 'imv', bm_imovel_cadastrar: 'imv', bm_contrato: 'ctr', bm_mensagem: 'ctr', bm_caixa_lancar: 'fin', bm_caixa_fluxo: 'fin' };
+const RESUMO = { gbizinho: 'pediu ao Gbizinho', gbizinho_tarefas: 'olhou as tarefas em andamento', bm_listar: 'consultou a carteira', bm_cadastrar: 'cadastrou alguém', bm_mudar_etapa: 'mudou uma etapa', bm_cruzamentos: 'consultou os cruzamentos', bm_varredura: 'iniciou uma varredura', bm_parceiro: 'cadastrou um parceiro', bm_descartar: 'descartou um registro', bm_avisos: 'consultou os avisos', bm_agenda: 'consultou a agenda', bm_agenda_criar: 'criou um compromisso', bm_divulgar: 'preparou uma divulgação', bm_imoveis: 'consultou os imóveis', bm_imovel_cadastrar: 'cadastrou um imóvel', bm_contrato: 'montou um contrato', bm_mensagem: 'preparou uma mensagem', bm_caixa_lancar: 'lançou no caixa', bm_caixa_fluxo: 'consultou o caixa' };
 
 // ---- WebSocket cliente mínimo (RFC 6455): texto, ping/pong, fechamento, fragmentação ----
 class WS {
@@ -85,12 +88,14 @@ class Ponte {
   constructor({ dataDir, versao, tools }) {
     this.arq = path.join(dataDir, 'ponte.json'); this.versao = versao || ''; this.dataDir = dataDir;
     this.tools = tools; if (tools.setDir) tools.setDir(dataDir);
-    this.cfg = { site: SITE_PADRAO, token: '', ativa: false, perm: { consultar: true } };
+    this.cfg = { site: SITE_PADRAO, token: '', ativa: false, perm: { consultar: true, gbizinho: true } };
     try { this.cfg = { ...this.cfg, ...JSON.parse(fs.readFileSync(this.arq, 'utf8')) }; } catch (e) { /* primeira vez */ }
     if (this.cfg.site === 'https://britoimoveisminas.com.br') this.cfg.site = SITE_PADRAO; // endereço antigo (sem www)
     if (!this.cfg.perm || typeof this.cfg.perm !== 'object') this.cfg.perm = { consultar: true };
+    if (this.cfg.perm.gbizinho === undefined) this.cfg.perm.gbizinho = true;
     if (this.cfg.alterar === true) { for (const g of Object.keys(GRUPOS)) this.cfg.perm[g] = true; delete this.cfg.alterar; } // versão 0.51.0 tinha uma chave só
-    this.clientes = new Map();
+    this.clientes = new Map(); this.atividade = []; this.seq = 0; this.chatId = '';
+    this.extras = this._extras();
     this.estado_ = 'desconectado'; this.erro = ''; this.chamadas = 0; this.ultima = ''; this.tentativa = 0; this.ws = null; this.timers = {};
     this.esperas = ESPERAS; this.tempoMax = 55000;
   }
@@ -111,7 +116,30 @@ class Ponte {
     return this.estado();
   }
   remover() { this.cfg.token = ''; this.cfg.ativa = false; this._salvar(); this.parar(); this.erro = ''; return this.estado(); }
-  _ferramentas() { const ok = new Set(); for (const [g, d] of Object.entries(GRUPOS)) if (this.cfg.perm[g]) d.tools.forEach((n) => ok.add(n)); return this.tools.TOOLS.filter((t) => ok.has(t.name)); }
+  _extras() {
+    const api = this.tools.api;
+    return [
+      { name: 'gbizinho', description: 'USE ESTA para qualquer pedido do corretor que o programa sabe fazer: busca de vendedores ou compradores, oportunidades da carteira, leilões, cadastros, agenda, imóveis, mensagens, contratos, caixa. Escreva o pedido em português, como o corretor falaria (ex.: "buscar vendedores de sítio em Guaxupé raio 100 km"). O Gbizinho executa SOZINHO por dentro do programa e mostra tudo na tela, igual ao robozinho; buscas longas continuam em segundo plano (acompanhe com gbizinho_tarefas). O que altera dados ou publica fica como proposta aguardando o "Permitir" do corretor no programa: avise isso a ele.',
+        inputSchema: { type: 'object', properties: { mensagem: { type: 'string', description: 'O pedido, em português simples' } }, required: ['mensagem'] },
+        run: async (a) => {
+          const msg = String(a.mensagem || '').trim(); if (!msg) throw new Error('Diga o que o Gbizinho deve fazer.');
+          if (!this.chatId) { try { this.chatId = ((await api('POST', '/api/chats', { titulo: 'Pedidos da IA online' })).chat || {}).id || ''; } catch (e) { this.chatId = ''; } }
+          const t0 = Date.now(); const r = await api('POST', '/api/assistente', { mensagem: msg, chatId: this.chatId });
+          let busca = null; try { const ts = (await api('GET', '/api/prospeccao/tarefas')).tarefas || []; busca = ts.find((t) => (t.inicio || 0) >= t0 - 1000 && !t.fim) || ts.find((t) => (t.inicio || 0) >= t0 - 1000) || null; } catch (e) { /* sem tarefa */ }
+          this._ev.aba = busca ? 'scan' : this._abaPorPassos(r.passos); this._ev.modo = busca ? (busca.tipo === 'compra' ? 'compra' : 'venda') : '';
+          return { resposta: r.resposta, estado: r.estado || '', propostasAguardandoPermitir: (r.propostas || []).map((x) => ({ id: x.id, texto: x.texto || x.descricao || x.resumo || x.titulo || '' })), buscaIniciada: busca ? { id: busca.id, titulo: busca.titulo, andamento: busca.fim ? 'terminou' : (busca.pct || 0) + '%' } : null, aviso: (r.propostas || []).length ? 'Há ação aguardando o Permitir do corretor no programa.' : '' };
+        } },
+      { name: 'gbizinho_tarefas', description: 'Mostra as buscas e tarefas em andamento no programa, com a porcentagem e a etapa atual. Use para acompanhar o que o Gbizinho está fazendo.', inputSchema: { type: 'object', properties: {} },
+        run: async () => { const r = await api('GET', '/api/prospeccao/tarefas'); this._ev.aba = 'scan'; return { tarefas: (r.tarefas || []).slice(0, 10).map((t) => ({ id: t.id, titulo: t.titulo, tipo: t.tipo, andamento: t.fim ? 'terminou' : (t.pct || 0) + '%', etapa: t.etapa, erro: t.erro || '', resultado: t.resultado || '' })) }; } },
+    ];
+  }
+  _abaPorPassos(passos) {
+    const n = (passos || []).map((x) => x.ferramenta || '').join(' ');
+    if (/busca|oportunidades|leilao|conteudo|compradores|contatos_publicos|pesquisar/.test(n)) return 'scan'; if (/agenda|compromisso/.test(n)) return 'ag'; if (/caixa/.test(n)) return 'fin'; if (/imovel|imoveis/.test(n)) return 'imv'; if (/contrato|mensagem/.test(n)) return 'ctr'; if (/pessoa|etapa|descartar/.test(n)) return 'cart'; return '';
+  }
+  _evento(ia, tool, resumo, aba, modo) { this.atividade.push({ id: ++this.seq, quando: new Date().toISOString(), ia: ia || 'IA online', tool, resumo, aba: aba || '', modo: modo || '' }); if (this.atividade.length > 40) this.atividade.shift(); }
+  eventos(desde) { const d = Number(desde); return { ultimo: this.seq, eventos: Number.isFinite(d) ? this.atividade.filter((e) => e.id > d) : [] }; }
+  _ferramentas() { const ok = new Set(); for (const [g, d] of Object.entries(GRUPOS)) if (this.cfg.perm[g]) d.tools.forEach((n) => ok.add(n)); return [...this.tools.TOOLS, ...this.extras].filter((t) => ok.has(t.name)); }
   conectar() {
     if (!this.cfg.ativa || !this.cfg.token || this.ws) return;
     this.estado_ = 'conectando'; let ws;
@@ -139,10 +167,12 @@ class Ponte {
   async _chamar(ws, m) {
     const id = m.id; const resp = (o) => { try { ws.enviar({ type: 'result', id, ...o }); } catch (e) { /* conexão caiu */ } };
     const t = this._ferramentas().find((x) => x.name === m.tool);
-    if (!t) { const existe = this.tools.TOOLS.some((x) => x.name === m.tool); return resp({ ok: false, error: existe ? 'Esta ação está desligada para a IA online. Ligue em Conexões com IA, no GBI IMOB.' : 'Ferramenta desconhecida.' }); }
+    if (!t) { const existe = [...this.tools.TOOLS, ...this.extras].some((x) => x.name === m.tool); return resp({ ok: false, error: existe ? 'Esta ação está desligada para a IA online. Ligue em Conexões com IA, no GBI IMOB.' : 'Ferramenta desconhecida.' }); }
     this.chamadas++; this.ultima = new Date().toISOString(); this._viuCliente(m.cliente, true);
+    this._ev = { aba: ABA_BM[t.name] || '', modo: '' }; const ev = this._ev; const ia = String(m.cliente || '').slice(0, 40);
     try {
       const r = await Promise.race([t.run(m.args && typeof m.args === 'object' ? m.args : {}), new Promise((_, no) => setTimeout(() => no(new Error('O programa demorou para responder.')), this.tempoMax))]);
+      this._evento(ia, t.name, RESUMO[t.name] || t.name, ev.aba, ev.modo);
       resp({ ok: true, content: [{ type: 'text', text: JSON.stringify(r, null, 1) }] });
     } catch (e) { resp({ ok: false, error: String(e.message || e).slice(0, 500) }); }
   }

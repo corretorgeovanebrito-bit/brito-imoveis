@@ -135,4 +135,4 @@ process.stdin.on('data', (c) => {
 });
 
 }
-module.exports = { TOOLS, setDir: (d) => { dir = d; } };
+module.exports = { TOOLS, api, setDir: (d) => { dir = d; } };
