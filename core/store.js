@@ -11,7 +11,7 @@ const DEFAULT_CONFIG = {
     claudeSearchTool: 'web_search_20250305',
     openaiKey: '', openaiModel: '', openaiQuickModel: '',
     metaKey: '', metaModel: 'muse-spark-1.1', metaQuickModel: '',
-    geminiKey: '', geminiModel: 'gemini-2.0-flash', geminiQuickModel: '',
+    geminiKey: '', geminiModel: 'gemini-3.8-flash', geminiQuickModel: '',
     groqKey: '', groqModel: 'llama-3.3-70b-versatile', groqQuickModel: '',
   },
   // Preços em USD por milhão de tokens (confira nas páginas oficiais; usados só para estimar o gasto).
@@ -84,6 +84,7 @@ class Store {
           empresa: { ...DEFAULT_CONFIG.empresa, ...((d.config || {}).empresa || {}) },
           youtube: { ...DEFAULT_CONFIG.youtube, ...((d.config || {}).youtube || {}) },
           metaPerfil: { ...DEFAULT_CONFIG.metaPerfil, ...((d.config || {}).metaPerfil || {}) } };
+        if (this.data.config.ai && ['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.0-flash-001'].includes(this.data.config.ai.geminiModel)) this.data.config.ai.geminiModel = DEFAULT_CONFIG.ai.geminiModel; // modelos aposentados pelo Google
       } catch (e) {
         fs.copyFileSync(this.file, this.file + '.corrompido-' + Date.now());
       }
