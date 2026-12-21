@@ -21,6 +21,11 @@ const GRUPOS = { // o que a IA online pode fazer (cada grupo liga/desliga sozinh
 };
 const LEITURA = GRUPOS.consultar.tools;
 const ESPERAS = [2000, 5000, 10000, 30000];
+const INSTRUCOES = 'GBI IMOB: programa de uma corretora de imóveis (Brito Imóveis, Guaranésia-MG), aberto no computador do corretor. Você trabalha JUNTO com o Gbizinho, o assistente do programa.\n' +
+  'REGRA PRINCIPAL: para qualquer pedido do corretor (buscar vendedores ou compradores, oportunidades da carteira, leilões, cadastrar, agenda, imóveis, mensagens, contratos, caixa), chame a ferramenta "gbizinho" com o pedido em português, como o corretor falou. Ele executa sozinho por dentro do programa; buscas longas continuam em segundo plano e você acompanha com "gbizinho_tarefas".\n' +
+  'NUNCA use controle do computador, mouse, teclado ou captura de tela para o GBI IMOB, e não peça acesso ao computador.\n' +
+  'O que altera dados ou publica fica como proposta aguardando o "Permitir" do corretor no programa: avise que está aguardando. Mensagens de WhatsApp só são preparadas; quem envia é o corretor.\n' +
+  'Nunca invente telefone, e-mail, nome, valor ou localização; o que faltar, diga que falta. Só informação pública. Responda em português simples e curto, e diga o que o Gbizinho encontrou ou fez.';
 const ABA_BM = { bm_listar: 'cart', bm_cadastrar: 'cart', bm_mudar_etapa: 'cart', bm_parceiro: 'cart', bm_descartar: 'cart', bm_cruzamentos: 'match', bm_varredura: 'scan', bm_agenda: 'ag', bm_agenda_criar: 'ag', bm_imoveis: 'imv', bm_imovel_cadastrar: 'imv', bm_contrato: 'ctr', bm_mensagem: 'ctr', bm_caixa_lancar: 'fin', bm_caixa_fluxo: 'fin' };
 const RESUMO = { gbizinho: 'pediu ao Gbizinho', gbizinho_tarefas: 'olhou as tarefas em andamento', bm_listar: 'consultou a carteira', bm_cadastrar: 'cadastrou alguém', bm_mudar_etapa: 'mudou uma etapa', bm_cruzamentos: 'consultou os cruzamentos', bm_varredura: 'iniciou uma varredura', bm_parceiro: 'cadastrou um parceiro', bm_descartar: 'descartou um registro', bm_avisos: 'consultou os avisos', bm_agenda: 'consultou a agenda', bm_agenda_criar: 'criou um compromisso', bm_divulgar: 'preparou uma divulgação', bm_imoveis: 'consultou os imóveis', bm_imovel_cadastrar: 'cadastrou um imóvel', bm_contrato: 'montou um contrato', bm_mensagem: 'preparou uma mensagem', bm_caixa_lancar: 'lançou no caixa', bm_caixa_fluxo: 'consultou o caixa' };
 
@@ -145,7 +150,7 @@ class Ponte {
     this.estado_ = 'conectando'; let ws;
     try {
       ws = new WS(this.enderecoPonte(), { Authorization: 'Bearer ' + this.cfg.token }, {
-        open: () => { ws.enviar({ type: 'hello', app: 'gbi-imob', versao: this.versao, tools: this._ferramentas().map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) }); },
+        open: () => { ws.enviar({ type: 'hello', app: 'gbi-imob', versao: this.versao, instrucoes: INSTRUCOES, tools: this._ferramentas().map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) }); },
         message: (t) => this._msg(ws, t),
         close: (code, motivo) => this._caiu(ws, code, motivo),
       });
@@ -193,4 +198,4 @@ class Ponte {
   iniciar() { if (this.cfg.ativa && this.cfg.token) this.conectar(); }
 }
 
-module.exports = { Ponte, WS, LEITURA, GRUPOS, SITE_PADRAO };
+module.exports = { INSTRUCOES, Ponte, WS, LEITURA, GRUPOS, SITE_PADRAO };
