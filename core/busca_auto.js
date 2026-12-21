@@ -20,6 +20,38 @@ function perfil(x, texto) { // quem está falando: pessoa física (dono/comprado
   if (/olx|mercadolivre|marketplace/.test(h)) return /(profissional|loja|anunciante profissional)/.test(t) ? 'imobiliaria' : 'particular';
   return 'portal';
 }
+
+// ---- pente fino de localização: de que cidade/estado é DE VERDADE o anúncio ----
+const UFS = 'AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO';
+function ufDe(url, titulo) { // estado que o próprio anúncio declara: no endereço (sp.olx.com.br, /estado-sp/) ou no título ("- SP", "/SP", "(SP)")
+  let u = ''; try { const x = new URL(url); u = x.hostname + x.pathname; } catch (e) { u = String(url || ''); }
+  let m = /^([a-z]{2})\.olx\.com\.br/i.exec(u) || /\/estado-([a-z]{2})(?:\/|$)/i.exec(u); if (m && new RegExp('^(' + UFS + ')$', 'i').test(m[1])) return m[1].toUpperCase();
+  m = new RegExp('[-–,/·(|]\\s*(' + UFS + ')\\s*(?=[\\s)|,\\-–·/.]|$)').exec(String(titulo || '')); return m ? m[1] : '';
+}
+function paginaGenerica(x) { // página de listagem/busca do portal, não é um anúncio
+  const t = String(x.titulo || ''); let u = ''; try { u = new URL(x.url).pathname; } catch (e) { /* ok */ }
+  return /^["“]/.test(t.trim()) || /(s[ií]tios e fazendas|terrenos, s[ií]tios|im[óo]veis (rurais )?(à|a) venda|classificados)\b.*\b(no brasil|em todo o brasil)/i.test(t) || /\bno brasil\b\s*[-–|]\s*(olx|mercado)/i.test(t) || /\/(busca|search|resultados?|pesquisa)(\/|$)/i.test(u);
+}
+function resolverLocal(x, texto, d) { // devolve {cidade, uf, conf: 'alta'|'media'|'estado'|'baixa'|'nenhuma'}
+  const uf = ufDe(x.url, (x.titulo || '') + ' ' + (x.resumo || ''));
+  let slug = ''; try { slug = decodeURIComponent(new URL(x.url).pathname).replace(/[-_/.]+/g, ' '); } catch (e) { /* ok */ }
+  const ct = L.findCity((x.titulo || '') + ' ' + (x.resumo || '')) || L.findCity(slug); // título e resumo valem mais que o endereço
+  if (ct && (!uf || ct[1] === uf)) return { cidade: ct[0] + ' ' + ct[1], uf: ct[1], conf: 'alta' };
+  const corpo = L.norm(texto || ''); let melhor = null, nm = 0;
+  if (corpo && uf) for (const c of L.CITIES) { if (c[1] !== uf) continue; const cn = L.norm(c[0]); if (cn.length < 4) continue; let n = 0, i = -1; while ((i = corpo.indexOf(cn, i + 1)) >= 0 && n < 50) n++; if (n > nm) { nm = n; melhor = c; } }
+  if (melhor && nm >= 2) return { cidade: melhor[0] + ' ' + melhor[1], uf, conf: 'media' };
+  if (uf) return { cidade: '', uf, conf: 'estado' };
+  const cd = d && d.cidade ? L.findCity(d.cidade) : null; // sem estado declarado: cidade tirada do texto da página, pouco confiável
+  return cd ? { cidade: cd[0] + ' ' + cd[1], uf: cd[1], conf: 'baixa' } : { cidade: '', uf: '', conf: 'nenhuma' };
+}
+function foraDaRegiao(loc, orig, raio) { // true = descartar. orig = [nome, uf, lat, lng] da cidade pedida
+  if (!orig) return null;
+  const lim = (raio > 0 ? raio : 150) * (raio > 0 ? 1.25 : 1); const c1 = loc.cidade ? L.findCity(loc.cidade) : null;
+  const km = c1 ? Math.round(L.dist({ lat: orig[2], lng: orig[3] }, { lat: c1[2], lng: c1[3] })) : null;
+  if (km != null) return { fora: km > lim && loc.conf !== 'baixa' ? true : (km > lim && loc.conf === 'baixa' ? 'duvida' : false), km };
+  if (loc.uf && loc.uf !== orig[1] && lim < 300) return { fora: true, km: null };
+  return { fora: false, km: null };
+}
 function consultas(b) {
   if (b.nivel === 'avancada') b = { ...b, fino: true };
   if (b.livre) { const t = String(b.livre).trim(); return [{ q: t, fonte: 'Google' }, { q: t + ' olx', fonte: 'OLX' }, { q: t + ' site:facebook.com', fonte: 'Facebook' }, { q: t + ' site:instagram.com', fonte: 'Instagram' }, { q: t + ' (site:zapimoveis.com.br OR site:vivareal.com.br OR site:imovelweb.com.br OR site:chavesnamao.com.br)', fonte: 'Portais urbanos' }, { q: t + ' (site:lugarcerto.com.br OR site:mfrural.com.br OR site:canalrural.com.br)', fonte: 'Portais rurais' }, { q: 'imobiliária ' + t, fonte: 'Imobiliárias' }]; }
@@ -119,8 +151,13 @@ class BuscaAuto {
     const todos = [...vistos.values()]; const lista = todos.filter(relevante); job.descartados = todos.length - lista.length; job.acimaValor = 0;
     const ler = lista.slice(0, capL); const evitar = String(b.evitar || '').split(/[,;]/).map((w) => L.norm(w).trim()).filter(Boolean);
     const maxP = Number(b.preco) || 0; const palavras = String(b.extra || '').split(/[,;\s]+/).map((w) => L.norm(w)).filter((w) => w.length > 3 && !/^(ate|reais|mil|milhoes)$/.test(w));
+    const origem = b.cidade ? L.findCity(b.cidade) : null;
     const finalizar = (x, d, texto) => { job.analisados = (job.analisados || 0) + 1;
-      Object.assign(x, { preco: d.preco || null, telefone: d.contato || '', cidadeAn: d.cidade || '', tipoImovel: d.imovel, tipoNeg: d.tipo, obs: d.obs || '', rascunho: d });
+      if (paginaGenerica(x)) { job.descartados++; job.genericas = (job.genericas || 0) + 1; return; }
+      const loc = resolverLocal(x, texto, d); d.cidade = loc.cidade; x.localConf = loc.conf; x.ufAn = loc.uf;
+      Object.assign(x, { preco: d.preco || null, telefone: d.contato || '', cidadeAn: loc.cidade, tipoImovel: d.imovel, tipoNeg: d.tipo, obs: d.obs || '', rascunho: d });
+      const reg = foraDaRegiao(loc, origem, Number(b.raio) || 0);
+      if (reg && reg.fora === true) { job.foraRegiao = (job.foraRegiao || 0) + 1; (job.foraExemplos = job.foraExemplos || []).length < 3 && job.foraExemplos.push((loc.cidade || loc.uf) + (reg.km != null ? ' (' + reg.km + ' km)' : '')); return; }
       const tn = L.norm((x.titulo || '') + ' ' + (x.resumo || '') + ' ' + (texto || ''));
       if (evitar.some((w) => tn.includes(w))) { job.descartados++; return; }
       if (x.tipoImovel === 'qualquer' && !x.preco && !x.telefone && !/(imove|sitio|fazenda|chacara|terreno)/i.test(L.norm((x.titulo || '') + x.url))) { job.descartados++; return; }
@@ -130,6 +167,7 @@ class BuscaAuto {
       if (b.imovel && x.tipoImovel === b.imovel) { ad += 20; mot.push('tipo certo'); } else if (b.imovel && x.tipoImovel && x.tipoImovel !== 'qualquer') ad -= 15;
       if (maxP && x.preco) { ad += x.preco <= maxP ? 20 : 5; if (x.preco <= maxP) mot.push('dentro do valor'); }
       const hit = palavras.filter((w) => tn.includes(w)); if (hit.length) { ad += Math.min(20, hit.length * 10); mot.push('tem ' + hit.join(', ')); }
+      if (origem && ['baixa', 'nenhuma', 'estado'].includes(x.localConf)) { ad -= 12; mot.push('local não confirmado'); } else if (origem && x.localConf) mot.push('local conferido');
       if (x.telefone) { ad += 5; mot.push('com telefone'); } if (x.preco) ad += 5;
       x.perfil = perfil(x, texto); if (x.perfil === 'particular') { ad += 15; mot.push('pessoa física / proprietário'); } else if (x.perfil === 'imobiliaria') mot.push('imobiliária/corretor');
       x.aderencia = Math.max(5, Math.min(100, ad)); x.motivoAd = mot.join(' · '); job.resultados.push(x);
@@ -167,8 +205,9 @@ class BuscaAuto {
     if (job.acimaValor) resumo.push(job.acimaValor + ' anúncio(s) estavam acima do valor máximo e ficaram de fora.');
     resumo.push('Tipo de pesquisa: ' + ({ rapida: '⚡ rápida', media: '🔎 média', avancada: '🔍 avançada (pente fino)' }[b.nivel || (b.fino ? 'avancada' : 'media')]) + '.');
     if (b.fino || b.nivel === 'avancada') resumo.push('🔍 Pente fino: pesquisei com várias palavras, em cada portal, nas cidades vizinhas e nas redes, e li ' + rs.length + ' anúncio(s) um por um. Ordenei pelos que mais se parecem com o seu pedido.');
+    if (orig && (job.foraRegiao || job.genericas)) resumo.push('🧭 Conferi a localização de cada anúncio: ' + (job.foraRegiao ? 'descartei ' + job.foraRegiao + ' que estavam fora da região' + (job.foraExemplos && job.foraExemplos.length ? ' (ex.: ' + job.foraExemplos.join(', ') + ')' : '') : '') + (job.genericas ? (job.foraRegiao ? ' e ' : 'descartei ') + job.genericas + ' página(s) de listagem que não eram anúncio' : '') + '. Os de local não confirmado aparecem com essa marca.');
     if (!rs.length) resumo.push('Nada apareceu desta vez. Tente outra cidade, aumente o raio ou use os botões de cada rede.');
     return { resumo, porFonte, total: rs.length, comTelefone: tel, precoMin: precos[0] || null, precoMax: precos[precos.length - 1] || null, itens: rs.map((r) => { const alug = ['quer_alugar', 'oferece_aluguel'].includes(r.tipoNeg); const compr = r.tipoNeg === 'quer_comprar'; const msg = compr ? msgInteressado(this.act, r, alug) : msgAnunciante(this.act, r, alug); return ({ msg, waUrl: wa(r.telefone, msg), eComprador: compr, perfil: r.perfil, aderencia: r.aderencia, motivoAd: r.motivoAd, combina: combinarItem(this.act, r, b.raio > 0 ? Math.max(b.raio, 100) : 200, b.cidade), titulo: String(r.titulo || '').slice(0, 110), url: r.url, fonte: r.fonte, preco: r.preco, telefone: r.telefone, cidade: r.cidadeAn, imovel: r.tipoImovel, km: r.km, resumo: String(r.resumo || '').slice(0, 160), rascunho: r.rascunho }); }) };
   }
 }
-module.exports = { BuscaAuto, consultas, combinarItem };
+module.exports = { BuscaAuto, consultas, combinarItem, ufDe, paginaGenerica, resolverLocal, foraDaRegiao };

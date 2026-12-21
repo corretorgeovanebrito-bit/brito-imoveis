@@ -35,7 +35,7 @@ function corrigir(texto, conhecidos) {
     for (const c of nomes) {
       const k = c.split(' ').length; if (i + k > pal.length) continue;
       const seg = pal.slice(i, i + k).join(' '); const m = /^(.*?)([,.;!?]*)$/.exec(seg); const nn = n(m[1]), nc = n(c);
-      if (nn === nc || (nc.length >= 7 && nn.length >= 6 && lev(nn, nc, 1) <= 1 && !VN.has(nn))) { pal.splice(i, k, c + m[2]); break; }
+      if (nn === nc || (nc.length >= 7 && nn.length >= 6 && L.CIDADES_BASE.has(c) && lev(nn, nc, 1) <= 1 && !VN.has(nn))) { pal.splice(i, k, c + m[2]); break; }
     }
   }
   // 2) palavras do programa com erro de digitação

@@ -37,13 +37,15 @@ const norm = (s) =>
   String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 
+const CIDADES_BASE = new Set(CITIES.map((c) => c[0])); // as do uso diário: só nelas vale corrigir erro de digitação
+(() => { const tem = new Set(CITIES.map((c) => norm(c[0]) + c[1])); for (const c of require('./cidades')) if (!tem.has(norm(c[0]) + c[1])) CITIES.push(c); })(); // cidades extras (Grande São Paulo etc.)
 function findCity(txt) {
   const n = norm(txt);
   if (!n) return null;
   let best = null, bl = 0;
   for (const c of CITIES) {
     const cn = norm(c[0]);
-    if ((n === cn || n.includes(cn)) && cn.length > bl) { best = c; bl = cn.length; }
+    if (cn.length > bl && (n === cn || (n.includes(cn) && (cn.length > 8 || new RegExp('(^|[^a-z0-9])' + cn.replace(/[^a-z0-9 ]/g, '.') + '([^a-z0-9]|$)').test(n))))) { best = c; bl = cn.length; } // palavra inteira (evita "itu" dentro de "situado")
   }
   return best;
 }
@@ -149,4 +151,4 @@ function detalhes(r) {
   ].filter(Boolean).join('\n');
 }
 
-module.exports = { cidadesProximas, soDigitos, ETAPAS, TIPOS, IMOVEIS, CITIES, norm, findCity, dist, ageDays, scoreOf, waLink, buildMatches, detalhes };
+module.exports = { CIDADES_BASE, cidadesProximas, soDigitos, ETAPAS, TIPOS, IMOVEIS, CITIES, norm, findCity, dist, ageDays, scoreOf, waLink, buildMatches, detalhes };
