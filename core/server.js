@@ -64,6 +64,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
   const lic = new Licenca(dataDir, { fetchImpl, ...(licOpts || {}) });
   const mascara = (v) => (v ? '••••' + String(v).slice(-4) : '');
   act.ferramentas = require('./ferramentas').criar({ store, act, imv, agenda });
+  act.ponte = new (require('./ponte').Ponte)({ dataDir, versao: require('../package.json').version, tools: require('../mcp/brito-mcp.js') });
   if (agendador) store.onSave = () => bk.agendar();
   const server = http.createServer(async (req, res) => {
     try {
@@ -348,6 +349,9 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'POST' && p === '/api/financas/meta') return json(res, 200, { meta: fin.metaSalvar(await body(req)) });
       if (m === 'POST' && p === '/api/financas/ia') { const b = await body(req); return json(res, 200, await act.financasIA(b.pergunta, fin.contextoIA(b.de, b.ate))); }
       if (m === 'POST' && p === '/api/whatsapp/abrir') { if (typeof abrirWhatsapp === 'function') { abrirWhatsapp(); return json(res, 200, { aberto: true }); } return json(res, 200, { aberto: false }); }
+      if (m === 'GET' && p === '/api/ponte') return json(res, 200, act.ponte.estado());
+      if (m === 'POST' && p === '/api/ponte') return json(res, 200, act.ponte.config(await body(req)));
+      if (m === 'DELETE' && p === '/api/ponte') return json(res, 200, act.ponte.remover());
       if (m === 'POST' && p === '/api/claude/instalar') { // escreve o conector no arquivo de configuração do Claude Desktop (com cópia de segurança)
         if (!mcp) throw new Error('Esta função só existe no programa instalado.');
         const os = require('os');
@@ -469,6 +473,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         server.removeAllListeners('error');
         // O conector MCP lê este arquivo para saber porta e token.
         fs.writeFileSync(path.join(dataDir, 'conexao.json'), JSON.stringify({ porta: pt, token: store.token }), { mode: 0o600 });
+        act.ponte.iniciar(); server.on('close', () => act.ponte.parar());
         let timer = null;
         if (agendador) {
           const tick = () => { if (lic.status().ok) act.rodarBuscasVencidas().catch(() => {}); };

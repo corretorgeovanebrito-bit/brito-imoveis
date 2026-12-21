@@ -7,7 +7,7 @@ const path = require('path');
 const os = require('os');
 const http = require('http');
 
-const dir = process.env.BRITO_DATA_DIR || path.join(process.env.APPDATA || path.join(os.homedir(), '.config'), 'brito-imoveis');
+let dir = process.env.BRITO_DATA_DIR || path.join(process.env.APPDATA || path.join(os.homedir(), '.config'), 'brito-imoveis');
 
 function conexao() {
   try { return JSON.parse(fs.readFileSync(path.join(dir, 'conexao.json'), 'utf8')); }
@@ -92,6 +92,7 @@ const TOOLS = [
     run: (a) => api('GET', '/api/financas/fluxo' + qs(a)) },
 ];
 
+if (require.main === module) {
 const send = (o) => process.stdout.write(JSON.stringify(o) + '\n');
 
 async function handle(msg) {
@@ -132,3 +133,6 @@ process.stdin.on('data', (c) => {
     if (line) { try { handle(JSON.parse(line)); } catch (e) { /* ignora linha inválida */ } }
   }
 });
+
+}
+module.exports = { TOOLS, setDir: (d) => { dir = d; } };
