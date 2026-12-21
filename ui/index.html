@@ -851,6 +851,9 @@ function conexoesIA(){const ov=h("div",{id:"po-ov",style:"position:fixed;inset:0
   <div class="card"><b>O que a IA pode fazer</b><div id="po-gr" style="margin-top:6px"></div>
    <div class="mu" style="margin-top:10px">🔒 Senhas, pagamentos e envio de mensagens você faz no programa. A IA nunca manda WhatsApp sozinha.</div></div>
   <div class="card"><b>IAs conectadas</b><div id="po-ias" class="mu" style="margin-top:6px"></div></div>
+  <div class="card"><b>O que a IA fez</b>
+   <label class="mu" style="display:flex;gap:8px;margin:6px 0;align-items:flex-start"><input type="checkbox" id="po-seguir" style="margin-top:3px"><span>Levar a tela até o assunto quando a IA pedir algo (ex.: abrir a Busca). Desligado: ela trabalha por dentro e você vai ver aqui quando quiser.</span></label>
+   <div id="po-hist" class="mu"></div></div>
  </div></div></div>`;
  document.body.append(ov);
  const fechar=()=>{clearInterval(ponteTimer);ov.remove()};
@@ -868,6 +871,8 @@ async function ponteCarregar(){const ov=$("po-ov");if(!ov)return;try{const e=awa
   ov.querySelector("#po-chip").textContent=PONTE_TXT[e.estado];ov.querySelector("#po-st").textContent=PONTE_TXT[e.estado]+(e.erro?" — "+e.erro:"")+(e.chamadas?" · pedidos atendidos: "+e.chamadas:"");
   const gr=ov.querySelector("#po-gr");if(!gr.firstChild||gr.dataset.n!==String(e.grupos.length)){gr.dataset.n=e.grupos.length;gr.innerHTML="";for(const g of e.grupos){const l=h("label",{style:"display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-bottom:1px solid var(--bd);cursor:pointer"});const c=h("input",{type:"checkbox",id:"po-g-"+g.id,style:"margin-top:3px;width:18px;height:18px"});c.onchange=async()=>{try{await api("POST","/api/ponte",{permissoes:{[g.id]:c.checked}});toast(c.checked?"Liberado para a IA.":"Desligado para a IA.");ponteCarregar()}catch(x){toast(x.message);c.checked=!c.checked}};const t=h("span",{});const b=h("b",{});b.textContent=g.rotulo;t.append(b);if(g.obs){const o=h("div",{class:"mu"});o.textContent=g.obs;t.append(o)}l.append(c,t);gr.append(l)}}
   for(const g of e.grupos){const c=ov.querySelector("#po-g-"+g.id);if(c&&document.activeElement!==c)c.checked=!!e.permissoes[g.id]}
+  try{const hv=await api("GET","/api/ponte/atividade?desde=0");const hb=ov.querySelector("#po-hist");hb.innerHTML="";const L=hv.eventos.slice().reverse().slice(0,25);if(!L.length)hb.textContent="Nada ainda. Quando a IA pedir algo, aparece aqui.";for(const x of L){const d=h("div",{style:"display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--bd)"});const t=h("span",{style:"flex:1"});t.textContent=new Date(x.quando).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})+" · "+x.ia+" "+x.resumo;d.append(t);if(x.aba){const v=h("button",{class:"b sm",type:"button"});v.textContent="Ver";v.onclick=()=>{ov.remove();clearInterval(ponteTimer);tab=x.aba;render();scrollTo(0,0);if(x.aba==="scan"&&x.modo)setTimeout(()=>{try{scModo(x.modo)}catch(e){}},150)};d.append(v)}hb.append(d)}}catch(e){}
+  const sg=ov.querySelector("#po-seguir");if(sg&&!sg.dataset.on){sg.dataset.on=1;try{sg.checked=localStorage.getItem("po-seguir")==="1"}catch(e){}sg.onchange=()=>{try{localStorage.setItem("po-seguir",sg.checked?"1":"0")}catch(e){}}}
   const ia=ov.querySelector("#po-ias");ia.innerHTML="";if(!e.ias.length){ia.textContent=e.estado==="conectado"?"Nenhuma IA usou ainda. Quando você pedir algo no Claude, ele aparece aqui.":"Ligue a ponte e conecte a sua IA. Ela aparece aqui quando começar a usar."}else for(const x of e.ias){const d=h("div",{style:"padding:6px 0;border-bottom:1px solid var(--bd)"});const b=h("b",{});b.textContent="🟢 "+x.nome;const o=h("div",{class:"mu"});o.textContent=(x.chamadas?x.chamadas+" pedido(s)":"conectada")+(x.ultimo?" · último uso: "+new Date(x.ultimo).toLocaleString("pt-BR"):"");d.append(b,o);ia.append(d)}
  }catch(x){}}
 
@@ -880,7 +885,7 @@ async function ponteVigia(){
    else{const d=h("div",{class:"mu"});const pt=h("span",{class:"ponto off"});d.append(pt,document.createTextNode(e.tokenSalvo?(e.erro||"Programa desligado do site."):"Nenhuma IA conectada ainda. Abra Conexões com IA para ligar."));box.append(d)}
    $("pc-copy").onclick=()=>copy($("pc-url").value);$("pc-abrir").onclick=conexoesIA}
   const ev=await api("GET","/api/ponte/atividade"+(ponteUlt===null?"":"?desde="+ponteUlt));
-  if(ponteUlt!==null)for(const x of ev.eventos){toast("🔌 "+x.ia+" "+x.resumo);if(x.aba){const o=$("po-ov");if(o)o.remove();tab=x.aba;render();scrollTo(0,0);if(x.aba==="scan"&&x.modo)setTimeout(()=>{try{scModo(x.modo)}catch(e){}},150)}}
+  if(ponteUlt!==null)for(const x of ev.eventos){toast("🔌 "+x.ia+" "+x.resumo);let seg=false;try{seg=localStorage.getItem("po-seguir")==="1"}catch(e){}if(x.aba&&seg){const o=$("po-ov");if(o)o.remove();tab=x.aba;render();scrollTo(0,0);if(x.aba==="scan"&&x.modo)setTimeout(()=>{try{scModo(x.modo)}catch(e){}},150)}}
   ponteUlt=ev.ultimo
  }catch(x){}
  setTimeout(ponteVigia,rec?3000:3000)}
