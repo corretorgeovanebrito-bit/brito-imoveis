@@ -41,6 +41,12 @@ class Store {
   constructor(dir) {
     this.dir = dir;
     fs.mkdirSync(dir, { recursive: true });
+    try { // cópia de segurança antes de abrir uma versão nova do programa (nada do que você salvou se perde numa atualização)
+      const vf = path.join(dir, 'versao.txt'); const nova = require('../package.json').version; const velha = fs.existsSync(vf) ? fs.readFileSync(vf, 'utf8').trim() : '';
+      const f0 = path.join(dir, 'dados.json');
+      if (velha !== nova && fs.existsSync(f0)) { const bd = path.join(dir, 'copias-de-atualizacao'); fs.mkdirSync(bd, { recursive: true }); fs.copyFileSync(f0, path.join(bd, 'dados-antes-da-' + nova + '-' + Date.now() + '.json')); const arqs = fs.readdirSync(bd).filter((x) => /^dados-antes/.test(x)).sort(); while (arqs.length > 6) fs.unlinkSync(path.join(bd, arqs.shift())); }
+      fs.writeFileSync(vf, nova);
+    } catch (e) { /* cópia é extra; nunca impede abrir */ }
     this.file = path.join(dir, 'dados.json');
     this.data = { records: [], imoveis: [], agenda: [], licencas: [], financas: { lancamentos: [], metas: [], guardados: [] }, config: DEFAULT_CONFIG, usage: {}, execucoes: [], memoria: [], habitos: {}, avisos: [], paresVistos: [], buscas: [] };
     if (fs.existsSync(this.file)) {

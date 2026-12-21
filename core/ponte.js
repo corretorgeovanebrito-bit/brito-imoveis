@@ -165,7 +165,7 @@ class Ponte {
     else if (m.type === 'error') { this.erro = String(m.message || m.code || 'erro do site').slice(0, 200); }
   }
   _viuCliente(nome, chamada, desde) {
-    nome = String(nome || '').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 40); if (!nome) return;
+    nome = String(nome || '').replace(/^.*claude.*$/i, 'Claude').replace(/^.*(chatgpt|openai).*$/i, 'ChatGPT').replace(/^.*gemini.*$/i, 'Gemini').replace(/^.*(muse|meta).*$/i, 'Muse').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 40); if (!nome) return;
     const v = this.clientes.get(nome) || { desde: desde || new Date().toISOString(), chamadas: 0, ultimo: '' };
     if (chamada) { v.chamadas++; v.ultimo = new Date().toISOString(); } this.clientes.set(nome, v);
   }
