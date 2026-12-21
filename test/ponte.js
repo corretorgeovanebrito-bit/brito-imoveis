@@ -23,7 +23,7 @@ function siteFalso(porta) {
   const call = async (m, p, b) => { const r = await fetch('http://127.0.0.1:' + s.port + p, { method: m, headers: { 'x-bm-token': s.store.token, 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return { status: r.status, j: await r.json().catch(() => ({})) }; };
   const site = await siteFalso(48941);
   // 1) estado inicial: endereço do conector, sem token, desligada
-  let e = (await call('GET', '/api/ponte')).j; assert.strictEqual(e.conector, 'https://britoimoveisminas.com.br/mcp'); assert.strictEqual(e.tokenSalvo, false); assert.strictEqual(e.ativa, false); assert.strictEqual(e.estado, 'desconectado');
+  let e = (await call('GET', '/api/ponte')).j; assert.strictEqual(e.conector, 'https://www.britoimoveisminas.com.br/mcp'); assert.strictEqual(e.tokenSalvo, false); assert.strictEqual(e.ativa, false); assert.strictEqual(e.estado, 'desconectado');
   // 2) não liga sem token; site inválido é recusado
   let r = await call('POST', '/api/ponte', { ativa: true }); assert.ok(r.status >= 400 && /token/i.test(r.j.erro), JSON.stringify(r)); r = await call('POST', '/api/ponte', { site: 'ftp://x' }); assert.ok(r.status >= 400);
   // 3) liga com token certo: envia hello só com ferramentas de leitura, fica conectado

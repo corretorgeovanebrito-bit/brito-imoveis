@@ -8,7 +8,7 @@ const tls = require('tls');
 const crypto = require('crypto');
 const { URL } = require('url');
 
-const SITE_PADRAO = 'https://britoimoveisminas.com.br';
+const SITE_PADRAO = 'https://www.britoimoveisminas.com.br';
 const LEITURA = ['bm_listar', 'bm_cruzamentos', 'bm_avisos', 'bm_agenda', 'bm_imoveis', 'bm_caixa_fluxo']; // só consultam; o resto altera dados, envia ou publica
 const ESPERAS = [2000, 5000, 10000, 30000];
 
@@ -78,6 +78,7 @@ class Ponte {
     this.tools = tools; if (tools.setDir) tools.setDir(dataDir);
     this.cfg = { site: SITE_PADRAO, token: '', ativa: false, alterar: false };
     try { this.cfg = { ...this.cfg, ...JSON.parse(fs.readFileSync(this.arq, 'utf8')) }; } catch (e) { /* primeira vez */ }
+    if (this.cfg.site === 'https://britoimoveisminas.com.br') this.cfg.site = SITE_PADRAO; // endereço antigo (sem www)
     this.estado_ = 'desconectado'; this.erro = ''; this.chamadas = 0; this.ultima = ''; this.tentativa = 0; this.ws = null; this.timers = {};
     this.esperas = ESPERAS; this.tempoMax = 55000;
   }
