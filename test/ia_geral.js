@@ -24,6 +24,9 @@ const DDG = (it) => '<html><body>' + it.map((i) => `<div class="result"><a class
   const c2 = await ask('E como posso colocar isso em prática?', c1.chatId); assert.ok(/colocar em prática|planejando/.test(c2.resposta), 'contexto'); assert.ok(/alimentação mais saudável/.test(prompts[prompts.length - 1]) && /Resposta da IA de teste/.test(prompts[prompts.length - 1]), 'a conversa anterior foi enviada ao modelo');
   const n0 = chamadas.length; const tr = await ask('Quais são as tendências atuais do mercado imobiliário brasileiro?'); assert.ok(chamadas.length > n0, 'pergunta atual dispara pesquisa de verdade'); assert.ok(/Análise:/.test(tr.resposta), 'o modelo recebeu os resultados e respondeu: ' + tr.resposta);
   const n1 = chamadas.length; await ask('Explique como funciona a inteligência artificial'); assert.strictEqual(chamadas.length, n1, 'conhecimento geral não pesquisa à toa');
+  // alta demanda do Google (503): tenta de novo e funciona
+  let n503 = 0; const fOrig = s.act.ai.fetch; s.act.ai.esperaRetry = 5; s.act.ai.fetch = async (u, o) => { if (/generativelanguage/.test(String(u)) && n503++ < 2) return { ok: false, status: 503, json: async () => ({ error: { message: 'This model is currently experiencing high demand.' } }) }; return fOrig(u, o); };
+  const r503 = await ask('Me explique o que é inflação'); assert.ok(!/high demand|cheio/.test(r503.resposta) && n503 >= 3, 'repetiu após 503: ' + r503.resposta); s.act.ai.fetch = fOrig;
   // consulta interna com IA também usa a base
   const c5 = await ask('Quais compradores de fazendas estão cadastrados no meu sistema?'); assert.ok(typeof c5.resposta === 'string' && c5.resposta.length > 0 && !/IA conectada/.test(c5.resposta));
   console.log('IA GERAL: TODOS OS TESTES PASSARAM'); process.exit(0);

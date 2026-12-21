@@ -70,9 +70,13 @@ class AI {
     if (!key) throw new Error(`Cole a chave da API do ${nome} em Configurações.`);
     const model = (opts.quick && modelQuick) || modelMain; if (!model) throw new Error(`Informe o nome do modelo do ${nome} em Configurações.`);
     const content = opts.images && opts.images.length ? [{ type: 'text', text: prompt }, ...opts.images.map((im) => ({ type: 'image_url', image_url: { url: `data:${im.mediaType};base64,${im.data}` } }))] : prompt;
-    const res = await this.fetch(base + '/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: [{ role: 'user', content }], max_tokens: opts.maxTokens || 2000 }) });
-    const j = await res.json().catch(() => ({})); const err = Array.isArray(j) ? j[0] : j;
-    if (!res.ok) throw new Error(`${nome}: ` + ((err && err.error && err.error.message) || res.status) + (res.status === 404 ? ' (confira o nome do modelo em Configurações)' : ''));
+    let res, j, err; const espera = this.esperaRetry == null ? 2500 : this.esperaRetry;
+    for (let t = 0; t < 4; t++) { // alta demanda (503) ou limite momentâneo (429): tenta de novo antes de desistir
+      res = await this.fetch(base + '/chat/completions', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key }, body: JSON.stringify({ model, messages: [{ role: 'user', content }], max_tokens: opts.maxTokens || 2000 }) });
+      j = await res.json().catch(() => ({})); err = Array.isArray(j) ? j[0] : j;
+      if (res.ok || ![429, 500, 502, 503, 504].includes(res.status) || t === 3) break; await new Promise((ok) => setTimeout(ok, espera * (t + 1)));
+    }
+    if (!res.ok) throw new Error(`${nome}: ` + ((err && err.error && err.error.message) || res.status) + (res.status === 404 ? ' (confira o nome do modelo em Configurações)' : '') + (res.status === 503 || res.status === 429 ? ' — o serviço está cheio agora; tente de novo em alguns minutos (não é problema da sua chave)' : ''));
     const text = (((j.choices || [])[0] || {}).message || {}).content || ''; const u = j.usage || {}; this._count(provider, u.prompt_tokens || 0, u.completion_tokens || 0, 0); return String(text);
   }
 
