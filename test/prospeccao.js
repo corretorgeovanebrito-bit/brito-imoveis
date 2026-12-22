@@ -147,5 +147,9 @@ const ddg = (itens) => itens.map((i) => '<div class="result"><a rel="nofollow" c
     const v0 = s.act.buscaAuto.jobs.size; for (const f of ['busque vendedores de sítio em Guaranésia MG raio 100 km', 'quem está vendendo sítio em Guaranésia MG', 'sítios à venda em Guaranésia MG raio 20 km']) { const x = await s.act.robo(f); assert.ok(x.acoes.some((a) => a.modo === 'venda') && !/COMPRADORES/.test(x.resposta), f + ' => ' + x.resposta.slice(0, 80)); }
     assert.strictEqual(s.act.buscaAuto.jobs.size, v0 + 3); const x2 = await s.act.robo('cruze compradores com vendedores'); assert.ok(x2.acoes.some((a) => a.modo === 'comb'));
   }
+  { // card "Conectar YouTube": testa a chave e guarda
+    ytKey = 'x'; const bad = await call('POST', '/api/youtube/conectar', { apiKey: 'curta' }); assert.strictEqual(bad.status, 400); assert.ok(/inteira/.test(bad.j.erro));
+    const ok = await call('POST', '/api/youtube/conectar', { apiKey: 'AIzaSyFAKEKEYFAKEKEYFAKEKEYFAKEKEY12345' }); assert.strictEqual(ok.status, 200); assert.strictEqual(s.store.config.youtube.apiKey, 'AIzaSyFAKEKEYFAKEKEYFAKEKEYFAKEKEY12345'); assert.ok(!JSON.stringify(ok.j).includes('AIza'), 'não devolve a chave');
+  }
   console.log('PROSPECÇÃO: TODOS OS TESTES PASSARAM'); process.exit(0);
 })().catch((e) => { console.error('FALHOU:', e); process.exit(1); });

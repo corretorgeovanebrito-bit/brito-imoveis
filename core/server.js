@@ -288,6 +288,19 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         store.setConfig({ ...b, ai: ai2 });
         return json(res, 200, { config: publicConfig(store) });
       }
+      if (m === 'POST' && p === '/api/youtube/conectar') {
+        const b = await body(req); const k = String(b.apiKey || '').trim().replace(/\s+/g, '');
+        if (k.length < 20) return json(res, 400, { erro: 'Cole a chave inteira (ela tem uns 39 caracteres, começa com AIza).' });
+        try {
+          const r = await (fetchImpl || globalThis.fetch)('https://www.googleapis.com/youtube/v3/videos?part=id&id=dQw4w9WgXcQ&key=' + encodeURIComponent(k));
+          const j = await r.json().catch(() => ({}));
+          if (!r.ok) { const msg = String((j.error && (j.error.message || '')) || ''); const mot = (j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason) || '';
+            const erro = r.status === 400 ? 'O Google diz que essa chave é inválida. Confira se copiou inteira.' : (/accessNotConfigured|SERVICE_DISABLED/i.test(mot + msg) ? 'A chave existe, mas a "YouTube Data API v3" não está ativada neste projeto. Ative em APIs e serviços › Biblioteca.' : /quota/i.test(mot + msg) ? 'A chave é válida, mas a cota de hoje acabou. Tente amanhã.' : /referer|ip address|restrict/i.test(msg) ? 'A chave está restrita a outro tipo de uso. Em Credenciais, deixe "Restrições de aplicativo: Nenhuma" e restrinja só a API.' : 'O Google recusou a chave (' + (mot || r.status) + ').');
+            return json(res, 400, { erro }); }
+        } catch (e) { return json(res, 400, { erro: 'Não consegui falar com o Google agora. Confira a internet e tente de novo.' }); }
+        store.setConfig({ youtube: { ...(store.config.youtube || {}), apiKey: k } });
+        return json(res, 200, { ok: true });
+      }
       if (m === 'POST' && p === '/api/testar-ia') {
         const t = await ai.ask('Responda apenas: ok', { quick: true, maxTokens: 20 });
         return json(res, 200, { ok: true, resposta: t.trim().slice(0, 40) });
