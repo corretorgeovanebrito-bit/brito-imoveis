@@ -34,22 +34,27 @@ const FAMILIAS = [
   { id: 'negocia', nivel: 82, forte: true, rotulo: 'pergunta/oferece condição de pagamento', re: new RegExp('\\b(?:' + U(NEGOCIA) + ')') },
   { id: 'gostou', nivel: 62, forte: false, rotulo: 'gostou do imóvel', re: new RegExp('\\b(?:' + U(GOSTEI) + ')\\b(?: .{0,30}\\b' + reObj + '\\b)?') , exigeObj: true },
   { id: 'preco', nivel: 78, forte: false, rotulo: 'pergunta o valor', re: new RegExp('\\b(?:(?:' + U(PEDE) + ') (?:' + U(PRECO) + ')|quanto (?:custa|sai|esta|ta|pedem|querem|vale|e|pede|quer)\\b|qual (?:o |e o )?(?:valor|preco|vlr)\\b|valor\\?|preco\\?|vlr\\?|por quanto)') },
-  { id: 'carac', nivel: 58, forte: false, rotulo: 'pergunta características', re: new RegExp('\\b(?:' + U(INTER) + ') (?:\\w+ ){0,3}(?:' + U(FEAT) + ')\\b'), exigePergunta: true },
-  { id: 'disp', nivel: 74, forte: false, rotulo: 'pergunta se está à venda', re: new RegExp('\\b(?:' + U(DISP) + ')\\b') },
+  { id: 'carac', nivel: 58, forte: false, rotulo: 'pergunta características', exigeInterrogacao: true, re: new RegExp('\\b(?:' + U(INTER) + ') (?:\\w+ ){0,3}(?:' + U(FEAT) + ')\\b'), exigePergunta: true },
+  { id: 'disp', nivel: 74, forte: false, rotulo: 'pergunta se está à venda', exigeInterrogacao: true, re: new RegExp('\\b(?:' + U(DISP) + ')\\b') },
   { id: 'info', nivel: 66, forte: false, rotulo: 'pede mais informações', re: new RegExp('\\b(?:' + U(PEDEV) + ') (?:\\w+ ){0,2}(?:' + U(PEDEINFO) + ')\\b|\\b(?:' + U(PEDEINFO.slice(0, 12)) + ')\\b') },
-  { id: 'onde', nivel: 52, forte: false, rotulo: 'pergunta a localização', re: new RegExp('\\b(?:' + U(ONDE) + ')\\b') },
+  { id: 'onde', nivel: 52, forte: false, rotulo: 'pergunta a localização', exigeInterrogacao: true, re: new RegExp('\\b(?:' + U(ONDE) + ')\\b') },
 ];
 // ---------- o que NÃO é comprador ----------
 const R_VENDEDOR = /\b(?:vendo (?:a |o |um |uma |meu |minha |minhas |meus )?|estou vendendo|to vendendo|tenho (?:um|uma|uns|umas) (?:terreno|sitio|fazenda|chacara|casa|lote|area|terra|imovel|propriedade|apartamento) (?:a |para |pra |pronto|disponivel)|(?:meu|minha) (?:sitio|terreno|terra|lote|imovel|chacara|fazenda|propriedade|casa) (?:esta|ta|e|vale)|(?:meu|minha) (?:sitio|terreno|terra|lote|imovel|chacara|fazenda|propriedade|casa) (?:a venda|para vender|pra vender)|tenho (?:para|pra) vender|quem quiser comprar|fica a dica)\b/;
 const R_CRITICA = /(?:tem que trabalhar|trabalhar (?:muito|pra caramba|demais)|trabalhar (?:a vida|uma vida)|absurd|abusiv|roubo|roubalheira|ladrao|ladroes|especula|exagerad|surreal|piada|palhacada|imbecil|idiota|babaca|besteira|fora da realidade|nunca (?:vou|vai|vamos) (?:conseguir|chegar|pagar)|quem (?:vai|vao) (?:pagar|comprar) (?:isso|esse|essa)|sonhando|so (?:olhando|curiosidade)|nao tenho (?:dinheiro|condicoes|como)|sem dinheiro|sem condicoes|caro demais|muito caro|ta caro|esta caro|pobre|vergonha|golpe|fake|mentira|nao vale (?:isso|nada|esse|esse valor)|nao compensa|vale (?:muito )?menos|so (?:pra|para) (?:rico|milionario)|milionario|politico|bolsonaro|lula|governo|dolar|inflacao|deus (?:me )?livre|credo|nem a pau|nem morto|ate (?:la|o fim) (?:da vida|do mundo))/;
 const R_PROPAGANDA = /(?:fale (?:comigo|com a gente|conosco)|chama (?:meu|nosso) (?:contato|numero)|sou (?:corretor|corretora|consultor|consultora|assessor|assessora|agente|investidor e corretor)|creci|trabalho com (?:imoveis|vendas|corretagem)|nossa (?:imobiliaria|equipe|empresa)|temos (?:varias|diversas|outras|opcoes|imoveis|terrenos|lotes|fazendas)|tenho (?:varias|diversas|outras|opcoes) |visite (?:nosso|meu)|link (?:na|da) bio|se inscreva|inscreva-se|inscreva|siga[- ]?(?:me|nos)|sigam|me segue|ganhe|lucre|renda extra|promocao|https?:|www\.|\.com\b|\.br\b|compre (?:ja|agora)|oportunidade unica|aproveite|confira (?:nossos|nosso|minhas|meu))/;
 
+const R_BRINCADEIRA = /(?:k{3,}|\bhaha|\brsrs|\brs\b|\blol\b|\bkkk|😂|🤣|😅|😆|😜|😝|🤪|😏|😹|🙃)/i;
+const R_NAOREAL = /(?:loteria|mega ?sena|megasena|quina\b|lotofacil|se eu ganhar|quando eu ganhar|vou ganhar|ganhar na|um dia (?:eu )?(?:compro|compraria|vou comprar)|quem dera|sonho|sonhar|de graca|sem nota|por fora|caixa (?:2|dois)|sem declarar|sem documento|dinheiro vivo|lavagem|pagar com (?:amor|sorriso)|troco por|quanto e fresco|clima nessa|cidade super quente|fico imaginando|imagino quanto)/;
 // ---------- API ----------
 function avaliar(texto) {
   const t = norm(texto); const out = { ok: false, nivel: 0, forte: false, familias: [], motivo: '' };
   if (t.length < 6) { out.motivo = 'comentário curto demais'; return out; }
   const pergunta = /\?/.test(String(texto || '')) || /\b(?:quanto|qual|quais|quantos|quantas|onde|como|tem|possui|pode|poderia|gostaria de saber|queria saber)\b/.test(t);
-  const achou = []; for (const f of FAMILIAS) { if (f.exigePergunta && !pergunta) continue; const m = f.re.exec(t); if (!m) continue; if (f.exigeObj && !new RegExp('\\b' + reObj + '\\b').test(t)) continue; achou.push(f); }
+  const temContato = /@|\d[\d\s().-]{8,}\d/.test(String(texto || ''));
+  if (R_NAOREAL.test(t)) { out.motivo = 'brincadeira/ironia ou conversa fora do assunto (loteria, "sem nota", sonho…)'; return out; }
+  if (R_BRINCADEIRA.test(String(texto || '')) && !temContato) { out.motivo = 'comentário em tom de brincadeira (risadas/emoji), não interesse real'; return out; }
+  const achou = []; for (const f of FAMILIAS) { if (f.exigePergunta && !pergunta) continue; if (f.exigeInterrogacao && !/\?/.test(String(texto || ''))) continue; const m = f.re.exec(t); if (!m) continue; if (f.exigeObj && !new RegExp('\\b' + reObj + '\\b').test(t)) continue; achou.push(f); }
   if (!achou.length) { out.motivo = 'não demonstra interesse (sem frase de compra, preço, visita, contato ou característica)'; return out; }
   const forte = achou.some((f) => f.forte);
   if (R_PROPAGANDA.test(t) && !(forte && /\b(?:quero|gostaria|procuro|tenho interesse)\b/.test(t) && !/\b(?:chama|creci|corretor|nossa|temos)\b/.test(t))) { out.motivo = 'parece propaganda/corretor, não comprador'; return out; }

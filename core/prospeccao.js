@@ -170,7 +170,7 @@ function contatosNoTexto(t) { const s = String(t || ''); const tel = [], em = []
 
 // ---------- Prospecção ----------
 class Prospeccao {
-  constructor(act) { this.act = act; this.jobs = new Map(); this.n = 0; this.timer = null; setTimeout(() => { try { if (!this.d.arquivoV1) { this.d.arquivoV1 = 1; this.arquivarAntigas({ dias: 7, max: 600 }); } else if (this.d.compradores.length > 1500) this.arquivarAntigas({ dias: 3650, max: 1200 }); } catch (e) { /* ok */ } }, 2500).unref(); }
+  constructor(act) { this.act = act; this.jobs = new Map(); this.n = 0; this.timer = null; setTimeout(() => { try { this.reclassificar(); if (!this.d.arquivoV1) { this.d.arquivoV1 = 1; this.arquivarAntigas({ dias: 7, max: 600 }); } else if (this.d.compradores.length > 1500) this.arquivarAntigas({ dias: 3650, max: 1200 }); } catch (e) { /* ok */ } }, 2500).unref(); }
   get store() { return this.act.store; }
   get d() { const d = this.store.data; d.compradores = d.compradores || []; d.vendaResultados = d.vendaResultados || []; d.pesquisasSalvas = d.pesquisasSalvas || []; return d; }
   _podarJobs() { if (this.jobs.size <= 25) return; const ids = [...this.jobs.keys()]; for (const id of ids.slice(0, ids.length - 25)) { const j = this.jobs.get(id); if (j && j.fim) this.jobs.delete(id); } }
