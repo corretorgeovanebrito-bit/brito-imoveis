@@ -391,7 +391,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         const pr = act.prospeccao; const sub = p.slice('/api/prospeccao/'.length); const Q = Object.fromEntries(url.searchParams);
         const lista = (v) => (v ? String(v).split(',').filter(Boolean) : undefined);
         const filtros = (q) => ({ temp: lista(q.temp), tipo: q.tipo, plataforma: q.plataforma, cidade: q.cidade, origem: q.origem, favorito: q.favorito === '1', status: q.status, q: q.q, desde: q.desde });
-        if (m === 'GET' && sub === 'leads') { const r = pr.listarLeads(filtros(Q)); return json(res, 200, { leads: r, total: r.length, porTemp: r.reduce((a, x) => { a[x.temp] = (a[x.temp] || 0) + 1; return a; }, {}) }); }
+        if (m === 'GET' && sub === 'leads') { const r = pr.listarLeads(filtros(Q)); const lim = Math.min(2000, Number(Q.limite) || 400); return json(res, 200, { leads: r.slice(0, lim), total: r.length, mostrando: Math.min(r.length, lim), porTemp: r.reduce((a, x) => { a[x.temp] = (a[x.temp] || 0) + 1; return a; }, {}) }); }
         if (m === 'GET' && sub === 'leads/exportar') { res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="potenciais-compradores.csv"' }); return res.end('\ufeff' + pr.exportarLeads(filtros(Q))); }
         let mm = /^leads\/([\w-]+)$/.exec(sub); if (mm && m === 'POST') { const b = await body(req); act.escopo.exigir(b.obs || '', 'compl', 'busca'); const l = pr.atualizarLead(mm[1], b); return l ? json(res, 200, { lead: l }) : json(res, 404, { erro: 'não encontrado' }); }
         if (mm && m === 'DELETE') return json(res, 200, { ok: pr.excluirLead(mm[1]) });

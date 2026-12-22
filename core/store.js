@@ -100,9 +100,16 @@ class Store {
     this.token = fs.existsSync(tf) ? fs.readFileSync(tf, 'utf8').trim() : '';
     if (!this.token) { this.token = crypto.randomBytes(24).toString('hex'); fs.writeFileSync(tf, this.token, { mode: 0o600 }); }
   }
+  // Salva sem travar: junta vários pedidos seguidos em UMA gravação (a cada ~3 s) e grava no fim se o programa fechar.
+  saveSoon() {
+    this._sujo = true; if (this._tSalvar) return;
+    if (!this._exitHook) { this._exitHook = true; process.on('exit', () => { try { if (this._sujo) this.save({ semBackup: true }); } catch (e) { /* ok */ } }); }
+    this._tSalvar = setTimeout(() => { this._tSalvar = null; try { this.save(); } catch (e) { /* tenta de novo no próximo */ } }, 3000); if (this._tSalvar.unref) this._tSalvar.unref();
+  }
   save(opts) {
+    this._sujo = false; if (this._tSalvar) { clearTimeout(this._tSalvar); this._tSalvar = null; }
     const tmp = this.file + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(this.data, null, 1), { mode: 0o600 });
+    fs.writeFileSync(tmp, JSON.stringify(this.data), { mode: 0o600 });
     fs.renameSync(tmp, this.file);
     // cópia de segurança simples, no máximo uma por dia
     const b = path.join(this.dir, 'backup-' + new Date().toISOString().slice(0, 10) + '.json');

@@ -1,7 +1,7 @@
 {
   "name": "brito-imoveis",
   "productName": "GBI IMOB",
-  "version": "0.71.0",
+  "version": "0.71.1",
   "description": "Carteira, varredura por IA, funil e cruzamento comprador x vendedor para corretores.",
   "main": "main.js",
   "scripts": {
