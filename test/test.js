@@ -559,7 +559,7 @@ const fsRead = (f, e) => require('fs').readFileSync(require('path').join(__dirna
   await new Promise((r) => setTimeout(r, 1500));
   const msgs = out.trim().split('\n').map((l) => JSON.parse(l));
   assert.strictEqual(msgs.find((m) => m.id === 1).result.serverInfo.name, 'brito-imoveis');
-  assert.strictEqual(msgs.find((m) => m.id === 2).result.tools.length, 20);
+  assert.strictEqual(msgs.find((m) => m.id === 2).result.tools.length, 21);
   assert.ok(msgs.find((m) => m.id === 3).result.content[0].text.includes('João Silva'));
   assert.ok(msgs.find((m) => m.id === 4).result.content[0].text.includes('Maria'));
   assert.ok(!msgs.some((m) => m.id === undefined), 'notificação não deve ter resposta');

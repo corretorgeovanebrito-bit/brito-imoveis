@@ -130,6 +130,7 @@ function interpretar(texto, ctx = {}) {
   else if (/(cruz|combin|combinac)/.test(n)) { out.acao = 'combinar'; if (/muito quente/.test(n)) out.params.temp = ['muito_quente']; }
   else if (/(mostre|mostra|liste|lista|filtre|ver|veja) .*(leads|interessados|compradores)|primeiro os leads/.test(n) && !/(procur|encontr|pesquis|busc)/.test(n)) { out.acao = 'mostrar_leads'; if (/muito quente/.test(n)) out.params.temp = ['muito_quente']; else if (/quentes?\b/.test(n)) out.params.temp = ['muito_quente', 'quente']; }
   else if (/(contatos? publicos?|telefone|achar contato|encontre contato)/.test(n) && /(dessas|desses|deles|delas|pessoas|interessad)/.test(n)) out.acao = 'contatos';
+  else if (/(vendedor\w*|quem (esta |ta )?(vendendo|quer vender|vende)|esta vendendo|estao vendendo|\bvendendo\b)/.test(n) && !/(comprador|interessad|quem (quer|procura) compr|quer comprar)/.test(n)) out.acao = 'busca_venda';
   else if (/(interessad|comprador|quem (quer|procura)|pessoas? (que )?(procura|interessad|demonstr|coment|pergunt)|pessoas? .{0,25}(procurando|buscando|querendo|interessad|comprar)|comentaram|comentarios?|perguntaram)/.test(n)) out.acao = 'busca_compra';
   else if (/(a venda|a vend|anunciad|fazendas?|sitios?|chacaras?|imove|terrenos?|casas?|apartamentos?|procure|encontre|pesquise)/.test(n)) out.acao = 'busca_venda';
   if (!out.acao) return out;

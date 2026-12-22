@@ -14,7 +14,7 @@ const GRUPOS = { // o que a IA online pode fazer (cada grupo liga/desliga sozinh
   consultar: { rotulo: 'Ver clientes, imóveis, agenda, avisos e caixa', obs: 'Só consulta, não muda nada.', tools: ['bm_listar', 'bm_cruzamentos', 'bm_avisos', 'bm_agenda', 'bm_imoveis', 'bm_caixa_fluxo', 'bm_busca_resultados'] },
   cadastrar: { rotulo: 'Cadastrar e mudar clientes, imóveis e parceiros', obs: 'Inclui mudar etapa e descartar.', tools: ['bm_cadastrar', 'bm_mudar_etapa', 'bm_parceiro', 'bm_descartar', 'bm_imovel_cadastrar'] },
   agenda: { rotulo: 'Criar compromissos na agenda', obs: '', tools: ['bm_agenda_criar'] },
-  busca: { rotulo: 'Fazer busca e varredura de oportunidades', obs: 'Pesquisa em fontes públicas.', tools: ['bm_varredura', 'bm_busca_comprador_iniciar', 'bm_busca_vendedor_iniciar'] },
+  busca: { rotulo: 'Fazer busca e varredura de oportunidades', obs: 'Pesquisa em fontes públicas.', tools: ['bm_varredura', 'buscar_compradores', 'buscar_vendedores', 'buscar_combinacoes'] },
   contratos: { rotulo: 'Gerar contratos e mensagens', obs: 'Mensagens só são preparadas; você é quem envia.', tools: ['bm_contrato', 'bm_mensagem'] },
   divulgar: { rotulo: 'Divulgar imóveis', obs: 'Publicar para o público sempre pede a sua permissão no programa.', tools: ['bm_divulgar'] },
   caixa: { rotulo: 'Lançar no caixa (finanças)', obs: '', tools: ['bm_caixa_lancar'] },
@@ -32,8 +32,9 @@ const INSTRUCOES = 'Em TODA chamada de ferramenta informe o campo "ia" com o seu
   'NUNCA use controle do computador, mouse, teclado ou captura de tela para o GBI IMOB, e não peça acesso ao computador.\n' +
   'O que altera dados ou publica fica como proposta aguardando o "Permitir" do corretor no programa: avise que está aguardando. Mensagens de WhatsApp só são preparadas; quem envia é o corretor.\n' +
   'Nunca invente telefone, e-mail, nome, valor ou localização; o que faltar, diga que falta. Só informação pública. Responda em português simples e curto, e diga o que o Gbizinho encontrou ou fez.';
-const ABA_BM = { bm_listar: 'cart', bm_cadastrar: 'cart', bm_mudar_etapa: 'cart', bm_parceiro: 'cart', bm_descartar: 'cart', bm_cruzamentos: 'match', bm_varredura: 'scan', bm_busca_comprador_iniciar: 'scan', bm_busca_vendedor_iniciar: 'scan', bm_busca_resultados: 'scan', bm_agenda: 'ag', bm_agenda_criar: 'ag', bm_imoveis: 'imv', bm_imovel_cadastrar: 'imv', bm_contrato: 'ctr', bm_mensagem: 'ctr', bm_caixa_lancar: 'fin', bm_caixa_fluxo: 'fin' };
-const RESUMO = { bm_busca_comprador_iniciar: 'iniciou a busca de compradores', bm_busca_vendedor_iniciar: 'iniciou a busca de vendedores', bm_busca_resultados: 'leu os resultados da busca', studio: 'editou no GBI Studio', gbizinho: 'pediu ao Gbizinho', gbizinho_tarefas: 'olhou as tarefas em andamento', bm_listar: 'consultou a carteira', bm_cadastrar: 'cadastrou alguém', bm_mudar_etapa: 'mudou uma etapa', bm_cruzamentos: 'consultou os cruzamentos', bm_varredura: 'iniciou uma varredura', bm_parceiro: 'cadastrou um parceiro', bm_descartar: 'descartou um registro', bm_avisos: 'consultou os avisos', bm_agenda: 'consultou a agenda', bm_agenda_criar: 'criou um compromisso', bm_divulgar: 'preparou uma divulgação', bm_imoveis: 'consultou os imóveis', bm_imovel_cadastrar: 'cadastrou um imóvel', bm_contrato: 'montou um contrato', bm_mensagem: 'preparou uma mensagem', bm_caixa_lancar: 'lançou no caixa', bm_caixa_fluxo: 'consultou o caixa' };
+const MODO_BM = { buscar_compradores: 'compra', buscar_vendedores: 'venda', buscar_combinacoes: 'comb', bm_busca_resultados: '' };
+const ABA_BM = { buscar_compradores: 'scan', buscar_vendedores: 'scan', buscar_combinacoes: 'scan', bm_busca_resultados: 'scan', bm_listar: 'cart', bm_cadastrar: 'cart', bm_mudar_etapa: 'cart', bm_parceiro: 'cart', bm_descartar: 'cart', bm_cruzamentos: 'match', bm_varredura: 'scan', buscar_compradores: 'scan', buscar_vendedores: 'scan', bm_busca_resultados: 'scan', bm_agenda: 'ag', bm_agenda_criar: 'ag', bm_imoveis: 'imv', bm_imovel_cadastrar: 'imv', bm_contrato: 'ctr', bm_mensagem: 'ctr', bm_caixa_lancar: 'fin', bm_caixa_fluxo: 'fin' };
+const RESUMO = { buscar_compradores: 'iniciou a busca de compradores', buscar_vendedores: 'iniciou a busca de vendedores', buscar_combinacoes: 'cruzou compradores com vendedores', bm_busca_resultados: 'leu os resultados da busca', studio: 'editou no GBI Studio', gbizinho: 'pediu ao Gbizinho', gbizinho_tarefas: 'olhou as tarefas em andamento', bm_listar: 'consultou a carteira', bm_cadastrar: 'cadastrou alguém', bm_mudar_etapa: 'mudou uma etapa', bm_cruzamentos: 'consultou os cruzamentos', bm_varredura: 'iniciou uma varredura', bm_parceiro: 'cadastrou um parceiro', bm_descartar: 'descartou um registro', bm_avisos: 'consultou os avisos', bm_agenda: 'consultou a agenda', bm_agenda_criar: 'criou um compromisso', bm_divulgar: 'preparou uma divulgação', bm_imoveis: 'consultou os imóveis', bm_imovel_cadastrar: 'cadastrou um imóvel', bm_contrato: 'montou um contrato', bm_mensagem: 'preparou uma mensagem', bm_caixa_lancar: 'lançou no caixa', bm_caixa_fluxo: 'consultou o caixa' };
 
 // ---- WebSocket cliente mínimo (RFC 6455): texto, ping/pong, fechamento, fragmentação ----
 class WS {
@@ -176,12 +177,12 @@ class Ponte {
   _registrar(ia, tool, a, r, ev) {
     if (!r || typeof r !== 'object') return; let fonte = '', ref = '';
     if (r.tarefa_id && /^studio/.test(tool)) { fonte = 'studio'; ref = r.tarefa_id; }
-    else if (r.id && /^bm_busca_(comprador|vendedor)_iniciar$/.test(tool)) { fonte = /comprador/.test(tool) ? 'compra' : 'venda'; ref = r.id; }
+    else if (r.id && /^buscar_(compradores|vendedores)$/.test(tool)) { fonte = /compradores/.test(tool) ? 'compra' : 'venda'; ref = r.id; }
     else if (r.id && r.consultas !== undefined && tool === 'bm_varredura') { fonte = 'compra'; ref = r.id; }
     else if (tool === 'whatsapp_preparar_mensagem' && r.id && r.estado) { fonte = 'wpp'; ref = r.id; }
     if (!fonte) return;
     const q = a.pasta ? ' da pasta ' + a.pasta : a.cidade ? ' em ' + a.cidade + (r.raioUsado !== undefined ? ' (raio ' + r.raioUsado + ' km)' : '') : '';
-    const base = { studio_criar_projeto: 'Importando vídeos', studio_cortar_silencios: 'Cortando as pausas do vídeo', bm_busca_comprador_iniciar: 'Buscando compradores', bm_busca_vendedor_iniciar: 'Buscando vendedores', bm_varredura: 'Varrendo oportunidades', whatsapp_preparar_mensagem: 'WhatsApp para ' + (r.contato || 'contato') }[tool] || (ev.resumo || tool);
+    const base = { studio_criar_projeto: 'Importando vídeos', studio_cortar_silencios: 'Cortando as pausas do vídeo', buscar_compradores: 'Buscando compradores', buscar_vendedores: 'Buscando vendedores', bm_varredura: 'Varrendo oportunidades', whatsapp_preparar_mensagem: 'WhatsApp para ' + (r.contato || 'contato') }[tool] || (ev.resumo || tool);
     this.trabalhos.push({ id: 'tr' + (++this.seqT) + '-' + Date.now().toString(36), ia: ia || 'IA online', titulo: base + q, fonte, ref, tool, aba: ev.aba || '', inicio: Date.now(), visto: false });
     if (this.trabalhos.length > 30) this.trabalhos.shift();
   }
@@ -244,7 +245,7 @@ class Ponte {
     const t = this._ferramentas().find((x) => x.name === m.tool);
     if (!t) { const existe = [...this.tools.TOOLS, ...this.extras].some((x) => x.name === m.tool); return resp({ ok: false, error: existe ? 'Esta ação está desligada para a IA online. Ligue em Conexões com IA, no GBI IMOB.' : 'Ferramenta desconhecida.' }); }
     this.chamadas++; this.ultima = new Date().toISOString(); this._viuCliente(this._nomeDe(m), true);
-    this._ev = { aba: ABA_BM[t.name] || '', modo: '' }; const ev = this._ev; const ia = String(this._nomeDe(m) || '').slice(0, 40); ev.ia = ia;
+    this._ev = { aba: ABA_BM[t.name] || '', modo: MODO_BM[t.name] || '' }; const ev = this._ev; const ia = String(this._nomeDe(m) || '').slice(0, 40); ev.ia = ia;
     try {
       const r = await Promise.race([t.run(semIa(m.args)), new Promise((_, no) => setTimeout(() => no(new Error('O programa demorou para responder.')), this.tempoMax))]);
       this._evento(ia, t.name, ev.resumo || RESUMO[t.name] || t.name, ev.aba, ev.modo); this._registrar(ia, t.name, m.args || {}, r, ev);
