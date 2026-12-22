@@ -180,10 +180,15 @@ class Ponte {
     else if (r.id && /^buscar_(compradores|vendedores)$/.test(tool)) { fonte = /compradores/.test(tool) ? 'compra' : 'venda'; ref = r.id; }
     else if (r.id && r.consultas !== undefined && tool === 'bm_varredura') { fonte = 'compra'; ref = r.id; }
     else if (tool === 'whatsapp_preparar_mensagem' && r.id && r.estado) { fonte = 'wpp'; ref = r.id; }
-    if (!fonte) return;
+    if (!fonte) { // ação rápida: avisa no topo com "quer ver?"
+      const txt = ev.resumo || RESUMO[tool]; if (!txt) return; const ult = this.trabalhos[this.trabalhos.length - 1];
+      if (ult && ult.fonte === 'rapido' && ult.titulo === txt && Date.now() - ult.inicio < 5000) return;
+      this.trabalhos.push({ id: 'tr' + (++this.seqT) + '-' + Date.now().toString(36), ia: ia || 'IA online', titulo: txt, fonte: 'rapido', ref: '', tool, aba: ev.aba || '', modo: ev.modo || '', inicio: Date.now(), fim: Date.now(), estado: 'pronto', final: true, pct: 100, visto: false });
+      if (this.trabalhos.length > 30) this.trabalhos.shift(); return;
+    }
     const q = a.pasta ? ' da pasta ' + a.pasta : a.cidade ? ' em ' + a.cidade + (r.raioUsado !== undefined ? ' (raio ' + r.raioUsado + ' km)' : '') : '';
     const base = { studio_criar_projeto: 'Importando vídeos', studio_cortar_silencios: 'Cortando as pausas do vídeo', buscar_compradores: 'Buscando compradores', buscar_vendedores: 'Buscando vendedores', bm_varredura: 'Varrendo oportunidades', whatsapp_preparar_mensagem: 'WhatsApp para ' + (r.contato || 'contato') }[tool] || (ev.resumo || tool);
-    this.trabalhos.push({ id: 'tr' + (++this.seqT) + '-' + Date.now().toString(36), ia: ia || 'IA online', titulo: base + q, fonte, ref, tool, aba: ev.aba || '', inicio: Date.now(), visto: false });
+    this.trabalhos.push({ id: 'tr' + (++this.seqT) + '-' + Date.now().toString(36), ia: ia || 'IA online', titulo: base + q, fonte, ref, tool, aba: ev.aba || '', modo: ev.modo || '', inicio: Date.now(), visto: false });
     if (this.trabalhos.length > 30) this.trabalhos.shift();
   }
   async trabalhosLista() {
@@ -199,7 +204,7 @@ class Ponte {
         } catch (e) { est = 'erro'; erro = String(e.message || e).slice(0, 200); }
         if (est !== 'rodando') { w.final = true; w.fim = Date.now(); w.estado = est; w.pct = est === 'pronto' ? 100 : pct; w.etapa = etapa; w.erro = erro; w.resumo = resumo; }
       }
-      out.push({ id: w.id, ia: w.ia, titulo: w.titulo, estado: est, pct, etapa, erro, resumo, aba: w.aba, fonte: w.fonte, projeto_id: w.pid || '', pausado: !!w.pausado, pausavel: w.fonte === 'studio', quando: w.inicio, fim: w.fim || 0 });
+      out.push({ id: w.id, ia: w.ia, titulo: w.titulo, estado: est, pct, etapa, erro, resumo, aba: w.aba, modo: w.modo || '', fonte: w.fonte, projeto_id: w.pid || '', pausado: !!w.pausado, pausavel: w.fonte === 'studio', quando: w.inicio, fim: w.fim || 0 });
     }
     return out.reverse();
   }
