@@ -315,6 +315,10 @@ class Studio {
     if (acao === 'projetos') return { projetos: this.listar(), atual: this.atualId() };
     if (acao === 'novo') { const p = this.novo({ nome: a.nome || 'Novo vídeo' }); this.setAtual(p.id); this._gravarIA(p, 'Criou o projeto "' + p.nome + '".', ia); return { feito: ['Projeto criado e aberto.'], projeto: CMD.descrever(this.ler(p.id)) }; }
     if (acao === 'usar') { const p = this.ler(String(a.projetoId || '')); this.setAtual(p.id); return { projeto: CMD.descrever(p) }; }
+    if (acao === 'listar_midia') return this.listarMidia(a.pasta);
+    if (acao === 'criar_projeto') return this.criarProjetoAuto(a, ia);
+    if (acao === 'status') return { tarefa: this.statusTarefa(String(a.tarefa_id || a.id || '')) };
+    if (acao === 'abrir') { const p0 = a.projetoId ? this.ler(String(a.projetoId)) : this._projetoAlvo(a); this.setAtual(p0.id); let aberto = false; try { aberto = !!(this.deps.abrirTela && await this.deps.abrirTela()); } catch (e) { /* sem janela */ } return { projeto: CMD.descrever(p0), aberto, aviso: aberto ? 'GBI Studio aberto na tela com o projeto carregado.' : 'Projeto marcado como atual; abra o GBI Studio no programa para ver.' }; }
     if (acao === 'exportacao') { const j = this.verJob(String(a.id || '')); if (!j) throw new Error('Exportação não encontrada.'); return { exportacao: j, onde: j.estado === 'pronto' ? 'Pasta do Studio > exportados > ' + j.arquivo + '. O corretor baixa pelo botão Exportar do GBI Studio.' : '' }; }
     if (acao === 'cancelar') { const j = this.cancelar(String(a.id || '')); if (!j) throw new Error('Exportação não encontrada.'); return { exportacao: j }; }
     const p = this._projetoAlvo(a);
@@ -324,6 +328,7 @@ class Studio {
       if (!L.length) throw new Error('Não há edição da IA para desfazer neste projeto.'); const arq = path.join(d, L[L.length - 1]); const o = JSON.parse(fs.readFileSync(arq, 'utf8'));
       o.rev = p.rev || 0; this._gravarIA(o, 'Desfez a última edição da IA.', ia); fs.renameSync(arq, arq + '.usado'); return { feito: ['Última edição da IA desfeita.'], projeto: CMD.descrever(this.ler(p.id)) };
     }
+    if (acao === 'cortar_silencios') return this.cortarSilencios({ ...a, projetoId: p.id }, ia);
     if (acao === 'editar') {
       const cmds = Array.isArray(a.comandos) ? a.comandos : (a.comando ? [a.comando] : []); if (!cmds.length) throw new Error('Envie "comandos": uma lista, ex.: [{"op":"adicionar_texto","texto":"Casa à venda","ini":0,"dur":3,"modelo":"titulo"}].');
       if (cmds.length > 60) throw new Error('No máximo 60 comandos por vez.'); const c = JSON.parse(JSON.stringify(p)); const feito = CMD.aplicar(c, cmds);
@@ -343,7 +348,7 @@ class Studio {
       this._gravarIA(c, feito.join(' '), ia); this.setAtual(c.id); return { feito, dadosDoImovel: CMD.dadosImovel(i, emp), projeto: CMD.descrever(this.ler(c.id)) };
     }
     if (acao === 'exportar') { const j = await this.exportarProjeto(p.id, { qualidade: a.qualidade, nome: a.nome, formato: a.formato }); this._gravarIA({ ...this.ler(p.id) }, 'Iniciou a exportação do MP4.', ia); return { exportacao: j, aviso: 'Acompanhe com acao "exportacao" e o id. Quando ficar "pronto", o arquivo está na pasta do Studio (exportados).' }; }
-    throw new Error('Ação desconhecida. Use: projetos, novo, usar, ver, imovel, editar, desfazer, exportar, exportacao, cancelar.');
+    throw new Error('Ação desconhecida. Use: projetos, novo, usar, ver, imovel, editar, desfazer, exportar, exportacao, cancelar, listar_midia, criar_projeto, cortar_silencios, status, abrir.');
   }
   // exporta sem a tela aberta: os textos são desenhados por uma janela escondida do programa
   async exportarProjeto(id, opcoes = {}) {
@@ -412,4 +417,5 @@ class Studio {
   arquivoExportado(id) { const j = this.jobs.get(id); return j && j.estado === 'pronto' ? j.saida : null; }
 }
 
+require('./studio_auto').instalar(Studio);
 module.exports = { Studio, montarComando, tamanhoQuadro, achaFfmpeg, lerInfo, tempoTotal };

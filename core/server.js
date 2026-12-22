@@ -65,7 +65,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
   const mascara = (v) => (v ? '••••' + String(v).slice(-4) : '');
   act.ferramentas = require('./ferramentas').criar({ store, act, imv, agenda });
   const studio = new (require('./studio').Studio)({ dataDir, ffmpeg: studioOpts && studioOpts.ffmpeg, renderTextos: studioOpts && studioOpts.renderTextos }); act.studio = studio;
-  studio.deps = { imv, empresa: () => ({ whatsapp: store.config.whatsappImobiliaria || '', creci: (store.config.empresa || {}).creci || '' }) };
+  studio.deps = { pastas: studioOpts && studioOpts.pastas, abrirTela: studioOpts && studioOpts.abrirTela, imv, empresa: () => ({ whatsapp: store.config.whatsappImobiliaria || '', creci: (store.config.empresa || {}).creci || '' }) };
   act.ponte = new (require('./ponte').Ponte)({ dataDir, versao: require('../package.json').version, tools: require('../mcp/brito-mcp.js') });
   if (agendador) store.onSave = () => bk.agendar();
   const server = http.createServer(async (req, res) => {
@@ -180,6 +180,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         const sub = p.slice('/api/studio/'.length); let mm;
         if (sub === 'estado' && m === 'GET') return json(res, 200, studio.estado());
         if (sub === 'projetos' && m === 'GET') return json(res, 200, { projetos: studio.listar() });
+        if (sub === 'atual' && m === 'GET') return json(res, 200, { id: studio.atualId() });
         if (sub === 'comando' && m === 'POST') { const b = await body(req, 4e6); const ia = String(b._ia || 'Gbizinho'); delete b._ia; return json(res, 200, await studio.comando(b, ia)); }
         if ((mm = /^atual\/([\w-]+)$/.exec(sub)) && m === 'POST') { studio.setAtual(mm[1]); return json(res, 200, { ok: true }); }
         if ((mm = /^projeto\/([\w-]+)\/rev$/.exec(sub)) && m === 'GET') return json(res, 200, studio.rev(mm[1]));
@@ -380,7 +381,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         mm = /^leads\/([\w-]+)\/contato$/.exec(sub); if (mm && m === 'POST') return json(res, 200, { contato: await pr.investigarContato(mm[1]) });
         if (m === 'POST' && sub === 'comentarios') { const b = await body(req); return json(res, 200, pr.importarComentarios({ texto: String(b.texto || '').slice(0, 60000), link: b.link, plataforma: b.plataforma, data: b.data, publicacao: b.publicacao, tipoImovel: b.tipoImovel, cidade: b.cidade })); }
         if (m === 'POST' && sub === 'comando') { const b = await body(req); const r = require('./prospeccao').interpretar(String(b.texto || '').slice(0, 1000)); return json(res, 200, r); }
-        if (m === 'POST' && sub === 'compra') { const b = await body(req); for (const f of ['extra', 'cidade']) act.escopo.exigir(b[f], 'compl', 'busca'); b.raio = Math.max(0, Math.min(5000, Number(b.raio) || 0)); return json(res, 200, pr.iniciar(b)); }
+        if (m === 'POST' && sub === 'compra') { const b = await body(req); for (const f of ['extra', 'cidade']) act.escopo.exigir(b[f], 'compl', 'busca'); b.raio = Math.max(0, Math.min(5000, require('./prospeccao').kmDe(b.raio, 0))); return json(res, 200, { ...pr.iniciar(b), raioUsado: b.raio }); }
         if (m === 'GET' && sub === 'compra') { const e = pr.estado(Q.id); return e ? json(res, 200, e) : json(res, 404, { erro: 'nenhuma busca de compra' }); }
         mm = /^compra\/([\w-]+)$/.exec(sub); if (mm && m === 'GET') { const e = pr.estado(mm[1]); return e ? json(res, 200, e) : json(res, 404, { erro: 'não encontrada' }); }
         if (mm && m === 'DELETE') return json(res, 200, { ok: pr.cancelar(mm[1]) });
@@ -394,7 +395,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         if (mm && m === 'DELETE') { pr.apagarPesquisa(mm[1]); return json(res, 200, { ok: true }); }
         mm = /^salvas\/([\w-]+)\/verificar$/.exec(sub); if (mm && m === 'POST') { const r = pr.verificar(mm[1]); return r ? json(res, 200, r) : json(res, 404, { erro: 'não encontrada' }); }
       }
-      if (m === 'POST' && p === '/api/busca/auto') { const b = await body(req); for (const f of ['extra', 'cidade', 'livre', 'evitar']) act.escopo.exigir(b[f], 'compl', 'busca'); b.raio = Math.max(0, Math.min(5000, Number(b.raio) || 0)); return json(res, 200, act.buscaAuto.iniciar(b)); }
+      if (m === 'POST' && p === '/api/busca/auto') { const b = await body(req); for (const f of ['extra', 'cidade', 'livre', 'evitar']) act.escopo.exigir(b[f], 'compl', 'busca'); b.raio = Math.max(0, Math.min(5000, require('./prospeccao').kmDe(b.raio, 0))); return json(res, 200, { ...act.buscaAuto.iniciar(b), raioUsado: b.raio }); }
       if (m === 'GET' && p.startsWith('/api/busca/auto/')) { const e = act.buscaAuto.estado(p.split('/').pop()); return e ? json(res, 200, e) : json(res, 404, { erro: 'Busca não encontrada.' }); }
       if (m === 'DELETE' && p.startsWith('/api/busca/auto/')) { act.buscaAuto.cancelar(p.split('/').pop()); return json(res, 200, { ok: true }); }
       if (m === 'POST' && p === '/api/busca/colar') return json(res, 200, { rascunho: manual.lerAnuncio((await body(req)).texto) });

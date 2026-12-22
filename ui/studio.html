@@ -818,7 +818,9 @@ function janelaFaixa() {
 
 // ================= PROJETOS =================
 async function novoProjeto(nome, silencioso) { const p = (await api("POST", "/api/studio/projeto", { nome })).projeto; await abrirProjeto(p.id); if (!silencioso) toast("Projeto novo criado."); }
+let ultAbrir = 0;
 async function abrirProjeto(id) {
+  ultAbrir = Date.now();
   if (P && sujo) await salvarAgora();
   let p; try { p = (await api("GET", "/api/studio/projeto/" + id)).projeto; } catch (e) { return toast(e.message, true); }
   p.formato = Object.assign({ aspecto: "9:16", res: 1080, fps: 30 }, p.formato || {}); p.marcadores = p.marcadores || []; p.midias = p.midias || []; for (const c of p.clipes) { if (c.faixa == null) c.faixa = p.faixas[0].id; }
@@ -874,7 +876,8 @@ async function recarregar(conflito) {
   const u = P.ultimaIA; if (u) toast("🤖 " + (u.ia || "IA") + ": " + u.resumo + " (para voltar: Projetos › Versões, ou peça “desfazer”)"); else if (conflito) toast("Carreguei a versão mais nova do projeto.");
 }
 setInterval(async () => {
-  if (!P || document.hidden || salvando) return; try { const r = await api("GET", "/api/studio/projeto/" + P.id + "/rev"); if ((r.rev || 0) > (P.rev || 0)) { if (sujo) { await salvarAgora(); } else await recarregar(false); } } catch (e) { /* sem rede local: ignora */ }
+  if (!P || document.hidden || salvando) return; try { const r = await api("GET", "/api/studio/projeto/" + P.id + "/rev"); if ((r.rev || 0) > (P.rev || 0)) { if (sujo) { await salvarAgora(); } else await recarregar(false); }
+    const at = (Date.now() - ultAbrir < 6000) ? null : (await api("GET", "/api/studio/atual")).id; if (at && at !== P.id) { if (sujo) await salvarAgora(); await abrirProjeto(at); toast("🤖 A IA abriu o projeto “" + P.nome + "” para você conferir."); } } catch (e) { /* sem rede local: ignora */ }
 }, 2500);
 
 // ================= INÍCIO =================

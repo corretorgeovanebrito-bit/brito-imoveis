@@ -126,6 +126,25 @@ const ff = (a) => spawnSync('ffmpeg', ['-hide_banner', ...a], { encoding: 'utf8'
     assert.strictEqual(jb.estado, 'pronto', JSON.stringify(jb)); assert.ok(Math.abs(jb.total - 4 * 2 - 0) < 6);
     // o Gbizinho tem a mesma ferramenta
     assert.ok(r.act.ferramentas.studio && r.act.ferramentas.studio.tipo === 'interno');
+
+    // ===== PEDIDO: "edite o vídeo da pasta Canon tirando as pausas" =====
+    const crypto = require('crypto'); const raizPC = fs.mkdtempSync(path.join(os.tmpdir(), 'pc-')); const canon = path.join(raizPC, 'OneDrive', 'Desktop', 'Canon'); fs.mkdirSync(canon, { recursive: true });
+    ff(['-y', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc=s=640x360:r=25:d=10', '-f', 'lavfi', '-i', "aevalsrc='0.4*sin(2*PI*300*t)*(0.6+0.4*sin(2*PI*3*t))*(between(t,0.5,2)+between(t,3.2,4.5)+between(t,4.9,6)+between(t,8,9))+0.5*between(t,6.8,6.84)*sin(2*PI*1000*t)+0.01*(random(0)-0.5)':d=10:s=44100", '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', path.join(canon, 'MVI_0001.MP4')]);
+    fs.writeFileSync(path.join(canon, 'leia.txt'), 'x'); const hash = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex'); const h0 = hash(path.join(canon, 'MVI_0001.MP4'));
+    r.act.studio.deps.pastas = () => [path.join(raizPC, 'OneDrive', 'Desktop')]; let abriu = 0; r.act.studio.deps.abrirTela = async () => { abriu++; return true; };
+    const lm = await cmd({ acao: 'listar_midia', pasta: 'canon' }); assert.strictEqual(lm.s, 200, JSON.stringify(lm.j)); assert.strictEqual(lm.j.arquivos.length, 1, 'só mídia, sem o .txt'); assert.ok(lm.j.arquivos[0].tipo === 'video' && lm.j.arquivos[0].duracao > 9);
+    const fora = await cmd({ acao: 'listar_midia', pasta: '/etc' }); assert.strictEqual(fora.s, 400, 'não olha fora das pastas permitidas');
+    const cr = await cmd({ acao: 'criar_projeto', pasta: 'Canon', nome: 'Canon sem pausas' }); assert.strictEqual(cr.s, 200, JSON.stringify(cr.j));
+    const espera = async (id) => { let st; for (let i = 0; i < 200; i++) { st = (await cmd({ acao: 'status', tarefa_id: id })).j.tarefa; if (st.estado !== 'rodando') break; await new Promise((k) => setTimeout(k, 300)); } return st; };
+    const s1 = await espera(cr.j.tarefa_id); assert.strictEqual(s1.estado, 'pronto', JSON.stringify(s1)); const pid = s1.resultado.projeto_id; assert.ok(Math.abs(s1.resultado.duracaoTotal - 10) < 0.4); assert.strictEqual(s1.resultado.formato.aspecto, '16:9');
+    const cs = await cmd({ acao: 'cortar_silencios', projetoId: pid }); assert.strictEqual(cs.s, 200, JSON.stringify(cs.j));
+    const s2 = await espera(cs.j.tarefa_id); assert.strictEqual(s2.estado, 'pronto', JSON.stringify(s2)); const R = s2.resultado; assert.ok(R.alterado, JSON.stringify(R));
+    assert.ok(Math.abs(R.antes - 10) < 0.4 && R.depois > 6 && R.depois < 7.4, 'depois: ' + R.depois + ' ' + JSON.stringify(R.cortes)); assert.ok(R.cortes.length >= 3 && R.cortes.length <= 4, 'cortes: ' + JSON.stringify(R.cortes));
+    assert.ok(R.cortes.some((c) => c.de > 1.9 && c.de < 2.5 && c.ate > 2.9 && c.ate < 3.3), 'pausa de 2,0 a 3,2 cortada'); assert.ok(!R.cortes.some((c) => c.de > 4.4 && c.de < 4.7 && c.duracao < 0.6 && c.de > 4.4 && c.ate < 5), 'pausa curta (0,4 s) mantida'); assert.ok(R.cortes.some((c) => c.de > 6.0 && c.ate > 7.7 && c.duracao > 1.4), 'o estalo em 6,8 s não conta como fala: 6 a 8 s inteiro cortado');
+    const vp = (await cmd({ acao: 'ver', projetoId: pid })).j.projeto; assert.ok(vp.clipes.length === 3 && Math.abs(vp.duracao - R.depois) < 0.05, 'clipes emendados sem buracos: ' + JSON.stringify(vp.clipes.map((c) => [c.ini, c.dur])));
+    assert.strictEqual(hash(path.join(canon, 'MVI_0001.MP4')), h0, 'o vídeo original não foi alterado');
+    const ab = await cmd({ acao: 'abrir', projetoId: pid }); assert.ok(ab.j.aberto && abriu === 1 && r.act.studio.atualId() === pid);
+    const d2 = await cmd({ acao: 'desfazer', projetoId: pid }); assert.strictEqual(d2.s, 200); assert.ok(Math.abs(d2.j.projeto.duracao - 10) < 0.4 && d2.j.projeto.clipes.length === 1, 'desfazer volta ao vídeo inteiro');
     console.log('Testes do GBI Studio PASSARAM');
   } finally { r.server.close(); try { r.act.studio.jobs.forEach((j) => { try { j._p.kill(); } catch (e) {} }); } catch (e) {} }
 })().catch((e) => { console.error('FALHOU:', e && e.stack || e); process.exit(1); });

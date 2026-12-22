@@ -22,7 +22,18 @@ function areaHa(t) {
   const v = parseFloat(m[2]); const ha = /alq/.test(m[3]) ? v * HA_ALQ : v; return { ha: Math.round(ha * 10) / 10, min: /mais de|acima|a partir|minimo/.test(m[1] || ''), max: /^ate/.test((m[1] || '').trim()) };
 }
 function valorBR(t) { const n = norm(String(t).replace(/(\d)\.(\d{3})/g, '$1$2')).replace(/,/g, '.'); const re = /(r\$\s?)?(\d+(?:\.\d+)?)\s?(milhoes|milhao|mi\b|mil\b|k\b|reais)?(?!\s?(hectares?|ha\b|alq|km|quilom))/g; let m, melhor = null; while ((m = re.exec(n))) { const un = m[3] || ''; if (!m[1] && !un) continue; if (/^(hectares?|ha|alq)/.test(n.slice(m.index + m[0].length).trim())) continue; let v = parseFloat(m[2]); if (/milh|^mi/.test(un)) v *= 1e6; else if (/^mil$|^k/.test(un)) v *= 1e3; if (v >= 1000) melhor = melhor || v; } return melhor; }
-function raioDe(t) { const n = norm(String(t).replace(/(\d)\.(\d{3})/g, '$1$2')); let m = /(\d+)\s?(km|quilometros?|quilometro)/.exec(n); if (m) return Number(m[1]); if (/mil (km|quilometros?)/.test(n)) return 1000; return null; }
+const NUM_EXT = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, quinze: 15, vinte: 20, trinta: 30, quarenta: 40, cinquenta: 50, sessenta: 60, setenta: 70, oitenta: 80, noventa: 90, cem: 100, duzentos: 200, trezentos: 300, quinhentos: 500 };
+function raioDe(t) {
+  const raw = String(t).replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2'); let m = /(\d+(?:[.,]\d+)?)\s?(km|quil[oô]metros?)/i.exec(raw); if (m) return Number(m[1].replace(',', '.'));
+  const n = norm(raw);
+  if ((m = /(\d+(?:\.\d+)?)\s?(km|quilometros?|quilometro)\b/.exec(n))) return Number(m[1]);
+  if ((m = /(\d+(?:\.\d+)?)\s?(m|metros?)\b/.exec(n)) && /raio|perto|ate|dentro/.test(n)) return Math.round(Number(m[1]) / 10) / 100;
+  if ((m = /\b(um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|quinze|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|duzentos|trezentos|quinhentos)\s+(km|quilometros?|quilometro)\b/.exec(n))) return NUM_EXT[m[1]];
+  if ((m = /\braio\s*(?:de|do|:|=|em)?\s*(\d+(?:\.\d+)?)\b/.exec(n))) return Number(m[1]);
+  if (/mil (km|quilometros?)/.test(n)) return 1000; return null;
+}
+// aceita 5, "5", "5 km", "cinco km", "raio 5"
+function kmDe(v, padrao) { if (typeof v === 'number' && isFinite(v)) return v; if (v == null || v === '') return padrao; const s = String(v).trim(); if (/^\d+(?:[.,]\d+)?$/.test(s)) return Number(s.replace(',', '.')); const r = raioDe(/km|quilom|raio/i.test(s) ? s : s + ' km'); return r == null ? padrao : r; }
 
 const R_OFERTA = /(vendo|tenho (uma |um |varias |varios )?[a-z ]{0,25}(a venda|para vender|disponivel)|aceito proposta|oferta|oportunidade unica|entre em contato comigo para (comprar|adquirir)|sou corretor|sou da imobiliaria|creci)/;
 const R_NEGA = /(nao (tenho|tem|há|ha) interesse|sem interesse|nao quero|nao compro|ja vendi|nao e (para mim|pra mim)|deixa pra la|nao me interessa)/;
@@ -330,4 +341,4 @@ class Prospeccao {
   }
   agendar() { if (this.timer) return; this.timer = setInterval(() => { for (const s of this.d.pesquisasSalvas) { if (!s.auto || s.estado !== 'ativo') continue; const ult = s.ultimaVerificacao ? Date.parse(s.ultimaVerificacao) : 0; if (Date.now() - ult >= s.intervaloH * 36e5) { try { this.verificar(s.id); } catch (e) { /* tenta depois */ } } } }, 30 * 60 * 1000); if (this.timer.unref) this.timer.unref(); }
 }
-module.exports = { pontuar, faixaHa, finalidadeDe, Prospeccao, intencao, temperatura, compat, interpretar, areaHa, tipoDe, raioDe, contatosNoTexto, ROT_TEMP, HA_ALQ };
+module.exports = { kmDe, pontuar, faixaHa, finalidadeDe, Prospeccao, intencao, temperatura, compat, interpretar, areaHa, tipoDe, raioDe, contatosNoTexto, ROT_TEMP, HA_ALQ };
