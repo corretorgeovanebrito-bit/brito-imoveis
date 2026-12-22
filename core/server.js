@@ -32,7 +32,7 @@ function publicConfig(store) {
   };
 }
 
-function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui'), fetchImpl, agendador = false, onAviso, updater, mcp, escolherPasta, abrirWhatsapp, claudeConfigPath, licenca: licOpts, voz: voxOpts, navegador, studio: studioOpts } = {}) {
+function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui'), fetchImpl, agendador = false, onAviso, updater, mcp, escolherPasta, abrirWhatsapp, claudeConfigPath, licenca: licOpts, voz: voxOpts, navegador, studio: studioOpts, whatsapp: wppOpts } = {}) {
   const store = new Store(dataDir);
   const ai = new AI(store, fetchImpl);
   const act = new Actions(store, ai, fetchImpl);
@@ -64,6 +64,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
   const lic = new Licenca(dataDir, { fetchImpl, ...(licOpts || {}) });
   const mascara = (v) => (v ? '••••' + String(v).slice(-4) : '');
   act.ferramentas = require('./ferramentas').criar({ store, act, imv, agenda });
+  act.wpp = new (require('./whatsapp').Whatsapp)(act, dataDir, { enviar: wppOpts && wppOpts.enviar, ler: wppOpts && wppOpts.ler });
   const studio = new (require('./studio').Studio)({ dataDir, ffmpeg: studioOpts && studioOpts.ffmpeg, renderTextos: studioOpts && studioOpts.renderTextos }); act.studio = studio;
   studio.deps = { pastas: studioOpts && studioOpts.pastas, abrirTela: studioOpts && studioOpts.abrirTela, imv, empresa: () => ({ whatsapp: store.config.whatsappImobiliaria || '', creci: (store.config.empresa || {}).creci || '' }) };
   act.ponte = new (require('./ponte').Ponte)({ dataDir, versao: require('../package.json').version, tools: require('../mcp/brito-mcp.js') });
@@ -405,6 +406,13 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'POST' && p === '/api/financas/meta') return json(res, 200, { meta: fin.metaSalvar(await body(req)) });
       if (m === 'POST' && p === '/api/financas/ia') { const b = await body(req); return json(res, 200, await act.financasIA(b.pergunta, fin.contextoIA(b.de, b.ate))); }
       if (m === 'POST' && p === '/api/whatsapp/abrir') { if (typeof abrirWhatsapp === 'function') { abrirWhatsapp(); return json(res, 200, { aberto: true }); } return json(res, 200, { aberto: false }); }
+      if (p === '/api/wpp/buscar' && m === 'GET') { try { return json(res, 200, { contatos: act.wpp.buscarContato(url.searchParams.get('q')) }); } catch (e) { return json(res, 400, { erro: e.message }); } }
+      if (p === '/api/wpp/status' && m === 'GET') { try { return json(res, 200, act.wpp.status(url.searchParams.get('id'))); } catch (e) { return json(res, 400, { erro: e.message }); } }
+      if (p === '/api/wpp/preparar' && m === 'POST') { try { return json(res, 200, act.wpp.preparar(await body(req))); } catch (e) { return json(res, 400, { erro: e.message }); } }
+      if (p === '/api/wpp/ler' && m === 'POST') { try { return json(res, 200, await act.wpp.lerConversa(await body(req))); } catch (e) { return json(res, 400, { erro: e.message }); } }
+      if (m === 'GET' && p === '/api/wpp/pendentes') return json(res, 200, { pendentes: act.wpp.pendentes() });
+      if (m === 'GET' && p === '/api/wpp/historico') return json(res, 200, { historico: act.wpp.historico(100) });
+      { const mw = /^\/api\/wpp\/([\w-]+)\/(aprovar|editar|cancelar)$/.exec(p); if (mw && m === 'POST') { const b = await body(req); try { if (mw[2] === 'aprovar') return json(res, 200, await act.wpp.aprovar(mw[1], b.texto)); if (mw[2] === 'editar') return json(res, 200, act.wpp.editar(mw[1], b.texto)); return json(res, 200, act.wpp.cancelar(mw[1])); } catch (e) { return json(res, 400, { erro: e.message }); } } }
       if (m === 'GET' && p === '/api/ponte/trabalhos') return json(res, 200, { trabalhos: await act.ponte.trabalhosLista() });
       { const mt = /^\/api\/ponte\/trabalhos\/([\w-]+)\/(parar|pausar|continuar)$/.exec(p); if (mt && m === 'POST') return json(res, 200, await act.ponte.controlarTrabalho(mt[1], mt[2])); }
       if (m === 'GET' && p === '/api/ponte/atividade') return json(res, 200, act.ponte.eventos(url.searchParams.get('desde')));

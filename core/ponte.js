@@ -18,6 +18,7 @@ const GRUPOS = { // o que a IA online pode fazer (cada grupo liga/desliga sozinh
   contratos: { rotulo: 'Gerar contratos e mensagens', obs: 'Mensagens só são preparadas; você é quem envia.', tools: ['bm_contrato', 'bm_mensagem'] },
   divulgar: { rotulo: 'Divulgar imóveis', obs: 'Publicar para o público sempre pede a sua permissão no programa.', tools: ['bm_divulgar'] },
   caixa: { rotulo: 'Lançar no caixa (finanças)', obs: '', tools: ['bm_caixa_lancar'] },
+  whatsapp: { rotulo: 'Preparar mensagens de WhatsApp e ler conversas (quem aprova o envio é você, na tela)', obs: 'A IA nunca envia sozinha: você aprova cada mensagem.', tools: ['whatsapp_buscar_contato', 'whatsapp_ler_conversa', 'whatsapp_preparar_mensagem', 'whatsapp_enviar', 'whatsapp_status'] },
   studio: { rotulo: 'Editar vídeos no GBI Studio (por dentro, sem mexer no mouse)', obs: 'Cria e edita projetos e exporta o MP4. Cada edição fica registrada e pode ser desfeita.', tools: ['studio', 'studio_listar_midia', 'studio_criar_projeto', 'studio_cortar_silencios', 'studio_status', 'studio_abrir', 'studio_desfazer', 'studio_exportar'] },
 };
 // todo comando aceita "ia": a própria IA diz o nome dela (Claude, ChatGPT…) para aparecer na tela
@@ -153,6 +154,16 @@ class Ponte {
         ['studio_exportar', 'Exporta o projeto em MP4. USE SOMENTE quando o corretor pedir para exportar. Não publica nada em redes sociais.', { projeto_id: { type: 'string' }, formato: { type: 'object', description: 'opcional: {aspecto, res, fps}' }, qualidade: { type: 'string', description: 'rapida|boa|maxima' }, nome: { type: 'string' } }, [], 'exportar', 'iniciou a exportação do vídeo'],
       ].map(([name, description, props, req, acao, resumo]) => ({ name, description, inputSchema: { type: 'object', properties: props, ...(req.length ? { required: req } : {}) },
         run: async (a) => { const b = { ...a, acao, projetoId: a.projeto_id }; delete b.projeto_id; const r = await api('POST', '/api/studio/comando', { ...b, _ia: this._ev && this._ev.ia }); this._ev.aba = 'studio'; this._ev.resumo = resumo; return r; } })),
+      { name: 'whatsapp_buscar_contato', description: 'Procura um contato pelo nome na carteira, nos parceiros e entre os proprietários dos imóveis. Devolve nome, telefone e origem. Se vier mais de um com nome parecido, pergunte ao corretor qual é.', inputSchema: { type: 'object', required: ['nome'], properties: { nome: { type: 'string' } } },
+        run: async (a) => { const r = await api('GET', '/api/wpp/buscar?q=' + encodeURIComponent(a.nome || '')); this._ev.aba = 'cart'; this._ev.resumo = 'procurou um contato'; return r; } },
+      { name: 'whatsapp_preparar_mensagem', description: 'PREPARA uma mensagem de WhatsApp para UM contato. NÃO envia: a mensagem aparece na tela do corretor com os botões Enviar, Editar e Cancelar, e só ele aprova. Informe contato (nome) ou contato_id ou telefone, e o texto. Escreva o texto em português simples e cordial; NUNCA invente preço, área ou condição do imóvel (use só dados reais do programa). Sem envio em massa: uma mensagem por pedido do corretor. Depois consulte whatsapp_status.', inputSchema: { type: 'object', required: ['texto'], properties: { contato: { type: 'string' }, contato_id: { type: 'string' }, telefone: { type: 'string', description: 'DDD + número, só se o contato não estiver no programa' }, texto: { type: 'string' } } },
+        run: async (a) => { const r = await api('POST', '/api/wpp/preparar', { ...a, ia: this._ev && this._ev.ia }); this._ev.aba = 'cart'; this._ev.resumo = 'preparou um WhatsApp para aprovação'; return r; } },
+      { name: 'whatsapp_enviar', description: 'Pede o envio de uma mensagem já preparada. A IA NÃO consegue aprovar: quem envia é o corretor, pelo botão Enviar na tela. Esta ferramenta só devolve o estado e lembra o corretor de aprovar.', inputSchema: { type: 'object', required: ['id'], properties: { id: { type: 'string' } } },
+        run: async (a) => { const r = await api('GET', '/api/wpp/status?id=' + encodeURIComponent(a.id || '')); this._ev.aba = 'cart'; this._ev.resumo = 'perguntou pelo envio do WhatsApp'; return { ...r, aviso: r.estado === 'aguardando' ? 'Ainda aguardando a aprovação do corretor na tela do GBI IMOB. Avise-o para clicar em Enviar.' : 'Estado atual: ' + r.estado + '.' }; } },
+      { name: 'whatsapp_status', description: 'Mostra se a mensagem foi enviada, entregue ou falhou (sem id, mostra as últimas 10 mensagens).', inputSchema: { type: 'object', properties: { id: { type: 'string' } } },
+        run: async (a) => { const r = await api('GET', '/api/wpp/status' + (a.id ? '?id=' + encodeURIComponent(a.id) : '')); this._ev.aba = 'cart'; this._ev.resumo = 'conferiu o envio do WhatsApp'; return r; } },
+      { name: 'whatsapp_ler_conversa', description: 'Lê as últimas mensagens da conversa com UM contato no WhatsApp Web que o corretor conectou (só leitura; não apaga nada). Use para sugerir resposta; nunca envie sem aprovação. Informe contato (nome), contato_id ou telefone.', inputSchema: { type: 'object', properties: { contato: { type: 'string' }, contato_id: { type: 'string' }, telefone: { type: 'string' }, quantas: { type: 'number' } } },
+        run: async (a) => { const r = await api('POST', '/api/wpp/ler', a); this._ev.aba = 'cart'; this._ev.resumo = 'leu uma conversa do WhatsApp'; return r; } },
       { name: 'gbizinho_tarefas', description: 'Mostra as buscas e tarefas em andamento no programa, com a porcentagem e a etapa atual. Use para acompanhar o que o Gbizinho está fazendo.', inputSchema: { type: 'object', properties: {} },
         run: async () => { const r = await api('GET', '/api/prospeccao/tarefas'); this._ev.aba = 'scan'; return { tarefas: (r.tarefas || []).slice(0, 10).map((t) => ({ id: t.id, titulo: t.titulo, tipo: t.tipo, andamento: t.fim ? 'terminou' : (t.pct || 0) + '%', etapa: t.etapa, erro: t.erro || '', resultado: t.resultado || '' })) }; } },
     ];
@@ -167,9 +178,10 @@ class Ponte {
     if (r.tarefa_id && /^studio/.test(tool)) { fonte = 'studio'; ref = r.tarefa_id; }
     else if (r.id && /^bm_busca_(comprador|vendedor)_iniciar$/.test(tool)) { fonte = /comprador/.test(tool) ? 'compra' : 'venda'; ref = r.id; }
     else if (r.id && r.consultas !== undefined && tool === 'bm_varredura') { fonte = 'compra'; ref = r.id; }
+    else if (tool === 'whatsapp_preparar_mensagem' && r.id && r.estado) { fonte = 'wpp'; ref = r.id; }
     if (!fonte) return;
     const q = a.pasta ? ' da pasta ' + a.pasta : a.cidade ? ' em ' + a.cidade + (r.raioUsado !== undefined ? ' (raio ' + r.raioUsado + ' km)' : '') : '';
-    const base = { studio_criar_projeto: 'Importando vídeos', studio_cortar_silencios: 'Cortando as pausas do vídeo', bm_busca_comprador_iniciar: 'Buscando compradores', bm_busca_vendedor_iniciar: 'Buscando vendedores', bm_varredura: 'Varrendo oportunidades' }[tool] || (ev.resumo || tool);
+    const base = { studio_criar_projeto: 'Importando vídeos', studio_cortar_silencios: 'Cortando as pausas do vídeo', bm_busca_comprador_iniciar: 'Buscando compradores', bm_busca_vendedor_iniciar: 'Buscando vendedores', bm_varredura: 'Varrendo oportunidades', whatsapp_preparar_mensagem: 'WhatsApp para ' + (r.contato || 'contato') }[tool] || (ev.resumo || tool);
     this.trabalhos.push({ id: 'tr' + (++this.seqT) + '-' + Date.now().toString(36), ia: ia || 'IA online', titulo: base + q, fonte, ref, tool, aba: ev.aba || '', inicio: Date.now(), visto: false });
     if (this.trabalhos.length > 30) this.trabalhos.shift();
   }
@@ -181,6 +193,7 @@ class Ponte {
         try {
           if (w.fonte === 'studio') { const r = await api('POST', '/api/studio/comando', { acao: 'status', tarefa_id: w.ref }); const t = r.tarefa || {}; est = t.estado || est; pct = t.pct || 0; etapa = t.etapa || ''; erro = t.erro || ''; w.pausado = !!t.pausado; w.pid = t.projeto_id || (t.resultado && t.resultado.projeto_id) || w.pid;
             if (t.resultado) resumo = t.resultado.depois !== undefined ? (t.resultado.alterado ? 'De ' + Math.round(t.resultado.antes) + ' s para ' + Math.round(t.resultado.depois) + ' s (' + (t.resultado.totalCortes || 0) + ' cortes).' : 'Nada para cortar.') : (t.resultado.importados ? t.resultado.importados + ' arquivo(s) importado(s).' : ''); }
+          else if (w.fonte === 'wpp') { const r = await api('GET', '/api/wpp/status?id=' + w.ref); const m = { aguardando: ['rodando', 50, 'aguardando a sua aprovação na tela'], enviando: ['rodando', 80, 'enviando'], enviada: ['pronto', 100, ''], entregue: ['pronto', 100, ''], lida: ['pronto', 100, ''], falhou: ['erro', 100, ''], cancelada: ['parado', 0, ''] }[r.estado] || ['rodando', 50, '']; est = m[0]; pct = m[1]; etapa = m[2]; erro = r.erro || ''; if (est === 'pronto') resumo = 'Mensagem ' + r.estado + ' para ' + r.contato + '.'; }
           else { const r = await api('GET', w.fonte === 'compra' ? '/api/prospeccao/compra?id=' + w.ref : '/api/busca/auto/' + w.ref); if (r) { pct = r.pct || 0; etapa = r.etapa || ''; erro = r.erro || ''; est = r.cancelado ? 'parado' : r.erro ? 'erro' : r.fim ? 'pronto' : 'rodando'; if (r.fim) resumo = ((r.contadores && r.contadores.validados) || r.leads || r.parcial || 0) + ' resultado(s) validado(s).'; } else { est = 'interrompido'; erro = 'O programa foi reiniciado.'; } }
         } catch (e) { est = 'erro'; erro = String(e.message || e).slice(0, 200); }
         if (est !== 'rodando') { w.final = true; w.fim = Date.now(); w.estado = est; w.pct = est === 'pronto' ? 100 : pct; w.etapa = etapa; w.erro = erro; w.resumo = resumo; }
@@ -192,6 +205,7 @@ class Ponte {
   async controlarTrabalho(id, controle) {
     const w = this.trabalhos.find((x) => x.id === id); if (!w) throw new Error('Trabalho não encontrado.'); const api = this.tools.api;
     if (w.fonte === 'studio') { await api('POST', '/api/studio/comando', { acao: 'controlar', tarefa_id: w.ref, controle }); }
+    else if (w.fonte === 'wpp') { if (controle !== 'parar') throw new Error('Só dá para parar.'); await api('POST', '/api/wpp/' + w.ref + '/cancelar', {}); }
     else if (controle === 'parar') { await api('DELETE', w.fonte === 'compra' ? '/api/prospeccao/compra/' + w.ref : '/api/busca/auto/' + w.ref).catch(() => {}); }
     else throw new Error('Esta tarefa só pode ser parada.');
     return { ok: true };

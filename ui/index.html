@@ -176,6 +176,10 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
 .ia-f .nm{font-weight:700;color:#a6e3a1;white-space:nowrap}.ia-f .tx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .ia-f .bar{width:90px;height:6px;border-radius:4px;background:#ffffff22;overflow:hidden;flex:none}.ia-f .bar i{display:block;height:100%;background:#4ade80;transition:width .4s}
 .ia-f button{border:1px solid #ffffff33;background:#ffffff14;color:inherit;border-radius:8px;padding:2px 9px;font-size:12px;cursor:pointer}.ia-f.erro{border-color:#b45353}.ia-f.ok .bar i{background:#4ade80}
+#wpp-ap{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9650;display:none;flex-direction:column;gap:8px;width:min(520px,94vw);max-height:80vh;overflow:auto}
+.wpp-c{background:#0f1a14;color:#e8f5ec;border:1px solid #2f6b4a;border-radius:14px;padding:12px 14px;box-shadow:0 8px 28px #000a;font-size:14px}
+.wpp-c textarea{width:100%;min-height:90px;margin:8px 0;border-radius:10px;border:1px solid #ffffff33;background:#ffffff0d;color:inherit;padding:8px;font:inherit;resize:vertical;box-sizing:border-box}
+.wpp-c .bt{display:flex;gap:8px;flex-wrap:wrap}.wpp-c button{border:1px solid #ffffff33;background:#ffffff14;color:inherit;border-radius:10px;padding:7px 14px;font-size:14px;cursor:pointer}.wpp-c button.ok{background:#25a05b;border-color:#25a05b;font-weight:700}
 </style>
 </head>
 <body>
@@ -1965,6 +1969,21 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
  }catch(e){}
  setTimeout(ciclo,rapido?1500:4000)}
  setTimeout(ciclo,3000)})();
+
+/* Aprovação de WhatsApp: a IA/Gbizinho prepara, só você envia */
+(function(){let vistos="",busy=false;
+ function box(){let b=$("wpp-ap");if(!b){b=h("div",{id:"wpp-ap"});document.body.append(b)}return b}
+ async function ciclo(){try{if(!busy){const r=await api("GET","/api/wpp/pendentes");const L=r.pendentes||[];const chave=L.map(x=>x.id).join(",");const b=box();
+  if(chave!==vistos){vistos=chave;b.replaceChildren();b.style.display=L.length?"flex":"none";
+   for(const x of L){const c=h("div",{class:"wpp-c"});const t=h("div",{});t.innerHTML="<b></b> quer enviar um WhatsApp para <b></b> <span style='opacity:.7'></span>";const bs=t.querySelectorAll("b");bs[0].textContent="🤖 "+(x.ia||"Gbizinho");bs[1].textContent=x.contato;t.querySelector("span").textContent=x.telefone;
+    const ta=h("textarea",{});ta.value=x.texto;ta.readOnly=true;const msg=h("div",{style:"font-size:12px;opacity:.8"});msg.textContent="Nada é enviado antes de você clicar em Enviar.";
+    const bt=h("div",{class:"bt"});const en=h("button",{class:"ok"});en.textContent="Enviar";const ed=h("button",{});ed.textContent="Editar";const ca=h("button",{});ca.textContent="Cancelar";bt.append(en,ed,ca);
+    ed.onclick=()=>{ta.readOnly=false;ta.focus()};
+    en.onclick=async()=>{busy=true;en.disabled=ed.disabled=ca.disabled=true;en.textContent="Enviando…";try{const r=await api("POST","/api/wpp/"+x.id+"/aprovar",{texto:ta.value});toast(r.estado==="falhou"?"WhatsApp não foi enviado: "+(r.erro||""):"WhatsApp "+r.estado+" para "+x.contato+" ✓")}catch(e){toast("Não enviou: "+(e.message||e))}busy=false;vistos="?";ciclo()};
+    ca.onclick=async()=>{try{await api("POST","/api/wpp/"+x.id+"/cancelar",{})}catch(e){}vistos="?";ciclo()};
+    c.append(t,ta,msg,bt);b.append(c)}}}}catch(e){}
+  setTimeout(ciclo,2500)}
+ setTimeout(ciclo,3500)})();
 </script>
 
 </body>
