@@ -1527,7 +1527,7 @@ init();
 <button id="imz-edge" type="button" hidden title="Mostrar o Gbizinho">Gbizinho</button>
 <aside id="imz-hist" aria-label="Conversas do Gbizinho"><div class="hh"><b>Conversas</b><button class="ib" id="imz-hx" type="button" title="Fechar painel" aria-label="Fechar painel">✕</button></div><button id="imz-hnovo" type="button">＋ Novo Chat</button><div id="imz-hlista"></div></aside>
 <div id="imz-panel" hidden role="dialog" aria-label="Conversa com o Gbizinho">
- <header><button class="ib" id="imz-hbtn" type="button" title="Conversas e histórico" aria-label="Abrir conversas" aria-expanded="false">☰</button><div class="av"></div><b><span id="imz-nome">IA Gbizinho</span><small id="imz-modo">Assistente do GBI IMOB</small></b>
+ <header><button class="ib" id="imz-hbtn" type="button" title="Conversas e histórico" aria-label="Abrir conversas" aria-expanded="false">☰</button><div class="av"></div><b><span id="imz-nome">Gbizinho</span><small id="imz-modo">Assistente do GBI IMOB</small></b>
   <button class="ib" id="imz-limpar" type="button" title="Limpar a conversa">🗑</button><button class="ib" id="imz-ocultar" type="button" title="Esconder o Gbizinho">👁</button><button class="ib" id="imz-rest" type="button" title="Voltar ao mascote grande" hidden>⤢</button><button class="ib" id="imz-min" type="button" title="Minimizar">–</button></header>
  <div id="imz-msgs"></div><div id="imz-chips"></div>
  <div id="imz-prev"><span id="imz-prev-t"></span><button class="ib" id="imz-prev-x" type="button" title="Cancelar o envio">✕</button></div>
@@ -1545,7 +1545,7 @@ const SUG=["Quais compradores de sítio eu tenho?","O que tenho na agenda amanh�
 function clamp(el,x,y){const w=el.offsetWidth||150,hh=el.offsetHeight||150;return[Math.max(6,Math.min(innerWidth-w-6,x)),Math.max(6,Math.min(innerHeight-hh-6,y))]}
 function pôr(el,p,def){let x,y;if(p){x=p.x;y=p.y}else{const w=el.offsetWidth||150,hh=el.offsetHeight||150;x=innerWidth-w-def[0];y=innerHeight-hh-def[1]}[x,y]=clamp(el,x,y);el.style.left=x+"px";el.style.top=y+"px"}
 function estado(s,ms){M.classList.remove("s-listen","s-work","s-ok","s-err");clearTimeout(estT);if(s){M.classList.add("s-"+s);if(s==="ok"){$q("imz-badge").textContent="✓"}if(s==="err"){$q("imz-badge").textContent="!"}if(ms)estT=setTimeout(()=>estado(""),ms)}}
-function imzIA(){const a=(window.CFG||{}).ai||{},on=!!window.IAATIVA;$q("imz-ia").hidden=!on;$q("imz-nome").textContent="IA Gbizinho";$q("imz-modo").textContent=on?"Com IA · "+AINOME[a.provider]+" conectada":"Modo simples (sem IA)";return on}
+function imzIA(){const a=(window.CFG||{}).ai||{},on=!!window.IAATIVA;$q("imz-ia").hidden=!on;$q("imz-nome").textContent="Gbizinho";$q("imz-modo").textContent=on?"Com IA · "+AINOME[a.provider]+" conectada":"Modo simples (sem IA)";return on}
 function mostrar(){imzIA();$q("imz-rest").hidden=modo!=="mini";$q("imz-min").hidden=modo==="mini";M.hidden=modo!=="normal";MINI.hidden=modo!=="mini";EDGE.hidden=modo!=="oculto";P.hidden=!(painel&&modo!=="oculto");
  if(modo==="normal")pôr(M,pos,[16,92]);if(modo==="mini")pôr(MINI,posMini,[18,92]);if(!P.hidden){posPainel();posGaveta()}else if(gav)gaveta(false)}
 function posPainel(){const r=(modo==="normal"?M:MINI).getBoundingClientRect(),w=P.offsetWidth;let x,yb;

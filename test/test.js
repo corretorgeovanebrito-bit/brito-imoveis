@@ -44,7 +44,7 @@ function fakeFetch(url, opts) {
   let text = 'ok';
   assert.ok(p.includes('REGRAS PERMANENTES DO GBI IMOB'), 'toda chamada de IA leva as regras permanentes');
   if (p.includes('TESTE_FORA_ESCOPO')) text = '[[FORA_DO_ESCOPO]]'; else
-  if (p.includes('Você é o IA Gbizinho (Gbizinho), assistente inteligente')) { const mg = /Pessoa: ([^\n]*)\nGbizinho:$/.exec(p); text = 'GERAL: ' + (mg ? mg[1] : '') + (p.includes('PESQUISE na internet') ? ' [web]' : ''); lastGeralOpts = { search: /"web_search"|tools/.test(JSON.stringify(body)) }; } else
+  if (p.includes('Você é o Gbizinho, assistente inteligente')) { const mg = /Pessoa: ([^\n]*)\nGbizinho:$/.exec(p); text = 'GERAL: ' + (mg ? mg[1] : '') + (p.includes('PESQUISE na internet') ? ' [web]' : ''); lastGeralOpts = { search: /"web_search"|tools/.test(JSON.stringify(body)) }; } else
   if (p.includes('assistente do corretor')) {
     const msg = /Mensagem do corretor: "([^"]*)"/.exec(p)[1];
     const depois = p.includes('Resultados das consultas');

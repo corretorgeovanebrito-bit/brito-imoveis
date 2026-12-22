@@ -20,9 +20,12 @@ const GRUPOS = { // o que a IA online pode fazer (cada grupo liga/desliga sozinh
   caixa: { rotulo: 'Lançar no caixa (finanças)', obs: '', tools: ['bm_caixa_lancar'] },
   studio: { rotulo: 'Editar vídeos no GBI Studio (por dentro, sem mexer no mouse)', obs: 'Cria e edita projetos e exporta o MP4. Cada edição fica registrada e pode ser desfeita.', tools: ['studio', 'studio_listar_midia', 'studio_criar_projeto', 'studio_cortar_silencios', 'studio_status', 'studio_abrir', 'studio_desfazer', 'studio_exportar'] },
 };
+// todo comando aceita "ia": a própria IA diz o nome dela (Claude, ChatGPT…) para aparecer na tela
+function comIa(sc) { const o = JSON.parse(JSON.stringify(sc || { type: 'object', properties: {} })); o.properties = o.properties || {}; if (!o.properties.ia) o.properties.ia = { type: 'string', description: 'Seu nome, para o corretor ver quem está trabalhando (ex.: Claude, ChatGPT). Informe sempre.' }; return o; }
+function semIa(a) { if (!a || typeof a !== 'object') return {}; const b = { ...a }; delete b.ia; return b; }
 const LEITURA = GRUPOS.consultar.tools;
 const ESPERAS = [2000, 5000, 10000, 30000];
-const INSTRUCOES = 'GBI IMOB: programa de uma corretora de imóveis (Brito Imóveis, Guaranésia-MG), aberto no computador do corretor. Você trabalha JUNTO com o Gbizinho, o assistente do programa.\n' +
+const INSTRUCOES = 'Em TODA chamada de ferramenta informe o campo "ia" com o seu nome (ex.: Claude, ChatGPT): o corretor vê na tela quem está trabalhando. GBI IMOB: programa de uma corretora de imóveis (Brito Imóveis, Guaranésia-MG), aberto no computador do corretor. Você trabalha JUNTO com o Gbizinho, o assistente do programa.\n' +
   'REGRA PRINCIPAL: para qualquer pedido do corretor (buscar vendedores ou compradores, oportunidades da carteira, leilões, cadastrar, agenda, imóveis, mensagens, contratos, caixa), chame a ferramenta "gbizinho" com o pedido em português, como o corretor falou. Ele executa sozinho por dentro do programa; buscas longas continuam em segundo plano e você acompanha com "gbizinho_tarefas".\n' +
   'VÍDEOS: para criar ou editar vídeo no GBI Studio use a ferramenta "studio" (é o editor do Gbizinho, por dentro do programa). Fluxo: acao "ver"; acao "imovel" com montar:true para trazer as fotos e dados reais de um imóvel; acao "editar" com uma lista de comandos; acao "exportar". Tudo pode ser desfeito com acao "desfazer".\n' +
   'NUNCA use controle do computador, mouse, teclado ou captura de tela para o GBI IMOB, e não peça acesso ao computador.\n' +
@@ -201,7 +204,7 @@ class Ponte {
     this.estado_ = 'conectando'; let ws;
     try {
       ws = new WS(this.enderecoPonte(), { Authorization: 'Bearer ' + this.cfg.token }, {
-        open: () => { ws.enviar({ type: 'hello', app: 'gbi-imob', versao: this.versao, instrucoes: INSTRUCOES, tools: this._ferramentas().map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) }); },
+        open: () => { ws.enviar({ type: 'hello', app: 'gbi-imob', versao: this.versao, instrucoes: INSTRUCOES, tools: this._ferramentas().map(({ name, description, inputSchema }) => ({ name, description, inputSchema: comIa(inputSchema) })) }); },
         message: (t) => this._msg(ws, t),
         close: (code, motivo) => this._caiu(ws, code, motivo),
       });
@@ -215,7 +218,8 @@ class Ponte {
     else if (m.type === 'clientes' && Array.isArray(m.lista)) { for (const c of m.lista.slice(0, 20)) this._viuCliente(c && (c.nome || c.name), false, c && c.desde); }
     else if (m.type === 'error') { this.erro = String(m.message || m.code || 'erro do site').slice(0, 200); }
   }
-  _nomeDe(m) { const c = m && (m.cliente || m.client || m.ia || m.ai || (m.clientInfo && m.clientInfo.name) || (m.client_info && m.client_info.name) || (m.cliente && m.cliente.nome)); return typeof c === 'string' ? c : (c && (c.nome || c.name)) || ''; }
+  _nomeDe(m) { const c = m && (m.cliente || m.client || m.ia || m.ai || (m.clientInfo && m.clientInfo.name) || (m.client_info && m.client_info.name) || (m.cliente && m.cliente.nome)) || (m && m.args && typeof m.args === 'object' && (m.args.ia || m.args._ia)); if (c) return typeof c === 'string' ? c : (c.nome || c.name) || ''; return ''; }
+  _nomeDeAntigo(m) { const c = m && (m.cliente || m.client || m.ia || m.ai || (m.clientInfo && m.clientInfo.name) || (m.client_info && m.client_info.name) || (m.cliente && m.cliente.nome)); return typeof c === 'string' ? c : (c && (c.nome || c.name)) || ''; }
   _viuCliente(nome, chamada, desde) {
     nome = String(nome || '').replace(/^.*claude.*$/i, 'Claude').replace(/^.*(chatgpt|openai).*$/i, 'ChatGPT').replace(/^.*gemini.*$/i, 'Gemini').replace(/^.*(muse|meta).*$/i, 'Muse').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 40); if (!nome) return;
     const v = this.clientes.get(nome) || { desde: desde || new Date().toISOString(), chamadas: 0, ultimo: '' };
@@ -228,7 +232,7 @@ class Ponte {
     this.chamadas++; this.ultima = new Date().toISOString(); this._viuCliente(this._nomeDe(m), true);
     this._ev = { aba: ABA_BM[t.name] || '', modo: '' }; const ev = this._ev; const ia = String(this._nomeDe(m) || '').slice(0, 40); ev.ia = ia;
     try {
-      const r = await Promise.race([t.run(m.args && typeof m.args === 'object' ? m.args : {}), new Promise((_, no) => setTimeout(() => no(new Error('O programa demorou para responder.')), this.tempoMax))]);
+      const r = await Promise.race([t.run(semIa(m.args)), new Promise((_, no) => setTimeout(() => no(new Error('O programa demorou para responder.')), this.tempoMax))]);
       this._evento(ia, t.name, ev.resumo || RESUMO[t.name] || t.name, ev.aba, ev.modo); this._registrar(ia, t.name, m.args || {}, r, ev);
       resp({ ok: true, content: [{ type: 'text', text: JSON.stringify(r, null, 1) }] });
     } catch (e) { resp({ ok: false, error: String(e.message || e).slice(0, 500) }); }
