@@ -2,7 +2,7 @@
 // Prospecção: Busca de Compra (quem quer comprar), temperatura dos leads, Combinações (venda x compra),
 // pesquisas salvas/monitoramento. Só pesquisa e organiza: nunca envia mensagem, comenta, segue ou contata ninguém.
 const crypto = require('crypto');
-const L = require('./logic'); const W = require('./web'); const M = require('./manual'); const yt = require('./youtube'); const IL = require('./interesse');
+const L = require('./logic'); const W = require('./web'); const M = require('./manual'); const yt = require('./youtube'); const IL = require('./interesse'); const VT = require('./video_tipo');
 const norm = L.norm;
 const HA_ALQ = 4.84; // alqueire mineiro (Guaranésia é MG). Paulista seria 2,42.
 const hash = (s) => crypto.createHash('sha1').update(String(s)).digest('hex').slice(0, 12);
@@ -143,7 +143,7 @@ function interpretar(texto, ctx = {}) {
   const tp = tipoDe(texto); const raio = raioDe(texto); const ar = areaHa(texto); const pr = /r\$|reais|milhoes|milhao|\bmil\b/.test(n) ? valorBR(texto) : null;
   const m = /(?:em|na regiao de|perto de|proximo a|proximo de|ao redor de|de) ([A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wáéíóúâêôãõç]+(?: (?:de |do |da )?[A-ZÁÉÍÓÚÂÊÔÃÕÇ][\wáéíóúâêôãõç]+)*)/.exec(String(texto).replace(/^\s*(gbizinho|gbi|ia gbizinho)[,:]?\s*/i, ''));
   let cidade = ''; const cs = L.CITIES.map((c) => c[0] + ' ' + c[1]).filter((c) => n.includes(norm(c.split(' ').slice(0, -1).join(' ')))).sort((a, b) => b.length - a.length)[0]; if (cs) cidade = cs; else if (m && L.findCity(m[1])) cidade = m[1];
-  const estado = /minas gerais/.test(n) ? 'MG' : /sao paulo/.test(n) ? 'SP' : /goias/.test(n) ? 'GO' : /mato grosso do sul/.test(n) ? 'MS' : /mato grosso/.test(n) ? 'MT' : /parana/.test(n) ? 'PR' : '';
+  const estado = VT.ufPorNome(n);
   if (/(salv|guard|monitor).*(radar|pesquisa)|radar de compradores|monitorar/.test(n)) { out.acao = 'radar'; }
   else if (/(cruz|combin|combinac)/.test(n)) { out.acao = 'combinar'; if (/muito quente/.test(n)) out.params.temp = ['muito_quente']; }
   else if (/(mostre|mostra|liste|lista|filtre|ver|veja) .*(leads|interessados|compradores)|primeiro os leads/.test(n) && !/(procur|encontr|pesquis|busc)/.test(n)) { out.acao = 'mostrar_leads'; if (/muito quente/.test(n)) out.params.temp = ['muito_quente']; else if (/quentes?\b/.test(n)) out.params.temp = ['muito_quente', 'quente']; }
@@ -176,9 +176,9 @@ class Prospeccao {
   _podarJobs() { if (this.jobs.size <= 25) return; const ids = [...this.jobs.keys()]; for (const id of ids.slice(0, ids.length - 25)) { const j = this.jobs.get(id); if (j && j.fim) this.jobs.delete(id); } }
   // ----- arquivo: tira da tela/dados (sem apagar) as pesquisas antigas que ninguém trabalhou -----
   _pastaArquivo() { const p = require('path').join(this.store.dir, 'pesquisas-arquivadas'); require('fs').mkdirSync(p, { recursive: true }); return p; }
-  limparTudoBusca() { const a = this.arquivarAntigas({ dias: 0, max: 0, todosVenda: true }); let op = { removidas: 0 }; try { op = this.act.oport.limparTudo(); } catch (e) { /* ok */ } this._save(); return { ...a, combinacoes: op.removidas }; }
-  arquivarAntigas({ dias = 7, max = 0, todosVenda = false } = {}) {
-    const mexido = (l) => l.favorito || l.carteiraId || l.obs || (l.status && l.status !== 'novo'); const corte = Date.now() - dias * 864e5;
+  limparTudoBusca() { try { if (this._ytJob && !this._ytJob.fim) this._ytJob.cancelado = true; for (const j of this.jobs.values()) if (!j.fim) j.cancelado = true; } catch (e) { /* ok */ } const a = this.arquivarAntigas({ dias: 0, max: 0, todosVenda: true, tudo: true }); let op = { removidas: 0 }; try { op = this.act.oport.limparTudo(); } catch (e) { /* ok */ } this._save(); return { ...a, combinacoes: op.removidas }; }
+  arquivarAntigas({ dias = 7, max = 0, todosVenda = false, tudo = false } = {}) {
+    const mexido = (l) => l.favorito || (!tudo && l.carteiraId) || l.obs || (l.status && l.status !== 'novo'); const corte = Date.now() - dias * 864e5;
     const ts = (l) => Date.parse(l.consultadoEm || l.primeiraVez || l.data || 0) || 0;
     let sai = this.d.compradores.filter((l) => !mexido(l) && ts(l) < corte);
     if (max > 0) { const ficam = this.d.compradores.length - sai.length; if (ficam > max) { const extra = this.d.compradores.filter((l) => !mexido(l) && !sai.includes(l)).sort((a, b) => (ORD_TEMP[b.temp] - ORD_TEMP[a.temp]) || (ts(a) - ts(b))).slice(0, ficam - max); sai = sai.concat(extra); } }
@@ -321,7 +321,7 @@ class Prospeccao {
   async _rodar(job, qs) {
     const act = this.act, p = job.params; const nivel = p.nivel || 'avancada'; const capQ = { rapida: 6, media: 14, avancada: 48 }[nivel] || 14, capV = { rapida: 3, media: 8, avancada: 40 }[nivel] || 8; qs = qs.slice(0, capQ);
     const vistos = new Map(); let falhas = 0, feito = 0; const novosLeads = [];
-    try { const yc0 = act.store.config.youtube || {}; if (yc0.apiKey && (yc0.canais || []).length) { job.ytCanais = this._ytJob && !this._ytJob.fim ? this._ytJob : this.iniciarYoutube({ forcar: false }); } } catch (e) { job.ytAviso = e.message; }
+    try { const yc0 = act.store.config.youtube || {}; if (yc0.apiKey && (yc0.canais || []).length) { if (this._ytJob && !this._ytJob.fim) this._ytJob.cancelado = true; job.ytCanais = this.iniciarYoutube({ forcar: false, params: p }); } } catch (e) { job.ytAviso = e.message; }
     for (const q of qs) {
       if (job.cancelado) break; const fid0 = /YouTube/.test(q.fonte) ? 'youtube' : /Facebook/.test(q.fonte) ? 'facebook' : /Instagram/.test(q.fonte) ? 'instagram' : /Fóruns/.test(q.fonte) ? 'foruns' : 'web'; if (!act.fontes.ativa(fid0)) { job.avisos.push(q.fonte + ': fonte desativada em Fontes de Pesquisa — não consultada.'); continue; } job.etapa = 'Pesquisando: ' + q.fonte + '…'; if (!job.etapas.includes('Pesquisar nas fontes')) job.etapas.push('Pesquisar nas fontes');
       try { const r = await W.buscar(act.fetch, q.q, 10, act.navegador, q.pagina || 1); job.cobertura.push({ fonte: q.fonte, achou: r.length }); job.contadores.encontrados += r.length; { const por = {}; for (const x of r) { const id = act.fontes.idPorUrl(x.url) || fid0; por[id] = (por[id] || 0) + 1; } this._disp(fid0, true, { encontrados: por[fid0] || 0 }); for (const [id, n] of Object.entries(por)) if (id !== fid0) this._disp(id, true, { encontrados: n }); }
@@ -335,14 +335,15 @@ class Prospeccao {
       feito++; job.pct = Math.min(60, Math.round(feito / qs.length * 60));
     }
     // vídeos: comentários REAIS só pela API oficial do YouTube
-    const ytc = act.store.config.youtube || {}; const vids = [...new Map(job.videos.map((v) => [v.url, v])).values()].slice(0, capV); let lidos = 0, vLidos = 0, semChave = false;
+    const ytc = act.store.config.youtube || {}; const vids = [...new Map(job.videos.map((v) => [v.url, v])).values()].slice(0, capV * 3); let lidos = 0, vLidos = 0, semChave = false, leadsYt = 0; job.vt = { tipo: 0, semtipo: 0, local: 0, semlocal: 0, lidos: 0 };
     for (let i = 0; i < vids.length; i++) {
-      if (job.cancelado) break; const v = vids[i]; if (!job.etapas.includes('Ler comentários dos vídeos')) job.etapas.push('Ler comentários dos vídeos'); job.etapa = 'Lendo comentários do vídeo ' + (i + 1) + ' de ' + vids.length + '…'; const ent = yt.parseEntrada(v.url);
+      if (job.cancelado) break; if (vLidos > 0 && leadsYt >= 10) break; const v = vids[i]; if (!job.etapas.includes('Ler comentários dos vídeos')) job.etapas.push('Ler comentários dos vídeos'); job.etapa = 'Conferindo o vídeo ' + (i + 1) + ' de ' + vids.length + ' (' + vLidos + ' lidos)…'; const ent = yt.parseEntrada(v.url);
       if (!ent || !ent.video) continue; if (!ytc.apiKey) { semChave = true; break; }
-      let cidV = null, ctxV = v.titulo || '', foraRaio = false;
-      try { const dv = await yt.detalhesVideo(act.fetch, ytc.apiKey, ent.video); cidV = L.findCity(dv.titulo || v.titulo || '') || L.findCity(String(dv.descricao || '').slice(0, 800)); ctxV = (dv.titulo || v.titulo || '') + '. ' + String(dv.descricao || '').slice(0, 600); } catch (e) { cidV = L.findCity(v.titulo || ''); }
-      { const cen = L.findCity(String(p.cidade || '')); const rr = Number(p.raio) || 0; if (cidV && cen && rr > 0) { const dd = L.dist({ lat: cen[2], lng: cen[3] }, { lat: cidV[2], lng: cidV[3] }); foraRaio = dd !== null && dd > rr; } }
-      try { const cs = await yt.comentariosDoVideo(act.fetch, ytc.apiKey, { id: ent.video, titulo: v.titulo }, nivel === 'avancada' ? 200 : 100); vLidos++; this._disp('youtube', true); lidos += cs.length; for (const c of cs) { job.contadores.analisados++; const l = this._montarLead({ nome: c.autor, perfil: c.canalUrl || '', texto: c.texto, dataISO: c.quando, plataforma: 'YouTube', link: c.link, fonteUrl: v.url, origem: 'comentário em vídeo: ' + (v.titulo || v.url) + (cidV ? ' · região do vídeo: ' + cidV[0] + ' ' + cidV[1] : ''), contexto: ctxV, cidadePub: cidV, confianca: 'alta', publicacao: v.titulo }); if (!l.descartado && foraRaio && l.localTipo === 'publicacao') { job.foraRaio = (job.foraRaio || 0) + 1; continue; } if (!l.descartado) { novosLeads.push(l); job.contadores.validados++; job.parciais.unshift({ nome: l.nome, plataforma: l.plataforma, comentario: l.comentario.slice(0, 120), temp: l.temp, link: l.link }); } } }
+      let cidV = null, ctxV = v.titulo || '', dv = { titulo: v.titulo || '', descricao: '' };
+      try { dv = await yt.detalhesVideo(act.fetch, ytc.apiKey, ent.video); dv.titulo = dv.titulo || v.titulo || ''; } catch (e) { /* segue só com o título */ }
+      const info = VT.classificar({ titulo: dv.titulo, descricao: dv.descricao }); cidV = info.cidadeObj; ctxV = dv.titulo + '. ' + String(dv.descricao || '').slice(0, 600);
+      const sv = VT.serve(p, info); if (!sv.ok) { job.vt[sv.porque] = (job.vt[sv.porque] || 0) + 1; continue; }
+      try { const cs = await yt.comentariosDoVideo(act.fetch, ytc.apiKey, { id: ent.video, titulo: v.titulo }, nivel === 'avancada' ? 200 : 100); vLidos++; job.vt.lidos++; this._disp('youtube', true); lidos += cs.length; for (const c of cs) { job.contadores.analisados++; const l = this._montarLead({ nome: c.autor, perfil: c.canalUrl || '', texto: c.texto, dataISO: c.quando, plataforma: 'YouTube', link: c.link, fonteUrl: v.url, origem: 'comentário em vídeo: ' + (dv.titulo || v.url) + (cidV ? ' · região do vídeo: ' + cidV[0] + ' ' + cidV[1] : ''), contexto: ctxV, cidadePub: cidV, confianca: 'alta', publicacao: dv.titulo }); if (!l.descartado) { l.tituloVideo = dv.titulo; l.tipoVideo = info.tipo; l.cidadeVideo = info.cidade ? info.cidade + ' ' + info.uf : ''; if (info.tipo) l.tipo = info.tipo; novosLeads.push(l); leadsYt++; job.contadores.validados++; job.parciais.unshift({ nome: l.nome, plataforma: l.plataforma, comentario: l.comentario.slice(0, 120), temp: l.temp, link: l.link }); } } }
       catch (e) { this._disp('youtube', false); job.avisos.push('YouTube: ' + String(e.message).slice(0, 120)); }
       job.pct = 60 + Math.round((i + 1) / Math.max(1, vids.length) * 35);
     }
@@ -360,10 +361,11 @@ class Prospeccao {
     else resumo.push('⚠️ Não consegui fazer nenhuma pesquisa' + (job.avisos.length ? ': ' + job.avisos[0] : '') + '. Confira a internet e tente de novo.');
     resumo.push(job.leads + ' potencial(is) comprador(es) novo(s) registrado(s)' + (job.repetidos ? ' (' + job.repetidos + ' já existiam e não foram duplicados)' : '') + '.');
     if (c.vLidos) resumo.push('✅ Comentários REAIS lidos: ' + c.lidos + ' em ' + c.vLidos + ' vídeo(s) do YouTube (API oficial), com data e link de cada um.');
+    if (job.vt && (c.vids || job.vt.lidos)) { const tp = VT.tiposPedidos(p.imovel); const nome = tp ? [...tp].map((x) => VT.ROT[x].toLowerCase()).join('/') : 'qualquer tipo'; const ig = job.vt.tipo + job.vt.semtipo, lo = job.vt.local + job.vt.semlocal; resumo.push('🎬 Filtro por tipo e região dos vídeos (' + nome + (p.estado ? ' em ' + p.estado : p.cidade ? ' · ' + p.cidade + (p.raio ? ' · ' + p.raio + ' km' : '') : '') + '): li ' + job.vt.lidos + ' vídeo(s) do tipo pedido; deixei de fora ' + job.vt.tipo + ' de outro tipo, ' + job.vt.semtipo + ' sem tipo claro e ' + lo + ' fora da região/sem localização. Não completei com outro tipo.' + (!job.leads && job.vt.lidos ? ' Nenhum comprador nesses ' + job.vt.lidos + ' vídeo(s).' : '')); }
     if (job.foraRaio) resumo.push('📍 Ignorei ' + job.foraRaio + ' comentário(s) de vídeos de imóveis fora do raio pedido (a região vem do título e da descrição do vídeo).');
     if (c.semChave && c.totalVideos) resumo.push('⚠️ Achei ' + c.totalVideos + ' vídeo(s), mas não li os comentários porque falta a chave do YouTube em Configurações. Os vídeos estão listados para você conferir.');
     else if (c.totalVideos > c.vids) resumo.push('Achei ' + c.totalVideos + ' vídeos e li os comentários de ' + c.vids + ' (mais no nível avançado).');
-    if (job.ytCanais) { const y = job.ytCanais; resumo.push('▶ Canais do YouTube cadastrados: ' + (y.fim ? 'li ' + y.canais + ' canal(is), ' + y.videos + ' vídeo(s) novo(s) e ' + y.comentarios + ' comentário(s) (' + y.respostas + ' respostas) → ' + y.leads + ' possível(is) comprador(es).' : 'a leitura continua em segundo plano (' + y.videos + ' vídeos, ' + y.comentarios + ' comentários até agora); os compradores entram na lista sozinhos.') + (y.cota ? ' ⏳ A cota diária do Google acabou; continuo amanhã de onde parei.' : '') + (y.falhas.length ? ' ' + y.falhas.length + ' link(s) falharam (veja em Configurações › YouTube).' : '')); } else if (job.ytAviso) resumo.push('▶ Canais do YouTube cadastrados não foram lidos: ' + job.ytAviso);
+    if (job.ytCanais) { const y = job.ytCanais; resumo.push('▶ Canais do YouTube cadastrados: ' + (y.fim ? 'li ' + y.canais + ' canal(is), ' + y.videos + ' vídeo(s) novo(s) e ' + y.comentarios + ' comentário(s) (' + y.respostas + ' respostas) → ' + y.leads + ' possível(is) comprador(es).' : 'a leitura continua em segundo plano (' + y.videos + ' vídeos, ' + y.comentarios + ' comentários até agora); os compradores entram na lista sozinhos.') + (y.cota ? ' ⏳ A cota diária do Google acabou; continuo amanhã de onde parei.' : '') + (y.params ? ' Filtro por tipo/região: li ' + y.vt.lidos + ' vídeo(s) do tipo pedido; deixei de fora ' + (y.vt.tipo + y.vt.semtipo) + ' de outro tipo ou sem tipo claro e ' + (y.vt.local + y.vt.semlocal) + ' fora da região/sem localização.' : '') + (y.falhas.length ? ' ' + y.falhas.length + ' link(s) falharam (veja em Configurações › YouTube).' : '')); } else if (job.ytAviso) resumo.push('▶ Canais do YouTube cadastrados não foram lidos: ' + job.ytAviso);
     resumo.push('Facebook, Instagram e TikTok não liberam os comentários sem login/API oficial: nessas redes só uso trechos públicos que aparecem no Google (confiança baixa, confira o link). Isto NÃO é uma varredura completa.');
     if (p.raio) resumo.push('Raio de ' + p.raio + ' km aplicado às cidades pesquisadas e nas combinações (quando a localização é conhecida).');
     if (!job.leads && !job.paginas.length) resumo.push('Nada apareceu desta vez. Tente outro tipo/região, um raio maior, o nível avançado ou cole comentários que você viu.');
@@ -404,11 +406,11 @@ class Prospeccao {
   get yl() { const d = this.d; d.ytLeitura = d.ytLeitura || { lidos: {}, canais: {}, ultimo: null, retomaEm: '' }; return d.ytLeitura; }
   statusYoutube() { const st = this.yl; return { rodando: !!this._ytJob && !this._ytJob.fim, job: this._ytJob || null, ultimo: st.ultimo, videosGuardados: Object.keys(st.lidos).length, retomaEm: st.retomaEm || '' }; }
   _proxCota() { const n = new Date(); const r = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), 8, 5)); if (r <= n) r.setUTCDate(r.getUTCDate() + 1); return r.toISOString(); }
-  iniciarYoutube({ forcar = false } = {}) {
-    if (this._ytJob && !this._ytJob.fim) return this._ytJob; const y = this.act.store.config.youtube || {};
+  iniciarYoutube({ forcar = false, params = null } = {}) {
+    if (this._ytJob && !this._ytJob.fim && !params) return this._ytJob; const y = this.act.store.config.youtube || {};
     if (!y.apiKey) throw new Error('Conecte a chave do YouTube em Configurações primeiro.'); if (!(y.canais || []).length) throw new Error('Cadastre canais ou vídeos em Configurações › YouTube.');
     const st = this.yl; if (!forcar && st.retomaEm && Date.now() < Date.parse(st.retomaEm)) throw new Error('A cota diária do YouTube acabou. Continuo sozinho depois de ' + new Date(st.retomaEm).toLocaleString('pt-BR') + '.');
-    const job = this._ytJob = { id: 'yt' + Date.now().toString(36), t0: Date.now(), fim: false, pct: 0, etapa: 'Começando…', canais: 0, canaisTotal: (y.canais || []).length, videos: 0, videosPulados: 0, comentarios: 0, respostas: 0, leads: 0, repetidos: 0, falhas: [], cota: false, cancelado: false };
+    const job = this._ytJob = { id: 'yt' + Date.now().toString(36), t0: Date.now(), fim: false, pct: 0, etapa: 'Começando…', canais: 0, canaisTotal: (y.canais || []).length, videos: 0, videosPulados: 0, comentarios: 0, respostas: 0, leads: 0, repetidos: 0, falhas: [], cota: false, cancelado: false, params, vt: { tipo: 0, semtipo: 0, local: 0, semlocal: 0, lidos: 0 } };
     this._ytRodar(job, y).catch((e) => { job.erro = e.message; job.etapa = 'Erro: ' + e.message; }).finally(() => { job.fim = true; job.pct = 100; try { st.ultimo = { quando: new Date().toISOString(), canais: job.canais, canaisTotal: job.canaisTotal, videos: job.videos, comentarios: job.comentarios, respostas: job.respostas, leads: job.leads, falhas: job.falhas, cota: job.cota, erro: job.erro || '' }; this._save(); } catch (e) { /* ok */ } if (job.leads) { try { this.store.addAviso && this.store.addAviso('YouTube: ' + job.leads + ' novo(s) potencial(is) comprador(es) nos comentários.', 'lead'); } catch (e) { /* ok */ } } });
     return job;
   }
@@ -426,10 +428,12 @@ class Prospeccao {
         job.canais++;
         for (const v of vids) {
           if (job.cancelado) break; if (st.lidos[v.id]) { job.videosPulados++; continue; }
+          let info = VT.classificar({ titulo: v.titulo, descricao: '' }); if (!info.tipo || !info.cidadeObj) { try { const dv = await yt.detalhesVideo(f, key, v.id); info = VT.classificar({ titulo: dv.titulo || v.titulo, descricao: dv.descricao }); } catch (er2) { if (er2.cota) throw er2; } }
+          if (job.params) { const sv = VT.serve(job.params, info); if (!sv.ok) { job.vt[sv.porque] = (job.vt[sv.porque] || 0) + 1; continue; } }
           job.etapa = 'Canal ' + (i + 1) + '/' + lista.length + ' · lendo vídeo ' + (job.videos + 1) + '…'; let cs;
           try { cs = await yt.comentariosDoVideo(f, key, v, Infinity); } catch (er) { if (er.cota) throw er; if (er.semComentarios) { st.lidos[v.id] = 1; continue; } job.falhas.push({ link: 'https://www.youtube.com/watch?v=' + v.id, motivo: String(er.message).slice(0, 100) }); continue; }
-          job.videos++; const cid = L.findCity(v.titulo || '');
-          for (const c of cs) { job.comentarios++; if (c.resposta) job.respostas++; if (AD.test(c.texto) && !/(compr|procur|interess|quanto|valor|aceita|visita)/i.test(c.texto)) continue; const l = this._montarLead({ nome: c.autor, perfil: c.canalUrl || '', texto: c.texto, dataISO: c.quando, plataforma: 'YouTube', link: c.link, fonteUrl: 'https://www.youtube.com/watch?v=' + v.id, origem: 'comentário em vídeo: ' + (v.titulo || v.id) + (cid ? ' · região do vídeo: ' + cid[0] + ' ' + cid[1] : ''), contexto: v.titulo || '', cidadePub: cid, confianca: 'alta', publicacao: v.titulo || '' }); if (!l.descartado) novos.push(l); }
+          job.videos++; job.vt.lidos++; const cid = info.cidadeObj || L.findCity(v.titulo || '');
+          for (const c of cs) { job.comentarios++; if (c.resposta) job.respostas++; if (AD.test(c.texto) && !/(compr|procur|interess|quanto|valor|aceita|visita)/i.test(c.texto)) continue; const l = this._montarLead({ nome: c.autor, perfil: c.canalUrl || '', texto: c.texto, dataISO: c.quando, plataforma: 'YouTube', link: c.link, fonteUrl: 'https://www.youtube.com/watch?v=' + v.id, origem: 'comentário em vídeo: ' + (v.titulo || v.id) + (cid ? ' · região do vídeo: ' + cid[0] + ' ' + cid[1] : ''), contexto: v.titulo || '', cidadePub: cid, confianca: 'alta', publicacao: v.titulo || '' }); if (!l.descartado) { l.tituloVideo = v.titulo || ''; l.tipoVideo = info.tipo; l.cidadeVideo = info.cidade ? info.cidade + ' ' + info.uf : ''; if (info.tipo) l.tipo = info.tipo; novos.push(l); } }
           st.lidos[v.id] = 1; if (novos.length >= 40) { const r = this.adicionarLeads(novos.splice(0)); job.leads += r.novos; job.repetidos += r.repetidos; } this._save();
         }
       } catch (er) {
