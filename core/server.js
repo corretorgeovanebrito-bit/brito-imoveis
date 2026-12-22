@@ -288,6 +288,9 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         store.setConfig({ ...b, ai: ai2 });
         return json(res, 200, { config: publicConfig(store) });
       }
+      if (p === '/api/youtube/leitura' && m === 'GET') return json(res, 200, act.prospeccao.statusYoutube());
+      if (p === '/api/youtube/ler' && m === 'POST') { try { const j = act.prospeccao.iniciarYoutube({ forcar: true }); return json(res, 200, { ok: true, id: j.id }); } catch (e) { return json(res, 400, { erro: e.message }); } }
+      if (p === '/api/youtube/parar' && m === 'POST') { const j = act.prospeccao._ytJob; if (j) j.cancelado = true; return json(res, 200, { ok: true }); }
       if (m === 'POST' && p === '/api/youtube/conectar') {
         const b = await body(req); const k = String(b.apiKey || '').trim().replace(/\s+/g, '');
         if (k.length < 20) return json(res, 400, { erro: 'Cole a chave inteira (ela tem uns 39 caracteres, começa com AIza).' });

@@ -33,7 +33,7 @@ const DEFAULT_CONFIG = {
   armazenamento: { aviso: 60, atencao: 75, elevado: 85, critico: 90, manterOffline: [] },
   agenda: { lembretes: [1440, 60], avisarContato: true, telefones: [] },
   redes: { facebook: '', instagram: '', youtube: '', tiktok: '', kwai: '', linkedin: '', whatsapp: '', site: '' },
-  youtube: { apiKey: '', canais: [], videosPorCanal: 5 },
+  youtube: { apiKey: '', canais: [], videosPorCanal: 99999, semente: 0 },
   metaPerfil: { token: '', pageId: '', igId: '' }, // comentários dos SEUS perfis (Meta Graph API)
 };
 
@@ -95,6 +95,7 @@ class Store {
         fs.copyFileSync(this.file, this.file + '.corrompido-' + Date.now());
       }
     }
+    try { const c = this.data.config; c.youtube = { ...c.youtube, canais: [...(c.youtube.canais || [])] }; if (require('./yt_semente').aplicar(c)) this.save({ semBackup: true }); } catch (e) { /* ok */ }
     const tf = path.join(dir, 'token.txt');
     this.token = fs.existsSync(tf) ? fs.readFileSync(tf, 'utf8').trim() : '';
     if (!this.token) { this.token = crypto.randomBytes(24).toString('hex'); fs.writeFileSync(tf, this.token, { mode: 0o600 }); }

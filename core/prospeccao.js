@@ -356,6 +356,46 @@ class Prospeccao {
     const j = this.act.buscaAuto.iniciar({ ...s.params }); s.ultimoResultado = j.id; this._save();
     const jb = this.act.buscaAuto.jobs.get(j.id); const fim = () => { if (jb && jb.fim) { try { const n = this.guardarVenda(jb.resultados, s.params); if (n) this.store.addAviso && this.store.addAviso('Pesquisa salva "' + s.nome + '": ' + n + ' imóvel(is) novo(s).', 'busca'); } catch (e) { /* ok */ } } else setTimeout(fim, 3000).unref(); }; setTimeout(fim, 3000).unref(); return { ...j, tipo: 'venda' };
   }
-  agendar() { if (this.timer) return; this.timer = setInterval(() => { for (const s of this.d.pesquisasSalvas) { if (!s.auto || s.estado !== 'ativo') continue; const ult = s.ultimaVerificacao ? Date.parse(s.ultimaVerificacao) : 0; if (Date.now() - ult >= s.intervaloH * 36e5) { try { this.verificar(s.id); } catch (e) { /* tenta depois */ } } } }, 30 * 60 * 1000); if (this.timer.unref) this.timer.unref(); }
+  // ----- leitura contínua dos canais/vídeos cadastrados em Configurações (YouTube, API oficial) -----
+  get yl() { const d = this.d; d.ytLeitura = d.ytLeitura || { lidos: {}, canais: {}, ultimo: null, retomaEm: '' }; return d.ytLeitura; }
+  statusYoutube() { const st = this.yl; return { rodando: !!this._ytJob && !this._ytJob.fim, job: this._ytJob || null, ultimo: st.ultimo, videosGuardados: Object.keys(st.lidos).length, retomaEm: st.retomaEm || '' }; }
+  _proxCota() { const n = new Date(); const r = new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate(), 8, 5)); if (r <= n) r.setUTCDate(r.getUTCDate() + 1); return r.toISOString(); }
+  iniciarYoutube({ forcar = false } = {}) {
+    if (this._ytJob && !this._ytJob.fim) return this._ytJob; const y = this.act.store.config.youtube || {};
+    if (!y.apiKey) throw new Error('Conecte a chave do YouTube em Configurações primeiro.'); if (!(y.canais || []).length) throw new Error('Cadastre canais ou vídeos em Configurações › YouTube.');
+    const st = this.yl; if (!forcar && st.retomaEm && Date.now() < Date.parse(st.retomaEm)) throw new Error('A cota diária do YouTube acabou. Continuo sozinho depois de ' + new Date(st.retomaEm).toLocaleString('pt-BR') + '.');
+    const job = this._ytJob = { id: 'yt' + Date.now().toString(36), t0: Date.now(), fim: false, pct: 0, etapa: 'Começando…', canais: 0, canaisTotal: (y.canais || []).length, videos: 0, videosPulados: 0, comentarios: 0, respostas: 0, leads: 0, repetidos: 0, falhas: [], cota: false, cancelado: false };
+    this._ytRodar(job, y).catch((e) => { job.erro = e.message; job.etapa = 'Erro: ' + e.message; }).finally(() => { job.fim = true; job.pct = 100; try { st.ultimo = { quando: new Date().toISOString(), canais: job.canais, canaisTotal: job.canaisTotal, videos: job.videos, comentarios: job.comentarios, respostas: job.respostas, leads: job.leads, falhas: job.falhas, cota: job.cota, erro: job.erro || '' }; this._save(); } catch (e) { /* ok */ } if (job.leads) { try { this.store.addAviso && this.store.addAviso('YouTube: ' + job.leads + ' novo(s) potencial(is) comprador(es) nos comentários.', 'lead'); } catch (e) { /* ok */ } } });
+    return job;
+  }
+  async _ytRodar(job, y) {
+    const act = this.act, st = this.yl, key = y.apiKey, f = act.fetch, max = Number(y.videosPorCanal) || 99999; const novos = [];
+    const AD = /(chama|chame|fale|whats|zap|sou corretor|creci|meu contato|nosso contato|link na bio|siga[- ]?(me|nos)|me segue|inscreva|parab[eé]ns|lindo|maravilh|top demais|show de bola)/i;
+    const lista = [...new Set(y.canais.map((x) => String(x).trim()).filter(Boolean))];
+    for (let i = 0; i < lista.length && !job.cota && !job.cancelado; i++) {
+      const e = lista[i], ent = yt.parseEntrada(e); job.pct = Math.round(i / lista.length * 95); job.etapa = 'Canal ' + (i + 1) + ' de ' + lista.length + '…';
+      if (!ent) { job.falhas.push({ link: e, motivo: 'não entendi este link' }); continue; }
+      try {
+        let vids;
+        if (ent.video) vids = [{ id: ent.video, titulo: '' }];
+        else { const k = yt.chave(e); let c = st.canais[k]; if (!c) { c = st.canais[k] = await yt.resolverCanal(f, key, ent); } vids = await yt.listarVideos(f, key, c.uploads, max); }
+        job.canais++;
+        for (const v of vids) {
+          if (job.cancelado) break; if (st.lidos[v.id]) { job.videosPulados++; continue; }
+          job.etapa = 'Canal ' + (i + 1) + '/' + lista.length + ' · lendo vídeo ' + (job.videos + 1) + '…'; let cs;
+          try { cs = await yt.comentariosDoVideo(f, key, v, Infinity); } catch (er) { if (er.cota) throw er; if (er.semComentarios) { st.lidos[v.id] = { t: Date.now(), n: 0 }; continue; } job.falhas.push({ link: 'https://www.youtube.com/watch?v=' + v.id, motivo: String(er.message).slice(0, 100) }); continue; }
+          job.videos++; const cid = L.findCity(v.titulo || '');
+          for (const c of cs) { job.comentarios++; if (c.resposta) job.respostas++; if (AD.test(c.texto) && !/(compr|procur|interess|quanto|valor|aceita|visita)/i.test(c.texto)) continue; const l = this._montarLead({ nome: c.autor, perfil: c.canalUrl || '', texto: c.texto, dataISO: c.quando, plataforma: 'YouTube', link: c.link, fonteUrl: 'https://www.youtube.com/watch?v=' + v.id, origem: 'comentário em vídeo: ' + (v.titulo || v.id) + (cid ? ' · região do vídeo: ' + cid[0] + ' ' + cid[1] : ''), contexto: v.titulo || '', cidadePub: cid, confianca: 'alta', publicacao: v.titulo || '' }); if (!l.descartado) novos.push(l); }
+          st.lidos[v.id] = { t: Date.now(), n: cs.length }; if (novos.length >= 40) { const r = this.adicionarLeads(novos.splice(0)); job.leads += r.novos; job.repetidos += r.repetidos; } this._save();
+        }
+      } catch (er) {
+        if (er.cota) { job.cota = true; st.retomaEm = this._proxCota(); job.etapa = 'Cota diária do YouTube acabou — continuo amanhã de onde parei.'; break; }
+        job.falhas.push({ link: e, motivo: String(er.message).replace(/^YouTube: /, '').slice(0, 120) });
+      }
+    }
+    if (!job.cota) st.retomaEm = '';
+    const r = this.adicionarLeads(novos); job.leads += r.novos; job.repetidos += r.repetidos; if (!job.cota) job.etapa = job.cancelado ? 'Cancelado' : 'Pronto!'; this._disp('youtube', true);
+  }
+  agendar() { if (this.timer) return; this.timer = setInterval(() => { for (const s of this.d.pesquisasSalvas) { if (!s.auto || s.estado !== 'ativo') continue; const ult = s.ultimaVerificacao ? Date.parse(s.ultimaVerificacao) : 0; if (Date.now() - ult >= s.intervaloH * 36e5) { try { this.verificar(s.id); } catch (e) { /* tenta depois */ } } } try { const yc = this.act.store.config.youtube || {}; const u = this.yl.ultimo; if (yc.apiKey && (yc.canais || []).length && (!u || u.cota || Date.now() - Date.parse(u.quando) >= 12 * 36e5) && !(this.yl.retomaEm && Date.now() < Date.parse(this.yl.retomaEm))) this.iniciarYoutube(); } catch (e) { /* tenta depois */ } }, 30 * 60 * 1000); if (this.timer.unref) this.timer.unref(); }
 }
 module.exports = { kmDe, pontuar, faixaHa, finalidadeDe, Prospeccao, intencao, temperatura, compat, interpretar, areaHa, tipoDe, raioDe, contatosNoTexto, ROT_TEMP, HA_ALQ };
