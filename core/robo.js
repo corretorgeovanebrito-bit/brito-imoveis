@@ -115,6 +115,7 @@ class Robo {
     const hoje = new Date();
 
     if (!s) return R('Escreva ou fale um comando.');
+    { const sv = await require('./studio_voz').tratar(this.act, orig, s, out); if (typeof sv === 'string') return R(sv); }
     if (this.act._ctr) { const t = RC.tratar(this.act, orig, s, out, precoDe); if (typeof t === 'string') return R(t); }
     const HP = { imovelDe, cidadeDe, precoDe };
     if (this.act._post) { const t = await RP.tratar(this, orig, s, out, HP, L); if (typeof t === 'string') return R(t); }

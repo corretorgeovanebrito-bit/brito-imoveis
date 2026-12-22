@@ -145,6 +145,14 @@ const ff = (a) => spawnSync('ffmpeg', ['-hide_banner', ...a], { encoding: 'utf8'
     assert.strictEqual(hash(path.join(canon, 'MVI_0001.MP4')), h0, 'o vídeo original não foi alterado');
     const ab = await cmd({ acao: 'abrir', projetoId: pid }); assert.ok(ab.j.aberto && abriu === 1 && r.act.studio.atualId() === pid);
     const d2 = await cmd({ acao: 'desfazer', projetoId: pid }); assert.strictEqual(d2.s, 200); assert.ok(Math.abs(d2.j.projeto.duracao - 10) < 0.4 && d2.j.projeto.clipes.length === 1, 'desfazer volta ao vídeo inteiro');
+    { // Gbizinho por texto: frase completa
+      const SV = require('../core/studio_voz'); const o = { acoes: [] }; const t = 'edite o vídeo da pasta Canon da área de trabalho e tire os vácuos'; const n2 = require('../core/studio_voz'); 
+      const txt = await SV.tratar(r.act, t, t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''), o);
+      assert.ok(/Tirei \d+ pausa/.test(txt) && /Studio/.test(txt), txt); assert.strictEqual(hash(path.join(canon, 'MVI_0001.MP4')), h0, 'original intacto (Gbizinho)'); assert.ok(abriu >= 2);
+      assert.strictEqual(await SV.tratar(r.act, 'x', 'ola tudo bem', { acoes: [] }), null);
+      assert.ok(/Pronto/.test(await SV.tratar(r.act, 'x', 'abrir o gbi studio', { acoes: [] })));
+      assert.ok(/De qual pasta/.test(await SV.tratar(r.act, 'x', 'tire os vacuos do video', { acoes: [] })));
+    }
     console.log('Testes do GBI Studio PASSARAM');
   } finally { r.server.close(); try { r.act.studio.jobs.forEach((j) => { try { j._p.kill(); } catch (e) {} }); } catch (e) {} }
 })().catch((e) => { console.error('FALHOU:', e && e.stack || e); process.exit(1); });
