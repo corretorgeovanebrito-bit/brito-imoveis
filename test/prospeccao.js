@@ -129,5 +129,10 @@ const ddg = (itens) => itens.map((i) => '<div class="result"><a rel="nofollow" c
   const pn = (await call('GET', '/api/prospeccao/painel')).j; assert.ok(pn.imoveis >= 4 && pn.compradores >= 5 && pn.combinacoes >= 1 && pn.historico.length >= 3 && pn.ultimaAtualizacao, 'indicadores'); const yt0 = pn.conectores.find((c) => c.id === 'youtube'); assert.strictEqual(yt0.status, 'disponível'); assert.ok(yt0.ok >= 1, 'disponibilidade registrada'); assert.strictEqual(pn.conectores.find((c) => c.id === 'facebook').status, 'limitado', 'não finge acesso que a fonte não dá');
   // erros e continuidade: busca com internet caindo não quebra e as outras continuam
   const hist = PR.d.historicoPesquisas.length; ytKey = ''; const bad = fakeFetch; assert.ok(hist >= 3);
+  { // mais frases/fontes e radar diário automático (sem duplicar)
+    const qs = PR.consultas({ imovel: 'sitio', cidade: 'Guaxupé MG', raio: 20, estado: 'MG' }); assert.ok(qs.length >= 30, 'consultas ' + qs.length); assert.ok(qs.some((q) => /olx/.test(q.q)) && qs.some((q) => /reddit/.test(q.q)) && qs.some((q) => /alguém indica/.test(q.q)));
+    const n0 = PR.d.pesquisasSalvas.length; const jr = PR.iniciar({ imovel: 'chacara', cidade: 'Muzambinho MG', raio: 15 }); PR.cancelar(jr.id); assert.strictEqual(PR.d.pesquisasSalvas.length, n0 + 1); const rd = PR.d.pesquisasSalvas[PR.d.pesquisasSalvas.length - 1]; assert.ok(rd.auto && rd.intervaloH === 24 && rd.tipo === 'compra');
+    const jr2 = PR.iniciar({ imovel: 'chacara', cidade: 'Muzambinho MG', raio: 15 }); PR.cancelar(jr2.id); assert.strictEqual(PR.d.pesquisasSalvas.length, n0 + 1, 'não duplica o radar');
+  }
   console.log('PROSPECÇÃO: TODOS OS TESTES PASSARAM'); process.exit(0);
 })().catch((e) => { console.error('FALHOU:', e); process.exit(1); });
