@@ -77,6 +77,24 @@ const INDIRETOS = [
 const NIVEIS = (n) => (n >= 80 ? 'alta' : n >= 55 ? 'média' : n > 0 ? 'baixa' : 'nenhuma');
 function idadeDias(dataISO, agora) { if (!dataISO) return null; const d = Date.parse(dataISO); if (!Number.isFinite(d)) return null; return Math.max(0, Math.floor(((agora || Date.now()) - d) / 864e5)); }
 // Temperatura = recência + intensidade. Sem data confiável: não inventa (fica "Data desconhecida").
+// Classificação dos compradores (regra do corretor): 🔥 muito quente = recente + interesse + deixou telefone/e-mail;
+// quente = recente + interesse forte; morno = só perguntou valor/informação; frio = comentário fraco, reclamou, "sem dinheiro", sem contato.
+const R_FRIO = /(nao tenho (dinheiro|condicoes|como)|sem dinheiro|sem condicoes|nao tenho grana|muito caro|caro demais|ta caro|esta caro|absurd|abusiv|roubo|nao vale|nao compensa|so (olhando|curiosidade|sonhando)|quem dera|sonhar nao custa|longe demais|feio|horrivel|lixo|nada a ver)/;
+const FORTES = new Set(['compra', 'procura', 'visita', 'interesse', 'contato']);
+function classificarComprador({ texto, intencao: nivel, dataISO, contato, agora }) {
+  const t = norm(texto || ''); const dias = idadeDias(dataISO, agora); const tel = !!(contato && ((contato.telefones || []).length || (contato.emails || []).length));
+  const it = intencao(texto || ''); const tipos = new Set((it.sinais || []).map((x) => x.tipo)); const forte = [...tipos].some((x) => FORTES.has(x)) && nivel >= 55 && it.direta !== false;
+  const pediuContato = tipos.has('contato'); const frioTxt = R_FRIO.test(t);
+  const R = (temp, j) => ({ temp, dias, justificativa: j });
+  if (nivel <= 0) return R('sem_intencao', 'Sem intenção comercial identificável.');
+  if (frioTxt && !tel && !forte) return R('frio', 'Comentário fraco: reclamou do preço/imóvel ou disse que não tem dinheiro, e não deixou contato.');
+  if (dias == null) return tel && forte ? R('muito_quente', 'Demonstrou interesse e deixou contato (data do comentário desconhecida — confira o link).') : R('desconhecida', 'Data desconhecida: sem a data não dá para dizer o quão recente é.');
+  if ((tel || pediuContato) && forte) { if (dias <= 60) return R('muito_quente', 'Recente (' + dias + ' dia(s)), demonstrou interesse' + (tel ? ' e deixou telefone/e-mail.' : ' e pediu contato.')); if (dias <= 180) return R('quente', 'Demonstrou interesse e deixou contato, mas o comentário tem ' + dias + ' dias.'); return R('morno', 'Deixou contato, mas o comentário é antigo (' + dias + ' dias).'); }
+  if (forte) { if (dias <= 45) return R('quente', 'Recente (' + dias + ' dia(s)) e demonstrou interesse claro, sem deixar contato.'); if (dias <= 180) return R('morno', 'Demonstrou interesse, mas há ' + dias + ' dias.'); return R('frio', 'Interesse antigo (' + dias + ' dias).'); }
+  if (nivel < 40 || frioTxt) return R('frio', 'Comentário pouco relevante, sem contato.');
+  if (dias <= 180) return R('morno', 'Só perguntou (valor/informação), sem declarar interesse' + (dias <= 7 ? ', mas é recente.' : ' (há ' + dias + ' dias).'));
+  return R('frio', 'Só perguntou e o comentário é antigo (' + dias + ' dias).');
+}
 function temperatura(nivel, dataISO, agora) {
   const dias = idadeDias(dataISO, agora); const intn = NIVEIS(nivel);
   if (nivel <= 0) return { temp: 'sem_intencao', dias, justificativa: 'Sem intenção comercial identificável.' };
@@ -179,7 +197,7 @@ class Prospeccao {
     const it = intencao(texto); if (it.nivel <= 0) return { descartado: it }; const ctxTxt = (contexto || '') + ' ' + (texto || '');
     const tipoTxt = tipoDe(texto); const tipo = tipoTxt || tipoDe(contexto || '') || null; const a = areaHa(texto) || null; const fx = faixaHa(texto); const valor = (/r\$|reais|milh|mil\b/i.test(texto) ? valorBR(texto) : null); const cid = (L.findCity(String(texto)) || null);
     const pubCid = cidadePub || L.findCity(String(contexto || '')); const cidade = cid ? cid[0] + ' ' + cid[1] : (pubCid ? pubCid[0] + ' ' + pubCid[1] : ''); const localTipo = cid ? 'declarada' : pubCid ? 'publicacao' : 'desconhecida';
-    const tmp = temperatura(it.nivel, dataISO); const cont = contatosNoTexto(texto);
+    const cont = contatosNoTexto(texto); const tmp = classificarComprador({ texto, intencao: it.nivel, dataISO, contato: cont });
     return { id: 'c' + hash(plataforma + '|' + (perfil || nome || '') + '|' + norm(texto).slice(0, 160)), nome: nome || 'Perfil sem nome público', perfil: perfil || '', plataforma, link: link || '', fonteUrl: fonteUrl || link || '', publicacao: publicacao || '', comentario: String(texto).slice(0, 600), data: dataISO || '', dataConhecida: !!dataISO, tipo, rural: RURAIS.has(tipo) || /(terra|rural|fazenda|sitio|chacara)/.test(norm(ctxTxt)), ha: fx ? fx.min : (a ? a.ha : null), haMin: a ? !!a.min : false, haFaixa: fx || null, finalidade: finalidadeDe(texto), caracteristicas: caracteristicasDe(texto), intencaoDireta: it.direta !== false, confirmado: it.direta !== false && it.nivel >= 55, campos: { tipo: tipoTxt ? 'dita pela própria pessoa' : tipo ? 'inferido pela IA (do título da publicação)' : 'não identificado', area: a || fx ? 'dita pela própria pessoa' : 'não identificado', local: cid ? 'dita pela própria pessoa' : pubCid ? 'inferido (local da publicação)' : 'não identificado', preco: valor ? 'dito pela própria pessoa' : 'não identificado', contato: cont.telefones.length || cont.emails.length ? 'encontrado em fonte pública' : 'não identificado' }, historico: [], preco: valor, cidade, uf: cidade ? cidade.split(' ').pop() : '', localTipo, intencao: it.nivel, intencaoNivel: NIVEIS(it.nivel), sinais: it.rotulo, temp: tmp.temp, justificativa: tmp.justificativa + ' Sinais: ' + it.rotulo + '.', contato: { telefones: cont.telefones, emails: cont.emails, origem: cont.telefones.length || cont.emails.length ? 'escrito pela própria pessoa no comentário' : '', status: cont.telefones.length || cont.emails.length ? 'encontrado' : 'não encontrado — use o link da publicação para conferir' }, origem: origem || '', confianca: confianca || 'média', consultadoEm: new Date().toISOString(), status: 'novo', favorito: false, obs: '', avisos: avisos || [] };
   }
   adicionarLeads(lista) { // evita duplicidade da mesma pessoa/manifestação; mesma pessoa em outra manifestação = histórico
@@ -194,7 +212,7 @@ class Prospeccao {
     }
     this.reclassificar(); this._save(); try { for (const id of vistos) this.act.oport.aoMudar('lead', id); } catch (e) { /* ok */ } return { novos, repetidos, ids: vistos };
   }
-  reclassificar(agora) { for (const l of this.d.compradores) { const t = temperatura(l.intencao, l.dataConhecida ? l.data : null, agora); l.temp = t.temp; l.justificativa = t.justificativa + ' Sinais: ' + l.sinais + '.'; } }
+  reclassificar(agora) { for (const l of this.d.compradores) { const t = classificarComprador({ texto: l.comentario, intencao: l.intencao, dataISO: l.dataConhecida ? l.data : null, contato: l.contato, agora }); l.temp = t.temp; l.justificativa = t.justificativa + ' Sinais: ' + l.sinais + '.'; } }
   importarComentarios({ texto, link = '', plataforma = '', data = '', publicacao = '', tipoImovel = '', cidade = '' }) {
     // um comentário por linha: "Nome: comentário" ou "Nome | 12/03/2026 | comentário"
     const plat = plataforma || plataformaDe(link); const linhas = String(texto || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean); const out = []; let lidos = 0; const sem = [];
@@ -402,4 +420,4 @@ class Prospeccao {
   }
   agendar() { if (this.timer) return; this.timer = setInterval(() => { for (const s of this.d.pesquisasSalvas) { if (!s.auto || s.estado !== 'ativo') continue; const ult = s.ultimaVerificacao ? Date.parse(s.ultimaVerificacao) : 0; if (Date.now() - ult >= s.intervaloH * 36e5) { try { this.verificar(s.id); } catch (e) { /* tenta depois */ } } } try { const yc = this.act.store.config.youtube || {}; const u = this.yl.ultimo; if (yc.apiKey && (yc.canais || []).length && (!u || u.cota || Date.now() - Date.parse(u.quando) >= 12 * 36e5) && !(this.yl.retomaEm && Date.now() < Date.parse(this.yl.retomaEm))) this.iniciarYoutube(); } catch (e) { /* tenta depois */ } }, 30 * 60 * 1000); if (this.timer.unref) this.timer.unref(); }
 }
-module.exports = { kmDe, pontuar, faixaHa, finalidadeDe, Prospeccao, intencao, temperatura, compat, interpretar, areaHa, tipoDe, raioDe, contatosNoTexto, ROT_TEMP, HA_ALQ };
+module.exports = { classificarComprador, kmDe, pontuar, faixaHa, finalidadeDe, Prospeccao, intencao, temperatura, compat, interpretar, areaHa, tipoDe, raioDe, contatosNoTexto, ROT_TEMP, HA_ALQ };
