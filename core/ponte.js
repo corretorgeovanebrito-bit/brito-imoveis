@@ -159,11 +159,12 @@ class Ponte {
   }
   _msg(ws, t) {
     let m; try { m = JSON.parse(t); } catch (e) { return; }
-    if (m.type === 'ready') { this.estado_ = 'conectado'; this.erro = ''; this.tentativa = 0; clearInterval(this.timers.ping); this.timers.ping = setInterval(() => { try { ws.enviar({ type: 'ping' }); } catch (e) { /* cai e reconecta */ } }, 25000); this.timers.ping.unref && this.timers.ping.unref(); }
+    if (m.type === 'ready') { if (this._nomeDe(m)) this._viuCliente(this._nomeDe(m), false); this.estado_ = 'conectado'; this.erro = ''; this.tentativa = 0; clearInterval(this.timers.ping); this.timers.ping = setInterval(() => { try { ws.enviar({ type: 'ping' }); } catch (e) { /* cai e reconecta */ } }, 25000); this.timers.ping.unref && this.timers.ping.unref(); }
     else if (m.type === 'call') this._chamar(ws, m);
     else if (m.type === 'clientes' && Array.isArray(m.lista)) { for (const c of m.lista.slice(0, 20)) this._viuCliente(c && (c.nome || c.name), false, c && c.desde); }
     else if (m.type === 'error') { this.erro = String(m.message || m.code || 'erro do site').slice(0, 200); }
   }
+  _nomeDe(m) { const c = m && (m.cliente || m.client || m.ia || m.ai || (m.clientInfo && m.clientInfo.name) || (m.client_info && m.client_info.name) || (m.cliente && m.cliente.nome)); return typeof c === 'string' ? c : (c && (c.nome || c.name)) || ''; }
   _viuCliente(nome, chamada, desde) {
     nome = String(nome || '').replace(/^.*claude.*$/i, 'Claude').replace(/^.*(chatgpt|openai).*$/i, 'ChatGPT').replace(/^.*gemini.*$/i, 'Gemini').replace(/^.*(muse|meta).*$/i, 'Muse').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().slice(0, 40); if (!nome) return;
     const v = this.clientes.get(nome) || { desde: desde || new Date().toISOString(), chamadas: 0, ultimo: '' };
@@ -173,8 +174,8 @@ class Ponte {
     const id = m.id; const resp = (o) => { try { ws.enviar({ type: 'result', id, ...o }); } catch (e) { /* conexão caiu */ } };
     const t = this._ferramentas().find((x) => x.name === m.tool);
     if (!t) { const existe = [...this.tools.TOOLS, ...this.extras].some((x) => x.name === m.tool); return resp({ ok: false, error: existe ? 'Esta ação está desligada para a IA online. Ligue em Conexões com IA, no GBI IMOB.' : 'Ferramenta desconhecida.' }); }
-    this.chamadas++; this.ultima = new Date().toISOString(); this._viuCliente(m.cliente, true);
-    this._ev = { aba: ABA_BM[t.name] || '', modo: '' }; const ev = this._ev; const ia = String(m.cliente || '').slice(0, 40);
+    this.chamadas++; this.ultima = new Date().toISOString(); this._viuCliente(this._nomeDe(m), true);
+    this._ev = { aba: ABA_BM[t.name] || '', modo: '' }; const ev = this._ev; const ia = String(this._nomeDe(m) || '').slice(0, 40);
     try {
       const r = await Promise.race([t.run(m.args && typeof m.args === 'object' ? m.args : {}), new Promise((_, no) => setTimeout(() => no(new Error('O programa demorou para responder.')), this.tempoMax))]);
       this._evento(ia, t.name, RESUMO[t.name] || t.name, ev.aba, ev.modo);

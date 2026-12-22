@@ -64,6 +64,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
   const lic = new Licenca(dataDir, { fetchImpl, ...(licOpts || {}) });
   const mascara = (v) => (v ? '••••' + String(v).slice(-4) : '');
   act.ferramentas = require('./ferramentas').criar({ store, act, imv, agenda });
+  const studio = new (require('./studio').Studio)({ dataDir, ffmpeg: (voxOpts && voxOpts.ffmpegStudio !== undefined) ? voxOpts.ffmpegStudio : undefined }); act.studio = studio;
   act.ponte = new (require('./ponte').Ponte)({ dataDir, versao: require('../package.json').version, tools: require('../mcp/brito-mcp.js') });
   if (agendador) store.onSave = () => bk.agendar();
   const server = http.createServer(async (req, res) => {
@@ -151,10 +152,60 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-store' });
         return res.end(fs.readFileSync(fp));
       }
+      if (req.method === 'GET' && url.pathname === '/studio') {
+        const html = fs.readFileSync(path.join(uiDir, 'studio.html'), 'utf8').replace('__BM_TOKEN__', store.token);
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+        return res.end(html);
+      }
+      const mst = /^\/api\/studio\/(arquivo|exportado)\/([\w-]+)$/.exec(url.pathname);
+      if (req.method === 'GET' && mst) { // <video>/<img>/<audio> não enviam cabeçalho: o token vai na URL
+        if (url.searchParams.get('t') !== store.token) { res.writeHead(401); return res.end(); }
+        const fp = mst[1] === 'arquivo' ? studio.arquivoDe(mst[2], url.searchParams.get('proxy') === '1') : studio.arquivoExportado(mst[2]);
+        if (!fp || !fs.existsSync(fp)) { res.writeHead(404); return res.end(); }
+        const ext = path.extname(fp).toLowerCase();
+        const tipos = { '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.mkv': 'video/x-matroska', '.avi': 'video/x-msvideo', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.bmp': 'image/bmp', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.flac': 'audio/flac' };
+        const tipo = tipos[ext] || 'application/octet-stream'; const tam = fs.statSync(fp).size;
+        const cab = { 'content-type': tipo, 'accept-ranges': 'bytes', 'cache-control': 'private, no-cache' };
+        if (mst[1] === 'exportado') cab['content-disposition'] = 'attachment; filename="' + path.basename(fp).replace(/"/g, '') + '"';
+        const rg = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+        if (rg) { const a = rg[1] ? Number(rg[1]) : 0, b = rg[2] ? Math.min(Number(rg[2]), tam - 1) : tam - 1; res.writeHead(206, { ...cab, 'content-range': `bytes ${a}-${b}/${tam}`, 'content-length': b - a + 1 }); return fs.createReadStream(fp, { start: a, end: b }).pipe(res); }
+        res.writeHead(200, { ...cab, 'content-length': tam }); return fs.createReadStream(fp).pipe(res);
+      }
       if (!url.pathname.startsWith('/api/')) { res.writeHead(404); return res.end(); }
       if (req.headers['x-bm-token'] !== store.token && !(req.method === 'GET' && /^\/api\/(chats|prospeccao\/leads)/.test(url.pathname) && /\/exportar$/.test(url.pathname) && url.searchParams.get('t') === store.token)) return json(res, 401, { erro: 'não autorizado' });
 
       const p = url.pathname, m = req.method;
+      if (p.startsWith('/api/studio/')) {
+        const sub = p.slice('/api/studio/'.length); let mm;
+        if (sub === 'estado' && m === 'GET') return json(res, 200, studio.estado());
+        if (sub === 'projetos' && m === 'GET') return json(res, 200, { projetos: studio.listar() });
+        if (sub === 'projeto' && m === 'POST') return json(res, 200, { projeto: studio.novo(await body(req)) });
+        if ((mm = /^projeto\/([\w-]+)$/.exec(sub))) {
+          if (m === 'GET') return json(res, 200, { projeto: studio.ler(mm[1]) });
+          if (m === 'PUT') return json(res, 200, studio.salvar(mm[1], await body(req, 40e6)));
+          if (m === 'DELETE') return json(res, 200, studio.apagar(mm[1]));
+        }
+        if ((mm = /^projeto\/([\w-]+)\/duplicar$/.exec(sub)) && m === 'POST') return json(res, 200, { projeto: studio.duplicar(mm[1]) });
+        if ((mm = /^projeto\/([\w-]+)\/versoes$/.exec(sub)) && m === 'GET') return json(res, 200, { versoes: studio.versoes(mm[1]) });
+        if ((mm = /^projeto\/([\w-]+)\/versao\/(\d+)$/.exec(sub)) && m === 'GET') return json(res, 200, { projeto: studio.versao(mm[1], mm[2]) });
+        if (sub === 'upload' && m === 'POST') { // o arquivo vai direto no corpo (fluxo), sem limite de memória
+          const efemero = url.searchParams.get('efemero') === '1';
+          const r = await studio.receber(req, decodeURIComponent(url.searchParams.get('nome') || 'arquivo'), { efemero });
+          return json(res, 200, efemero ? { id: r.id } : { midia: r });
+        }
+        if (sub === 'do-imovel' && m === 'POST') {
+          const b = await body(req); const i = imv.get(String(b.imovelId || '')); if (!i) return json(res, 404, { erro: 'Imóvel não encontrado.' });
+          const fp = b.tipo === 'video' ? imv.videoPath(i.id, String(b.nome || '')) : imv.fotoPath(i.id, String(b.nome || ''));
+          return json(res, 200, { midia: studio.copiarDe(fp, (b.tipo === 'video' ? 'video-' : 'foto-') + (i.titulo || 'imovel').slice(0, 30) + path.extname(fp || '')) });
+        }
+        if ((mm = /^proxy\/([a-f0-9]{16})$/.exec(sub)) && m === 'POST') return json(res, 200, await studio.proxy(mm[1]));
+        if (sub === 'exportar' && m === 'POST') { const b = await body(req, 40e6); return json(res, 200, { job: studio.exportar(b.projeto, b.opcoes || {}) }); }
+        if ((mm = /^exportacao\/([a-f0-9]{16})$/.exec(sub))) {
+          if (m === 'GET') { const j = studio.verJob(mm[1]); return j ? json(res, 200, { job: j }) : json(res, 404, { erro: 'Exportação não encontrada.' }); }
+          if (m === 'DELETE') return json(res, 200, { job: studio.cancelar(mm[1]) });
+        }
+        return json(res, 404, { erro: 'Rota do Studio não existe.' });
+      }
       if (p === '/api/licenca' && m === 'GET') { const st = lic.status(); return json(res, 200, { ...st, githubToken: st.admin ? mascara(store.config.licencas.githubToken) : '' }); }
       if (p === '/api/licenca/ativar' && m === 'POST') { const b = await body(req); return json(res, 200, lic.ativar(b.email, b.chave)); }
       if (p.startsWith('/api/licenca/admin')) {
