@@ -35,6 +35,11 @@ async function videosDoCanal(fetchImpl, key, ent, max) {
   return (p.items || []).map((i) => ({ id: i.snippet.resourceId.videoId, titulo: i.snippet.title }));
 }
 
+async function detalhesVideo(fetchImpl, key, id) {
+  const j = await get(fetchImpl, '/videos', { part: 'snippet', id }, key); const sn = ((j.items || [])[0] || {}).snippet || {};
+  return { titulo: sn.title || '', descricao: String(sn.description || '').slice(0, 1500), canal: sn.channelTitle || '' };
+}
+
 async function comentariosDoVideo(fetchImpl, key, v, max = 100) {
   const j = await get(fetchImpl, '/commentThreads', { part: 'snippet', videoId: v.id, maxResults: max, order: 'time', textFormat: 'plainText' }, key);
   return (j.items || []).map((it) => {
@@ -58,4 +63,4 @@ async function buscarComentarios({ apiKey, entradas, videosPorCanal = 5, fetchIm
   return { comentarios: out, erros };
 }
 
-module.exports = { buscarComentarios, parseEntrada, comentariosDoVideo };
+module.exports = { detalhesVideo, buscarComentarios, parseEntrada, comentariosDoVideo };
