@@ -141,7 +141,7 @@ class BuscaAuto {
   cancelar(id) { const j = this.jobs.get(id); if (j) { j.cancelado = true; } return !!j; }
   async _rodar(job, qs) {
     const act = this.act, nav = act.navegador, b = job.params; const vistos = new Map(); let falhas = 0;
-    const nivel = b.nivel || (b.fino ? 'avancada' : 'media'); const capQ = { rapida: 6, media: 16, avancada: 42 }[nivel] || 16, capL = { rapida: 6, media: 16, avancada: 36 }[nivel] || 16; qs = qs.slice(0, capQ); let feito = 0;
+    const nivel = b.nivel || 'avancada'; const capQ = { rapida: 6, media: 16, avancada: 42 }[nivel] || 16, capL = { rapida: 6, media: 16, avancada: 36 }[nivel] || 16; qs = qs.slice(0, capQ); let feito = 0;
     for (const q of qs) {
       if (job.cancelado) break; job.etapa = 'Pesquisando: ' + q.fonte + '…';
       try { const r = await W.buscar(act.fetch, q.q, 10, nav, q.pagina || 1); job.achados = (job.achados || 0) + r.length; for (const x of r) { const k = x.url.split('#')[0].split('?')[0]; if (!vistos.has(k)) vistos.set(k, { ...x, fonte: fonteDe(x.url) }); } }
@@ -203,7 +203,7 @@ class BuscaAuto {
     resumo.push('🙋 ' + nPart + ' de pessoas físicas / proprietários (perfis pessoais, grupos, Marketplace) · 🏢 ' + nImo + ' de imobiliárias e corretores · ' + (rs.length - nPart - nImo) + ' de portais.' + (job.reforco ? ' Como apareceram poucos perfis pessoais, reforcei com imobiliárias e corretores.' : ''));
     if (job.descartados) resumo.push('Deixei de fora ' + job.descartados + ' resultado(s) que não pareciam anúncio de imóvel ou tinham algo que você pediu para ignorar.');
     if (job.acimaValor) resumo.push(job.acimaValor + ' anúncio(s) estavam acima do valor máximo e ficaram de fora.');
-    resumo.push('Tipo de pesquisa: ' + ({ rapida: '⚡ rápida', media: '🔎 média', avancada: '🔍 avançada (pente fino)' }[b.nivel || (b.fino ? 'avancada' : 'media')]) + '.');
+    resumo.push('Tipo de pesquisa: ' + ({ rapida: '⚡ rápida', media: '🔎 média', avancada: '🔍 avançada (pente fino)' }[b.nivel || 'avancada']) + '.');
     if (b.fino || b.nivel === 'avancada') resumo.push('🔍 Pente fino: pesquisei com várias palavras, em cada portal, nas cidades vizinhas e nas redes, e li ' + rs.length + ' anúncio(s) um por um. Ordenei pelos que mais se parecem com o seu pedido.');
     if (orig && (job.foraRegiao || job.genericas)) resumo.push('🧭 Conferi a localização de cada anúncio: ' + (job.foraRegiao ? 'descartei ' + job.foraRegiao + ' que estavam fora da região' + (job.foraExemplos && job.foraExemplos.length ? ' (ex.: ' + job.foraExemplos.join(', ') + ')' : '') : '') + (job.genericas ? (job.foraRegiao ? ' e ' : 'descartei ') + job.genericas + ' página(s) de listagem que não eram anúncio' : '') + '. Os de local não confirmado aparecem com essa marca.');
     if (!rs.length) resumo.push('Nada apareceu desta vez. Tente outra cidade, aumente o raio ou use os botões de cada rede.');

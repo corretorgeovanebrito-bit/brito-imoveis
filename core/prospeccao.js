@@ -272,7 +272,7 @@ class Prospeccao {
   estado(id) { const j = this.jobs.get(id || this.ultimo); if (!j) return null; const { pct, etapa, fim, erro, relatorio, avisos, cancelado, titulo, chatId } = j; const c = j.contadores || { encontrados: 0, analisados: 0, validados: 0 }; return { id: j.id, pct, etapa, fim, erro, relatorio, avisos, cancelado, titulo, chatId, leads: j.leads, contadores: { ...c, validados: fim ? j.leads : c.validados }, etapas: j.etapas || [], parciais: (j.parciais || []).slice(0, 40) }; }
   cancelar(id) { const j = this.jobs.get(id); if (j) j.cancelado = true; return !!j; }
   async _rodar(job, qs) {
-    const act = this.act, p = job.params; const nivel = p.nivel || 'media'; const capQ = { rapida: 6, media: 14, avancada: 28 }[nivel] || 14, capV = { rapida: 3, media: 8, avancada: 20 }[nivel] || 8; qs = qs.slice(0, capQ);
+    const act = this.act, p = job.params; const nivel = p.nivel || 'avancada'; const capQ = { rapida: 6, media: 14, avancada: 28 }[nivel] || 14, capV = { rapida: 3, media: 8, avancada: 20 }[nivel] || 8; qs = qs.slice(0, capQ);
     const vistos = new Map(); let falhas = 0, feito = 0; const novosLeads = [];
     for (const q of qs) {
       if (job.cancelado) break; const fid0 = /YouTube/.test(q.fonte) ? 'youtube' : /Facebook/.test(q.fonte) ? 'facebook' : /Instagram/.test(q.fonte) ? 'instagram' : /Fóruns/.test(q.fonte) ? 'foruns' : 'web'; if (!act.fontes.ativa(fid0)) { job.avisos.push(q.fonte + ': fonte desativada em Fontes de Pesquisa — não consultada.'); continue; } job.etapa = 'Pesquisando: ' + q.fonte + '…'; if (!job.etapas.includes('Pesquisar nas fontes')) job.etapas.push('Pesquisar nas fontes');
