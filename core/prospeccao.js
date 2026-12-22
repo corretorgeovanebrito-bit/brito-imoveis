@@ -170,10 +170,29 @@ function contatosNoTexto(t) { const s = String(t || ''); const tel = [], em = []
 
 // ---------- Prospecção ----------
 class Prospeccao {
-  constructor(act) { this.act = act; this.jobs = new Map(); this.n = 0; this.timer = null; }
+  constructor(act) { this.act = act; this.jobs = new Map(); this.n = 0; this.timer = null; setTimeout(() => { try { if (!this.d.arquivoV1) { this.d.arquivoV1 = 1; this.arquivarAntigas({ dias: 7, max: 600 }); } else if (this.d.compradores.length > 1500) this.arquivarAntigas({ dias: 3650, max: 1200 }); } catch (e) { /* ok */ } }, 2500).unref(); }
   get store() { return this.act.store; }
   get d() { const d = this.store.data; d.compradores = d.compradores || []; d.vendaResultados = d.vendaResultados || []; d.pesquisasSalvas = d.pesquisasSalvas || []; return d; }
   _podarJobs() { if (this.jobs.size <= 25) return; const ids = [...this.jobs.keys()]; for (const id of ids.slice(0, ids.length - 25)) { const j = this.jobs.get(id); if (j && j.fim) this.jobs.delete(id); } }
+  // ----- arquivo: tira da tela/dados (sem apagar) as pesquisas antigas que ninguém trabalhou -----
+  _pastaArquivo() { const p = require('path').join(this.store.dir, 'pesquisas-arquivadas'); require('fs').mkdirSync(p, { recursive: true }); return p; }
+  arquivarAntigas({ dias = 7, max = 0 } = {}) {
+    const mexido = (l) => l.favorito || l.carteiraId || l.obs || (l.status && l.status !== 'novo'); const corte = Date.now() - dias * 864e5;
+    const ts = (l) => Date.parse(l.consultadoEm || l.primeiraVez || l.data || 0) || 0;
+    let sai = this.d.compradores.filter((l) => !mexido(l) && ts(l) < corte);
+    if (max > 0) { const ficam = this.d.compradores.length - sai.length; if (ficam > max) { const extra = this.d.compradores.filter((l) => !mexido(l) && !sai.includes(l)).sort((a, b) => (ORD_TEMP[b.temp] - ORD_TEMP[a.temp]) || (ts(a) - ts(b))).slice(0, ficam - max); sai = sai.concat(extra); } }
+    const vr = this.d.vendaResultados.length > 100 ? this.d.vendaResultados.slice(100) : [];
+    if (!sai.length && !vr.length) return { arquivados: 0, vendedores: 0, restam: this.d.compradores.length };
+    const ids = new Set(sai.map((l) => l.id)); const arq = require('path').join(this._pastaArquivo(), 'pesquisa-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.json');
+    require('fs').writeFileSync(arq, JSON.stringify({ arquivadoEm: new Date().toISOString(), compradores: sai, vendaResultados: vr })); // grava ANTES de tirar dos dados
+    this.d.compradores = this.d.compradores.filter((l) => !ids.has(l.id)); if (vr.length) this.d.vendaResultados = this.d.vendaResultados.slice(0, 100); this._save();
+    return { arquivados: sai.length, vendedores: vr.length, restam: this.d.compradores.length, arquivo: arq };
+  }
+  restaurarArquivadas() {
+    const fs = require('fs'), path = require('path'), pasta = this._pastaArquivo(); let n = 0; const tem = new Set(this.d.compradores.map((l) => l.id));
+    for (const f of fs.readdirSync(pasta).filter((x) => /^pesquisa-.*\.json$/.test(x))) { try { const j = JSON.parse(fs.readFileSync(path.join(pasta, f), 'utf8')); for (const l of j.compradores || []) if (!tem.has(l.id)) { this.d.compradores.push(l); tem.add(l.id); n++; } fs.renameSync(path.join(pasta, f), path.join(pasta, f.replace(/\.json$/, '.restaurado'))); } catch (e) { /* pula arquivo ruim */ } }
+    this.reclassificar(); this._save(); return { restaurados: n };
+  }
   _save() { try { if (this.store.saveSoon) this.store.saveSoon(); else this.store.save && this.store.save(); } catch (e) { /* ignora */ } }
   // ----- imóveis encontrados na busca de venda (base das combinações) -----
   guardarVenda(itens, params = {}) {
@@ -211,7 +230,7 @@ class Prospeccao {
       try { const rel = this.act.oport.relacionarLead(l); if (rel) { if (rel.forca === 'forte') { l.carteiraId = rel.id; l.vinculo = rel; } else l.possivelDuplicidade = rel; } } catch (e) { /* ok */ }
       l.historico = [{ data: l.data, comentario: l.comentario, link: l.link, intencao: l.intencao, registradoEm: l.consultadoEm }]; l.primeiraVez = l.consultadoEm; this.d.compradores.unshift(l); novos++; vistos.push(l.id);
     }
-    this.reclassificar(); this._save(); try { for (const id of vistos) this.act.oport.aoMudar('lead', id); } catch (e) { /* ok */ } return { novos, repetidos, ids: vistos };
+    this.reclassificar(); if (this.d.compradores.length > 1500) { try { this.arquivarAntigas({ dias: 3650, max: 1200 }); } catch (e) { /* ok */ } } this._save(); try { for (const id of vistos) this.act.oport.aoMudar('lead', id); } catch (e) { /* ok */ } return { novos, repetidos, ids: vistos };
   }
   reclassificar(agora) { for (const l of this.d.compradores) { const g = IL.avaliar(l.comentario); l.forteLex = g.forte; l.familias = g.familias; const mexido = l.favorito || (l.status && l.status !== 'novo'); l.ruido = !g.ok && !mexido; l.motivoRuido = l.ruido ? g.motivo : ''; const t = classificarComprador({ texto: l.comentario, intencao: l.intencao, dataISO: l.dataConhecida ? l.data : null, contato: l.contato, agora, forteLex: g.forte, familias: g.familias }); l.temp = t.temp; l.justificativa = t.justificativa + ' Sinais: ' + l.sinais + '.'; } }
   importarComentarios({ texto, link = '', plataforma = '', data = '', publicacao = '', tipoImovel = '', cidade = '' }) {
