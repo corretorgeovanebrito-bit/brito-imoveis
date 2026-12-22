@@ -280,6 +280,7 @@ class Prospeccao {
   async _rodar(job, qs) {
     const act = this.act, p = job.params; const nivel = p.nivel || 'avancada'; const capQ = { rapida: 6, media: 14, avancada: 48 }[nivel] || 14, capV = { rapida: 3, media: 8, avancada: 40 }[nivel] || 8; qs = qs.slice(0, capQ);
     const vistos = new Map(); let falhas = 0, feito = 0; const novosLeads = [];
+    try { const yc0 = act.store.config.youtube || {}; if (yc0.apiKey && (yc0.canais || []).length) { job.ytCanais = this._ytJob && !this._ytJob.fim ? this._ytJob : this.iniciarYoutube({ forcar: false }); } } catch (e) { job.ytAviso = e.message; }
     for (const q of qs) {
       if (job.cancelado) break; const fid0 = /YouTube/.test(q.fonte) ? 'youtube' : /Facebook/.test(q.fonte) ? 'facebook' : /Instagram/.test(q.fonte) ? 'instagram' : /Fóruns/.test(q.fonte) ? 'foruns' : 'web'; if (!act.fontes.ativa(fid0)) { job.avisos.push(q.fonte + ': fonte desativada em Fontes de Pesquisa — não consultada.'); continue; } job.etapa = 'Pesquisando: ' + q.fonte + '…'; if (!job.etapas.includes('Pesquisar nas fontes')) job.etapas.push('Pesquisar nas fontes');
       try { const r = await W.buscar(act.fetch, q.q, 10, act.navegador, q.pagina || 1); job.cobertura.push({ fonte: q.fonte, achou: r.length }); job.contadores.encontrados += r.length; { const por = {}; for (const x of r) { const id = act.fontes.idPorUrl(x.url) || fid0; por[id] = (por[id] || 0) + 1; } this._disp(fid0, true, { encontrados: por[fid0] || 0 }); for (const [id, n] of Object.entries(por)) if (id !== fid0) this._disp(id, true, { encontrados: n }); }
@@ -304,6 +305,7 @@ class Prospeccao {
       catch (e) { this._disp('youtube', false); job.avisos.push('YouTube: ' + String(e.message).slice(0, 120)); }
       job.pct = 60 + Math.round((i + 1) / Math.max(1, vids.length) * 35);
     }
+    if (job.ytCanais) { job.etapa = 'Aguardando a leitura dos seus canais do YouTube…'; const lim = Date.now() + 90000; while (!job.ytCanais.fim && !job.cancelado && Date.now() < lim) await new Promise((r) => setTimeout(r, 1500)); }
     job.etapas.push('Validar, evitar duplicidade e cruzar com a carteira'); job.pct = 96; job.etapa = 'Validando e cruzando com a carteira…'; const r = this.adicionarLeads(novosLeads); job.leads = r.novos; job.repetidos = r.repetidos; job.pct = 100; job.fim = true; job.etapa = job.cancelado ? 'Busca cancelada' : 'Pronto!';
     job.relatorio = this._relatorio(job, { lidos, vLidos, semChave, vids: vids.length, totalVideos: job.videos.length });
     if (r.novos) { try { this.store.addAviso && this.store.addAviso('Busca de compra: ' + r.novos + ' novo(s) potencial(is) comprador(es) encontrado(s).', 'lead'); } catch (e) { /* ok */ } }
@@ -320,6 +322,7 @@ class Prospeccao {
     if (job.foraRaio) resumo.push('📍 Ignorei ' + job.foraRaio + ' comentário(s) de vídeos de imóveis fora do raio pedido (a região vem do título e da descrição do vídeo).');
     if (c.semChave && c.totalVideos) resumo.push('⚠️ Achei ' + c.totalVideos + ' vídeo(s), mas não li os comentários porque falta a chave do YouTube em Configurações. Os vídeos estão listados para você conferir.');
     else if (c.totalVideos > c.vids) resumo.push('Achei ' + c.totalVideos + ' vídeos e li os comentários de ' + c.vids + ' (mais no nível avançado).');
+    if (job.ytCanais) { const y = job.ytCanais; resumo.push('▶ Canais do YouTube cadastrados: ' + (y.fim ? 'li ' + y.canais + ' canal(is), ' + y.videos + ' vídeo(s) novo(s) e ' + y.comentarios + ' comentário(s) (' + y.respostas + ' respostas) → ' + y.leads + ' possível(is) comprador(es).' : 'a leitura continua em segundo plano (' + y.videos + ' vídeos, ' + y.comentarios + ' comentários até agora); os compradores entram na lista sozinhos.') + (y.cota ? ' ⏳ A cota diária do Google acabou; continuo amanhã de onde parei.' : '') + (y.falhas.length ? ' ' + y.falhas.length + ' link(s) falharam (veja em Configurações › YouTube).' : '')); } else if (job.ytAviso) resumo.push('▶ Canais do YouTube cadastrados não foram lidos: ' + job.ytAviso);
     resumo.push('Facebook, Instagram e TikTok não liberam os comentários sem login/API oficial: nessas redes só uso trechos públicos que aparecem no Google (confiança baixa, confira o link). Isto NÃO é uma varredura completa.');
     if (p.raio) resumo.push('Raio de ' + p.raio + ' km aplicado às cidades pesquisadas e nas combinações (quando a localização é conhecida).');
     if (!job.leads && !job.paginas.length) resumo.push('Nada apareceu desta vez. Tente outro tipo/região, um raio maior, o nível avançado ou cole comentários que você viu.');

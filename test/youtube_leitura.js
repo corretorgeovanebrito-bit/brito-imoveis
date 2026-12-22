@@ -35,6 +35,11 @@ const { start } = require('../core/server');
   assert(j3.cota && r3.act.prospeccao.yl.retomaEm, 'cota detectada'); assert(j3.videos >= 1 && j3.videos < 3, 'leu parte'); assert.throws(() => r3.act.prospeccao.iniciarYoutube(), /cota/);
   quotaOn = false; ct = 0; const lidos3 = Object.keys(r3.act.prospeccao.yl.lidos).length; const j4 = r3.act.prospeccao.iniciarYoutube({ forcar: true }); while (!j4.fim) await new Promise((x) => setTimeout(x, 20));
   assert.strictEqual(j4.videosPulados, lidos3, 'continuou de onde parou'); assert.strictEqual(Object.keys(r3.act.prospeccao.yl.lidos).length, 3);
+  // a busca de compradores também lê os canais cadastrados
+  const dir5 = fs.mkdtempSync(path.join(os.tmpdir(), 'ytl-')); const r5 = await start({ dataDir: dir5, port: 47933, fetchImpl: fake });
+  r5.store.setConfig({ youtube: { canais: ['https://www.youtube.com/@umcanal'], apiKey: 'AIzaFAKE' } }); const jb = r5.act.prospeccao.iniciar({ cidade: 'Guaranésia MG', tipo: 'fazenda', nivel: 'rapida' });
+  for (let i = 0; i < 400 && !r5.act.prospeccao.jobs.get(jb.id).fim; i++) await new Promise((x) => setTimeout(x, 50));
+  const jj = r5.act.prospeccao.jobs.get(jb.id); assert(jj.ytCanais && jj.ytCanais.videos >= 3, 'busca leu os canais'); assert(jj.relatorio.resumo.some((t) => /Canais do YouTube cadastrados/.test(t)), 'relatório cita os canais');
   console.log('canais', job.canais, 'videos', job.videos, 'comentarios', job.comentarios, 'respostas', job.respostas, 'leads', job.leads);
   console.log('YOUTUBE LEITURA: TODOS OS TESTES PASSARAM'); process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
