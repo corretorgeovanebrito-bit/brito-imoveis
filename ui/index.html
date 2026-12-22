@@ -220,14 +220,6 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
   <div id="pc-ias" style="margin-top:10px"></div>
   <div class="row" style="margin-top:8px"><button class="b p" id="pc-abrir">Abrir Conexões com IA</button></div>
  </div>
- <div class="card" id="yt-card">
-  <div class="row" style="justify-content:space-between;align-items:center"><b>▶ YouTube — ler comentários de vídeos de imóveis</b><span id="yt-st" class="mu"></span></div>
-  <div class="mu" style="margin:6px 0">A busca de compradores lê os comentários de vídeos de imóveis à venda (e usa a cidade do vídeo para saber a região de quem comenta). Precisa de uma chave grátis do Google.</div>
-  <div class="row" style="flex-wrap:wrap;gap:8px"><input id="yt-key" type="password" autocomplete="off" placeholder="Cole aqui a chave do YouTube (começa com AIza…)" style="flex:1;min-width:220px"><button class="b p" id="yt-go">Testar e conectar</button></div>
-  <div id="yt-msg" class="mu" style="margin-top:6px"></div>
-  <details style="margin-top:8px"><summary class="mu" style="cursor:pointer">Como conseguir a chave (5 passos)</summary>
-   <ol class="mu" style="margin:6px 0 0 18px;line-height:1.6"><li>Abra <b>console.cloud.google.com</b> e entre com sua conta Google.</li><li>Menu ☰ › <b>APIs e serviços</b> › <b>Biblioteca</b> › procure <b>YouTube Data API v3</b> › <b>Ativar</b>.</li><li>Menu ☰ › <b>APIs e serviços</b> › <b>Credenciais</b> › <b>Criar credenciais</b> › <b>Chave de API</b>.</li><li>Em “Selecionar restrições da API” marque <b>YouTube Data API v3</b> e clique em <b>Criar</b>.</li><li>Copie a chave, cole aqui e clique em <b>Testar e conectar</b>.</li></ol></details>
- </div>
  <details class="card" id="ai-card" style="display:none">
   <summary style="cursor:pointer"><b>Avançado: usar uma chave de IA</b> <span id="ai-st" class="tag" style="background:var(--q)">Não conectada</span></summary>
   <div class="mu" id="ai-msg" style="margin:6px 0">Opcional: para o Gbizinho ficar ainda mais esperto, cole aqui a chave da IA que você quer usar. A chave fica só neste computador. Você pega a chave no site da empresa da IA (console.anthropic.com para o Claude, platform.openai.com para o ChatGPT).</div>
@@ -615,9 +607,10 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
   <hr class="sep">
   <b>YouTube (comentários)</b>
   <div class="grid" style="margin-top:8px">
-   <div><label for="c-ykey">Chave da API do YouTube (grátis no Google Cloud)</label><input id="c-ykey" type="password" autocomplete="off" placeholder="cole a chave"></div>
+   <div><label for="c-ykey">Chave da API do YouTube (grátis no Google Cloud) <span id="yt-st" class="mu"></span></label><div class="row" style="gap:8px;flex-wrap:nowrap"><input id="c-ykey" type="password" autocomplete="off" placeholder="cole a chave" style="flex:1;min-width:0"><button class="b p" type="button" id="yt-go" style="white-space:nowrap">Testar e conectar</button></div><div id="yt-msg" class="mu" style="margin-top:4px"></div></div>
    <div><label for="c-yvid">Vídeos por canal</label><input id="c-yvid" type="number" min="1" max="20"></div>
   </div>
+  <details style="margin-top:8px"><summary class="mu" style="cursor:pointer">Como conseguir a chave (5 passos)</summary><ol class="mu" style="margin:6px 0 0 18px;line-height:1.6"><li>Abra <b>console.cloud.google.com</b> e entre com sua conta Google.</li><li>Menu ☰ › <b>APIs e serviços</b> › <b>Biblioteca</b> › procure <b>YouTube Data API v3</b> › <b>Ativar</b>.</li><li>Menu ☰ › <b>APIs e serviços</b> › <b>Credenciais</b> › <b>Criar credenciais</b> › <b>Chave de API</b>.</li><li>Em “Selecionar restrições da API” marque <b>YouTube Data API v3</b> e clique em <b>Criar</b>.</li><li>Copie a chave, cole acima e clique em <b>Testar e conectar</b>.</li></ol></details>
   <label for="c-ycan" style="margin-top:8px">Canais ou vídeos (um por linha: @canal, link do canal ou link do vídeo)</label><textarea id="c-ycan"></textarea>
   <hr class="sep">
   <b>Meus perfis (comentários sem resposta)</b>
@@ -792,7 +785,7 @@ async function load(){
  buscas=(await api("GET","/api/buscas")).buscas;avisos=(await api("GET","/api/avisos")).avisos;
  $("cidades").replaceChildren(...s.cidades.map(c=>h("option",{value:c})));
  const cf=s.config;window.CFG=cf;window.IAATIVA=!!s.iaAtiva;window.IARUIM=!!s.iaRuim;window.IATEM=!!s.iaTemChave;if(window.IATEM&&!window.IAATIVA&&!window.IARUIM&&!window.IAVER){window.IAVER=1;setTimeout(()=>verificarIAUi(true),800)}try{window.imobzinho&&window.imobzinho.atualizarIA()}catch(e){}aplicarAparencia(cf.aparencia,cf.nomeImobiliaria);$("c-prov").value=cf.ai.provider;$("c-cmodel").value=cf.ai.claudeModel;$("c-cquick").value=cf.ai.claudeQuickModel;$("c-omodel").value=cf.ai.openaiModel;$("c-oquick").value=cf.ai.openaiQuickModel;$("c-mmodel").value=cf.ai.metaModel;$("c-gmodel").value=cf.ai.geminiModel||"";$("c-qmodel").value=cf.ai.groqModel||"";$("c-mquick").value=cf.ai.metaQuickModel;$("c-limite").value=cf.limiteMensalUSD;$("c-base").value=cf.baseCidade;$("c-raiop").value=cf.raioPadrao;$("c-nome").value=cf.nomeImobiliaria;$("c-wa").value=cf.whatsappImobiliaria;$("c-yvid").value=cf.youtube.videosPorCanal;$("c-ycan").value=(cf.youtube.canais||[]).join("\n");$("c-mpage").value=cf.metaPerfil.pageId;$("c-mig").value=cf.metaPerfil.igId;
- $("c-ckey").placeholder=cf.ai.claudeKey||"cole a chave";$("c-okey").placeholder=cf.ai.openaiKey||"cole a chave";$("c-mkey").placeholder=cf.ai.metaKey||"cole a chave";$("c-gkey").placeholder=cf.ai.geminiKey||"cole a chave";$("c-qkey").placeholder=cf.ai.groqKey||"cole a chave";$("c-ykey").placeholder=cf.youtube.apiKey||"cole a chave";$("c-mtok").placeholder=cf.metaPerfil.token||"cole o token";
+ $("c-ckey").placeholder=cf.ai.claudeKey||"cole a chave";$("c-okey").placeholder=cf.ai.openaiKey||"cole a chave";$("c-mkey").placeholder=cf.ai.metaKey||"cole a chave";$("c-gkey").placeholder=cf.ai.geminiKey||"cole a chave";$("c-qkey").placeholder=cf.ai.groqKey||"cole a chave";$("c-ykey").placeholder=cf.youtube.apiKey||"cole a chave";{const ytS=()=>{const ok=!!(window.CFG&&window.CFG.youtube&&window.CFG.youtube.apiKey);$("yt-st").textContent=ok?"· ✅ Conectado":"· ⚪ Não conectado";return ok};ytS();$("yt-go").onclick=async()=>{const k=$("c-ykey").value.trim();if(!k){$("yt-msg").textContent="Cole a chave primeiro.";return}$("yt-go").disabled=true;$("yt-go").textContent="Testando…";$("yt-msg").textContent="";try{await api("POST","/api/youtube/conectar",{apiKey:k});window.CFG.youtube={...(window.CFG.youtube||{}),apiKey:"••••"};$("c-ykey").value="";$("c-ykey").placeholder="••••";$("yt-msg").textContent="✅ YouTube conectado. A próxima busca de compradores já lê os comentários.";toast("YouTube conectado ✓")}catch(e){$("yt-msg").textContent="❌ "+(e.message||e)}$("yt-go").disabled=false;$("yt-go").textContent="Testar e conectar";ytS()}}$("c-mtok").placeholder=cf.metaPerfil.token||"cole o token";
  $("c-uso").textContent="Gasto estimado no mês: US$ "+s.uso.usd.toFixed(2)+" · "+s.uso.calls+" chamadas · "+s.uso.searches+" buscas na web";
  if(!$("m-base").dataset.set){$("m-base").value=cf.baseCidade;$("m-raio").value=cf.raioPadrao;$("s-regiao").value=cf.baseCidade;$("f-cidade").value=cf.baseCidade;$("m-base").dataset.set=1}
  try{const m=await api("GET","/api/cruzamentos"+mq());nMatch=m.pares?m.pares.length:0}catch(e){nMatch=0}
@@ -902,11 +895,7 @@ async function ponteVigia(){
   if(rec){const on=e.estado==="conectado";$("pc-st").textContent=PONTE_TXT[e.estado];$("pc-url").value=e.conector;const box=$("pc-ias");box.innerHTML="";
    if(on){const nomes=e.ias.length?e.ias:[{nome:"IA conectada",chamadas:0,semNome:true}];for(const x of nomes){const d=h("div",{style:"padding:5px 0"});const pt=h("span",{class:"ponto"});const b=h("b",{});b.textContent=x.semNome?x.nome:x.nome+" conectado";const o=h("span",{class:"mu"});o.textContent=" · online"+(x.ultimo?" · último pedido: "+new Date(x.ultimo).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}):"");d.append(pt,b,o);box.append(d)}}
    else{const d=h("div",{class:"mu"});const pt=h("span",{class:"ponto off"});d.append(pt,document.createTextNode(e.tokenSalvo?(e.erro||"Programa desligado do site."):"Nenhuma IA conectada ainda. Abra Conexões com IA para ligar."));box.append(d)}
-   $("pc-copy").onclick=()=>copy($("pc-url").value);$("pc-abrir").onclick=conexoesIA;
-   {const ytS=()=>{const ok=!!(window.CFG&&window.CFG.youtube&&window.CFG.youtube.apiKey);$("yt-st").textContent=ok?"✅ Conectado":"⚪ Não conectado";return ok};ytS();
-    $("yt-go").onclick=async()=>{const k=$("yt-key").value.trim();if(!k){$("yt-msg").textContent="Cole a chave primeiro.";return}$("yt-go").disabled=true;$("yt-go").textContent="Testando…";$("yt-msg").textContent="";
-     try{await api("POST","/api/youtube/conectar",{apiKey:k});window.CFG=window.CFG||{};window.CFG.youtube={...(window.CFG.youtube||{}),apiKey:"••••"};$("yt-key").value="";$("yt-msg").textContent="✅ YouTube conectado. A próxima busca de compradores já lê os comentários.";toast("YouTube conectado ✓")}catch(e){$("yt-msg").textContent="❌ "+(e.message||e)}
-     $("yt-go").disabled=false;$("yt-go").textContent="Testar e conectar";ytS()}}}
+   $("pc-copy").onclick=()=>copy($("pc-url").value);$("pc-abrir").onclick=conexoesIA;}
   const ev=await api("GET","/api/ponte/atividade"+(ponteUlt===null?"":"?desde="+ponteUlt));
   if(ponteUlt!==null)for(const x of ev.eventos){toast("🔌 "+x.ia+" "+x.resumo);let seg=false;try{seg=localStorage.getItem("po-seguir")==="1"}catch(e){}if(x.aba==="studio"){if(seg)abrirStudio()}else if(x.aba&&seg){const o=$("po-ov");if(o)o.remove();tab=x.aba;render();scrollTo(0,0);if(x.aba==="scan"&&x.modo)setTimeout(()=>{try{scModo(x.modo)}catch(e){}},150)}}
   ponteUlt=ev.ultimo
