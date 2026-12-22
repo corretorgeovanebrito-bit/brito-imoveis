@@ -176,16 +176,17 @@ class Prospeccao {
   _podarJobs() { if (this.jobs.size <= 25) return; const ids = [...this.jobs.keys()]; for (const id of ids.slice(0, ids.length - 25)) { const j = this.jobs.get(id); if (j && j.fim) this.jobs.delete(id); } }
   // ----- arquivo: tira da tela/dados (sem apagar) as pesquisas antigas que ninguém trabalhou -----
   _pastaArquivo() { const p = require('path').join(this.store.dir, 'pesquisas-arquivadas'); require('fs').mkdirSync(p, { recursive: true }); return p; }
-  arquivarAntigas({ dias = 7, max = 0 } = {}) {
+  limparTudoBusca() { const a = this.arquivarAntigas({ dias: 0, max: 0, todosVenda: true }); let op = { removidas: 0 }; try { op = this.act.oport.limparTudo(); } catch (e) { /* ok */ } this._save(); return { ...a, combinacoes: op.removidas }; }
+  arquivarAntigas({ dias = 7, max = 0, todosVenda = false } = {}) {
     const mexido = (l) => l.favorito || l.carteiraId || l.obs || (l.status && l.status !== 'novo'); const corte = Date.now() - dias * 864e5;
     const ts = (l) => Date.parse(l.consultadoEm || l.primeiraVez || l.data || 0) || 0;
     let sai = this.d.compradores.filter((l) => !mexido(l) && ts(l) < corte);
     if (max > 0) { const ficam = this.d.compradores.length - sai.length; if (ficam > max) { const extra = this.d.compradores.filter((l) => !mexido(l) && !sai.includes(l)).sort((a, b) => (ORD_TEMP[b.temp] - ORD_TEMP[a.temp]) || (ts(a) - ts(b))).slice(0, ficam - max); sai = sai.concat(extra); } }
-    const vr = this.d.vendaResultados.length > 100 ? this.d.vendaResultados.slice(100) : [];
+    const vr = todosVenda ? this.d.vendaResultados.slice() : (this.d.vendaResultados.length > 100 ? this.d.vendaResultados.slice(100) : []);
     if (!sai.length && !vr.length) return { arquivados: 0, vendedores: 0, restam: this.d.compradores.length };
     const ids = new Set(sai.map((l) => l.id)); const arq = require('path').join(this._pastaArquivo(), 'pesquisa-' + new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19) + '.json');
     require('fs').writeFileSync(arq, JSON.stringify({ arquivadoEm: new Date().toISOString(), compradores: sai, vendaResultados: vr })); // grava ANTES de tirar dos dados
-    this.d.compradores = this.d.compradores.filter((l) => !ids.has(l.id)); if (vr.length) this.d.vendaResultados = this.d.vendaResultados.slice(0, 100); this._save();
+    this.d.compradores = this.d.compradores.filter((l) => !ids.has(l.id)); if (vr.length) this.d.vendaResultados = todosVenda ? [] : this.d.vendaResultados.slice(0, 100); this._save();
     return { arquivados: sai.length, vendedores: vr.length, restam: this.d.compradores.length, arquivo: arq };
   }
   restaurarArquivadas() {

@@ -46,10 +46,12 @@ class Oportunidades {
     const fin = (d.finalidade || []).length ? 'finalidade declarada: ' + d.finalidade.join(', ') : ''; return { c, fin };
   }
   _tipoOp(s, d) { return s.fonte === 'carteira' && d.fonte === 'carteira' ? 'carteira' : s.fonte === 'externa' && d.fonte === 'externa' ? 'internet' : 'mista'; }
+  _podar() { const ti = this.lista.filter((x) => x.tipo === 'internet' && !x.favorita && (!x.status || x.status === 'nova')); if (ti.length > 400) { const fora = new Set(ti.sort((a, b) => (((b.historico || [])[0] || {}).pontos || 0) - (((a.historico || [])[0] || {}).pontos || 0)).slice(400).map((x) => x.id)); this.store.data.oportunidades = this.lista.filter((x) => !fora.has(x.id)); } }
+  limparTudo() { const antes = this.lista.length; this.store.data.oportunidades = this.lista.filter((x) => x.tipo === 'carteira' || x.favorita || (x.status && x.status !== 'nova')); try { this.store.data.avisos = (this.store.data.avisos || []).filter((a) => !['oportunidade', 'lead', 'busca'].includes(a.tipo)); } catch (e) { /* ok */ } this._save(); return { removidas: antes - this.lista.length }; }
   _gravar(s, d, par, antes) {
     const id = 'op' + hash(s.key + '|' + d.key); let o = this.lista.find((x) => x.id === id); const base = { tipo: this._tipoOp(s, d), imovel: { key: s.key, kind: s.kind, id: s.id, titulo: s.titulo, tipo: s.tipo, ha: s.ha, preco: s.preco, cidade: s.cidade, url: s.url, fonte: s.fonte, situacao: s.status }, vendedor: { nome: s.vendedor, id: s.vendedorId }, comprador: { key: d.key, kind: d.kind, id: d.id, nome: d.nome, status: d.status, fonte: d.fonte, link: d.link, temp: d.temp || '' }, pontos: par.c.pontos, grau: par.c.grau, motivos: [...par.c.motivos, ...(par.fin ? [par.fin] : [])], avisos: par.c.avisos, ativa: true, motivoInativo: '' };
     if (o) { const reativou = !o.ativa; Object.assign(o, base, { atualizadaEm: new Date().toISOString() }); if (reativou) { o.reativadaEm = o.atualizadaEm; return { o, nova: true }; } return { o, nova: false }; }
-    o = { id, ...base, identificadaEm: new Date().toISOString(), status: 'nova', historico: [{ quando: new Date().toISOString(), evento: 'identificada', pontos: par.c.pontos }] }; this.lista.unshift(o); return { o, nova: true };
+    o = { id, ...base, identificadaEm: new Date().toISOString(), status: 'nova', historico: [{ quando: new Date().toISOString(), evento: 'identificada', pontos: par.c.pontos }] }; this.lista.unshift(o); if (this.lista.length > 3000) this._podar(); return { o, nova: true };
   }
   // verifica só as entidades afetadas: tipo 'oferta' (imóvel/vendedor/anúncio) ou 'demanda' (comprador/lead)
   verificar(eventos) {
@@ -80,7 +82,7 @@ class Oportunidades {
   }
   _avisar(novas) {
     if (!novas.length) return; const por = {}; for (const o of novas) { const f = this._frase(o); (por[f] = por[f] || []).push(o); }
-    for (const [f, os] of Object.entries(por)) { const o = os[0]; this.store.addAviso(f + ' ' + (os.length > 1 ? '(' + os.length + ' novas) Ex.: ' : '') + o.comprador.nome + ' × ' + (o.imovel.titulo || 'imóvel') + ' — compatibilidade ' + o.grau + '. Veja em Busca › Oportunidades.', 'oportunidade', [{ texto: '💼 Abrir oportunidades', tab: 'scan' }]); }
+    for (const [f, os] of Object.entries(por)) { const o = os[0]; try { this.store.data.avisos = (this.store.data.avisos || []).filter((a) => !(a.tipo === 'oportunidade' && !a.lido && String(a.texto).startsWith(f))); } catch (e) { /* ok */ } this.store.addAviso(f + ' ' + (os.length > 1 ? '(' + os.length + ' novas) Ex.: ' : '') + o.comprador.nome + ' × ' + (o.imovel.titulo || 'imóvel') + ' — compatibilidade ' + o.grau + '. Veja em Busca › Oportunidades.', 'oportunidade', [{ texto: '💼 Abrir oportunidades', tab: 'scan' }]); }
   }
   // chamada pelos ganchos (cadastro/edição/status/preço/preferências/novos resultados). Agrupa eventos do mesmo instante.
   aoMudar(kind, id) {

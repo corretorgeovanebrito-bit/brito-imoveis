@@ -289,6 +289,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         return json(res, 200, { config: publicConfig(store) });
       }
       if (p === '/api/prospeccao-arquivar' && m === 'POST') { const b = await body(req); return json(res, 200, act.prospeccao.arquivarAntigas({ dias: Number(b.dias) >= 0 ? Number(b.dias) : 0, max: Number(b.max) || 0 })); }
+      if (p === '/api/busca-limpar-tudo' && m === 'POST') return json(res, 200, act.prospeccao.limparTudoBusca());
       if (p === '/api/prospeccao-restaurar' && m === 'POST') return json(res, 200, act.prospeccao.restaurarArquivadas());
       if (p === '/api/prospeccao-lexico' && m === 'GET') { const I = require('./interesse'); const f = I.gerarFrases(99999); const v = I.vocabulario(); return json(res, 200, { frases: f.length, palavras: v.length, exemplosFrases: f.slice(0, 60), exemplosPalavras: v.slice(0, 80), ocultos: act.prospeccao.d.compradores.filter((x) => x.ruido).length }); }
       if (p === '/api/youtube/leitura' && m === 'GET') return json(res, 200, act.prospeccao.statusYoutube());
