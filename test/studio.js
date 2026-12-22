@@ -159,6 +159,10 @@ const ff = (a) => spawnSync('ffmpeg', ['-hide_banner', ...a], { encoding: 'utf8'
       await P.controlarTrabalho(L[0].id, 'parar'); await new Promise((ok) => setTimeout(ok, 800)); L = await P.trabalhosLista(); assert.ok(['parado', 'pronto'].includes(L[0].estado), 'estado ' + L[0].estado);
       const c3 = await cmd({ acao: 'criar_projeto', pasta: 'Canon', nome: 'Faixa2' }); P._registrar('Claude', 'studio_criar_projeto', { pasta: 'Canon' }, c3.j, { aba: 'studio' }); await new Promise((ok) => setTimeout(ok, 1500)); L = await P.trabalhosLista(); assert.strictEqual(L[0].estado, 'pronto'); assert.ok(L[0].resumo || L[0].pct === 100);
     }
+    { // caminho real do chat (com o guarda de escopo): a frase do corretor não pode ser barrada
+      const o = await r.act.robo('Edite o vídeo da pasta Canon da área de trabalho e tire os vácuos'); assert.ok(/Tirei \d+ pausa/.test(o.resposta), o.resposta); assert.strictEqual(hash(path.join(canon, 'MVI_0001.MP4')), h0);
+      assert.ok(/Legenda automática ainda não/.test((await r.act.robo('põe legenda')).resposta)); assert.ok(/Troquei o formato/.test((await r.act.robo('deixa em formato Reels')).resposta));
+    }
     console.log('Testes do GBI Studio PASSARAM');
   } finally { r.server.close(); try { r.act.studio.jobs.forEach((j) => { try { j._p.kill(); } catch (e) {} }); } catch (e) {} }
 })().catch((e) => { console.error('FALHOU:', e && e.stack || e); process.exit(1); });
