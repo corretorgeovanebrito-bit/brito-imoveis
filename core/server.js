@@ -405,6 +405,8 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
       if (m === 'POST' && p === '/api/financas/meta') return json(res, 200, { meta: fin.metaSalvar(await body(req)) });
       if (m === 'POST' && p === '/api/financas/ia') { const b = await body(req); return json(res, 200, await act.financasIA(b.pergunta, fin.contextoIA(b.de, b.ate))); }
       if (m === 'POST' && p === '/api/whatsapp/abrir') { if (typeof abrirWhatsapp === 'function') { abrirWhatsapp(); return json(res, 200, { aberto: true }); } return json(res, 200, { aberto: false }); }
+      if (m === 'GET' && p === '/api/ponte/trabalhos') return json(res, 200, { trabalhos: await act.ponte.trabalhosLista() });
+      { const mt = /^\/api\/ponte\/trabalhos\/([\w-]+)\/(parar|pausar|continuar)$/.exec(p); if (mt && m === 'POST') return json(res, 200, await act.ponte.controlarTrabalho(mt[1], mt[2])); }
       if (m === 'GET' && p === '/api/ponte/atividade') return json(res, 200, act.ponte.eventos(url.searchParams.get('desde')));
       if (m === 'GET' && p === '/api/ponte') return json(res, 200, act.ponte.estado());
       if (m === 'POST' && p === '/api/ponte') return json(res, 200, act.ponte.config(await body(req)));

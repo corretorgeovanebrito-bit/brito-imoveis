@@ -171,6 +171,11 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
  .top{top:auto;position:static;margin:12px 0}.pill{padding:9px 16px;font-size:14px}.user .ut small{display:none}
 }
 .ponto{display:inline-block;width:10px;height:10px;border-radius:50%;background:#22c55e;margin-right:6px;box-shadow:0 0 0 0 rgba(34,197,94,.7);animation:pulsa 1.8s infinite}.ponto.off{background:#9ca3af;animation:none}@keyframes pulsa{70%{box-shadow:0 0 0 7px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+#ia-faixa{position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:9600;display:none;flex-direction:column;gap:4px;max-width:min(720px,94vw);width:max-content;pointer-events:none}
+.ia-f{pointer-events:auto;display:flex;align-items:center;gap:10px;background:#0f1a14ee;color:#e8f5ec;border:1px solid #2f6b4a;border-top:0;border-radius:0 0 12px 12px;padding:6px 12px;font-size:13px;box-shadow:0 4px 14px #0006}
+.ia-f .nm{font-weight:700;color:#a6e3a1;white-space:nowrap}.ia-f .tx{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.ia-f .bar{width:90px;height:6px;border-radius:4px;background:#ffffff22;overflow:hidden;flex:none}.ia-f .bar i{display:block;height:100%;background:#4ade80;transition:width .4s}
+.ia-f button{border:1px solid #ffffff33;background:#ffffff14;color:inherit;border-radius:8px;padding:2px 9px;font-size:12px;cursor:pointer}.ia-f.erro{border-color:#b45353}.ia-f.ok .bar i{background:#4ade80}
 </style>
 </head>
 <body>
@@ -1944,6 +1949,22 @@ document.addEventListener("keydown",e=>{if(e.altKey&&(e.key==="i"||e.key==="I"))
 function iniciar(){if(!document.getElementById("app")&&!$q("as-card")){}setTimeout(mostrar,300);let n=0;const iv=setInterval(()=>{const it=document.getElementById("intro"),sp=document.getElementById("splash");const livre=(!it||it.hidden||getComputedStyle(it).display==="none")&&(!sp||getComputedStyle(sp).display==="none"||getComputedStyle(sp).opacity==="0");if(livre||++n>90){clearInterval(iv);if(livre&&modo!=="oculto"&&!LS.g("imz-visto",0)){LS.s("imz-visto",1);setTimeout(abrir,600)}}},1000)}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",iniciar);else iniciar();
 })();
+
+/* Faixa "IA trabalhando": mostra o que a IA conectada faz nos bastidores (não rouba o foco) */
+(function(){let ocultos={};try{ocultos=JSON.parse(sessionStorage.getItem("ia-oc")||"{}")}catch(e){}
+ function box(){let b=$("ia-faixa");if(!b){b=h("div",{id:"ia-faixa"});document.body.append(b)}return b}
+ async function ciclo(){let rapido=false;try{const r=await api("GET","/api/ponte/trabalhos");const agora=Date.now();const lista=(r.trabalhos||[]).filter(t=>!ocultos[t.id]&&(t.estado==="rodando"||agora-(t.fim||t.quando)<90000)).slice(0,3);const b=box();b.replaceChildren();b.style.display=lista.length?"flex":"none";
+  for(const t of lista){const rod=t.estado==="rodando";rapido=rapido||rod;const d=h("div",{class:"ia-f"+(t.estado==="erro"||t.estado==="interrompido"?" erro":t.estado==="pronto"?" ok":"")});const nm=h("span",{class:"nm"});nm.textContent="🤖 "+t.ia;const tx=h("span",{class:"tx"});
+   tx.textContent=rod?(t.pausado?"Pausado — ":"")+t.titulo+(t.etapa?" · "+t.etapa:"")+" · "+t.pct+"%":t.estado==="pronto"?t.ia+" concluiu: "+t.titulo+(t.resumo?" — "+t.resumo:""):t.estado==="parado"?"Parado por você: "+t.titulo:"Não deu certo: "+t.titulo+(t.erro?" — "+t.erro:"");tx.title=tx.textContent;d.append(nm,tx);
+   if(rod){const bar=h("span",{class:"bar"});const i=h("i");i.style.width=t.pct+"%";bar.append(i);d.append(bar)}
+   const ver=h("button",{});ver.textContent="Ver";ver.onclick=()=>{if(t.fonte==="studio")abrirStudio();else if(t.aba){tab=t.aba;render()}};d.append(ver);
+   const ctl=async c=>{try{await api("POST","/api/ponte/trabalhos/"+t.id+"/"+c);ciclo()}catch(e){toast(e.message||"Não deu certo")}};
+   if(rod){if(t.pausavel){const p=h("button",{});p.textContent=t.pausado?"Continuar":"Pausar";p.onclick=()=>ctl(t.pausado?"continuar":"pausar");d.append(p)}const st=h("button",{});st.textContent="Parar";st.onclick=()=>ctl("parar");d.append(st)}
+   else{const x=h("button",{});x.textContent="✕";x.title="Fechar aviso";x.onclick=()=>{ocultos[t.id]=1;try{sessionStorage.setItem("ia-oc",JSON.stringify(ocultos))}catch(e){}ciclo()};d.append(x)}
+   b.append(d)}
+ }catch(e){}
+ setTimeout(ciclo,rapido?1500:4000)}
+ setTimeout(ciclo,3000)})();
 </script>
 
 </body>

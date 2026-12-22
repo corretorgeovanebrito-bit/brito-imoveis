@@ -86,7 +86,9 @@ function instalar(Studio) {
     const arqs = nomes.slice(0, 200).map((n, i) => { const c = path.join(escolhida, n); let st = {}; try { st = fs.statSync(c); } catch (e) { /* ok */ } const o = { nome: n, caminho: c, tipo: tipoPorExt(n), tamanhoMB: Math.round((st.size || 0) / 1048576 * 10) / 10 }; if (i < 40 && this.ff()) { try { const inf = this.sondar(c); o.duracao = Math.round(inf.dur * 10) / 10; if (inf.w) o.resolucao = inf.w + 'x' + inf.h; o.temAudio = inf.temAudio; } catch (e) { o.aviso = 'não consegui ler'; } } return o; });
     return { pasta: escolhida, outrasPastasComEsseNome: outras, total: nomes.length, arquivos: arqs, aviso: 'Só leitura: os originais não são alterados.' };
   };
+  P._ponto = async function (t) { while (t.pausado && !t.cancelado) await new Promise((r) => setTimeout(r, 300)); if (t.cancelado) throw new Error('Parado por você.'); };
   P._tarefa = function (tipo, titulo) { const t = { id: rid(), tipo, titulo, estado: 'rodando', pct: 0, etapa: 'começando', inicio: Date.now(), resultado: null, erro: '' }; this.tarefas = this.tarefas || new Map(); this.tarefas.set(t.id, t); return t; };
+  P.controlarTarefa = function (id, acao) { const t = (this.tarefas || new Map()).get(id); if (!t) throw new Error('Tarefa não encontrada.'); if (t.estado !== 'rodando') return t; if (acao === 'parar') t.cancelado = true; else if (acao === 'pausar') t.pausado = true; else if (acao === 'continuar') t.pausado = false; return t; };
   P.statusTarefa = function (id) { const t = (this.tarefas || new Map()).get(id); if (!t) throw new Error('Tarefa não encontrada.'); return { ...t, segundos: Math.round(((t.fim || Date.now()) - t.inicio) / 1000) }; };
 
   P.criarProjetoAuto = function (a, ia) {
@@ -101,6 +103,7 @@ function instalar(Studio) {
       try {
         const c = this.ler(proj.id); let tot = arquivos.reduce((s, f) => s + (fs.statSync(f).size || 0), 0) || 1; let feito = 0; const fv = c.faixas.find((f) => f.tipo === 'video'); const fa = c.faixas.find((f) => f.tipo === 'musica'); let at = 0; let primeiro = null;
         for (const [i, arq] of arquivos.entries()) {
+          await this._ponto(t);
           t.etapa = 'copiando ' + (i + 1) + ' de ' + arquivos.length + ': ' + path.basename(arq); const id = rid() + rid().slice(0, 4); const dest = path.join(this.dir.midia, id.slice(0, 16) + path.extname(arq).toLowerCase());
           await fs.promises.copyFile(arq, dest); feito += fs.statSync(arq).size; t.pct = Math.round(feito / tot * 90);
           const rec = this._registrar(id.slice(0, 16), dest, path.basename(arq)); rec.origem = 'pasta:' + arq; rec.thumb = this._miniatura(dest, rec); c.midias.push(rec);
@@ -110,7 +113,7 @@ function instalar(Studio) {
         }
         if (primeiro) { c.formato = c.formato || {}; c.formato.aspecto = primeiro.w >= primeiro.h ? '16:9' : '9:16'; c.formato.res = Math.min(primeiro.w, primeiro.h) >= 1080 ? 1080 : 720; const f = primeiro.fps || 30; c.formato.fps = [24, 25, 30, 50, 60].reduce((b, x) => (Math.abs(x - f) < Math.abs(b - f) ? x : b), 30); }
         this._gravarIA(c, 'Importou ' + arquivos.length + ' arquivo(s) para o projeto "' + c.nome + '".', ia); this.setAtual(c.id); t.pct = 100; t.estado = 'pronto'; t.etapa = 'concluído'; t.resultado = { projeto_id: c.id, importados: arquivos.length, duracaoTotal: Math.round(CMD.totalDe(c) * 10) / 10, formato: c.formato, aviso: 'Os originais continuam intactos onde estavam.' }; t.fim = Date.now();
-      } catch (e) { t.estado = 'erro'; t.erro = e.message; t.fim = Date.now(); }
+      } catch (e) { t.estado = t.cancelado ? 'parado' : 'erro'; t.erro = e.message; t.fim = Date.now(); }
     })();
     return { tarefa_id: t.id, projeto_id: proj.id, arquivos: arquivos.map((x) => path.basename(x)), aviso: 'Importando em segundo plano. Acompanhe com studio_status.' };
   };
@@ -124,8 +127,8 @@ function instalar(Studio) {
         const videos = c.clipes.filter((k) => { const f = c.faixas.find((x) => x.id === k.faixa); const m = c.midias.find((x) => x.id === k.midia); return f && f.tipo === 'video' && !f.mudo && m && m.tipo === 'video' && m.temAudio; });
         if (!videos.length) throw new Error('Não há vídeo com som na linha do tempo deste projeto.');
         const midiasUsadas = [...new Set(videos.map((k) => k.midia))]; let k0 = 0;
-        for (const mid of midiasUsadas) { const m = c.midias.find((x) => x.id === mid); t.etapa = 'ouvindo ' + m.nome + ' (' + (k0 + 1) + '/' + midiasUsadas.length + ')'; const arq = this.arquivoDe(mid); const db = await medirEnergia(ff, arq, m.dur, (f) => { t.pct = Math.round((k0 + f) / midiasUsadas.length * 85); }); cache.set(mid, falasDe(db)); k0++; }
-        t.etapa = 'cortando'; const antes = CMD.totalDe(c); const novos = []; let aviso = '';
+        for (const mid of midiasUsadas) { await this._ponto(t); const m = c.midias.find((x) => x.id === mid); t.etapa = 'ouvindo ' + m.nome + ' (' + (k0 + 1) + '/' + midiasUsadas.length + ')'; const arq = this.arquivoDe(mid); const db = await medirEnergia(ff, arq, m.dur, (f) => { t.pct = Math.round((k0 + f) / midiasUsadas.length * 85); }); cache.set(mid, falasDe(db)); k0++; }
+        await this._ponto(t); t.etapa = 'cortando'; const antes = CMD.totalDe(c); const novos = []; let aviso = '';
         for (const fa of c.faixas.filter((f) => f.tipo === 'video')) {
           const doTrilho = c.clipes.filter((k) => k.faixa === fa.id).sort((x, y) => x.ini - y.ini); let removido = 0;
           for (const k of doTrilho) {
@@ -144,7 +147,7 @@ function instalar(Studio) {
         this._snapIA(p0.id); this._gravarIA(c, 'Cortou ' + cortes.length + ' pausa(s): ' + tirado + ' s a menos (de ' + Math.round(antes) + ' s para ' + Math.round(depois) + ' s).', ia); this.setAtual(p0.id);
         t.estado = 'pronto'; t.pct = 100; t.etapa = 'concluído'; t.fim = Date.now();
         t.resultado = { alterado: true, antes: Math.round(antes * 100) / 100, depois: Math.round(depois * 100) / 100, removido: tirado, parametros: { silencio_minimo: minimo, margem }, cortes: cortes.slice(0, 80), totalCortes: cortes.length, aviso: (aviso ? aviso + ' ' : '') + 'O original não foi mexido. Para voltar: studio_desfazer. Fala x ruído é separada pelo volume e pela duração (não entende palavras).' };
-      } catch (e) { t.estado = 'erro'; t.erro = e.message; t.fim = Date.now(); }
+      } catch (e) { t.estado = t.cancelado ? 'parado' : 'erro'; t.erro = e.message; t.fim = Date.now(); }
     })();
     return { tarefa_id: t.id, projeto_id: p0.id, aviso: 'Processando em segundo plano. Acompanhe com studio_status.' };
   };

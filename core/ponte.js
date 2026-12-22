@@ -102,7 +102,7 @@ class Ponte {
     if (this.cfg.perm.gbizinho === undefined) this.cfg.perm.gbizinho = true;
     if (this.cfg.perm.studio === undefined) this.cfg.perm.studio = true;
     if (this.cfg.alterar === true) { for (const g of Object.keys(GRUPOS)) this.cfg.perm[g] = true; delete this.cfg.alterar; } // versão 0.51.0 tinha uma chave só
-    this.clientes = new Map(); this.atividade = []; this.seq = 0; this.chatId = '';
+    this.trabalhos = []; this.seqT = 0; this.clientes = new Map(); this.atividade = []; this.seq = 0; this.chatId = '';
     this.extras = this._extras();
     this.estado_ = 'desconectado'; this.erro = ''; this.chamadas = 0; this.ultima = ''; this.tentativa = 0; this.ws = null; this.timers = {};
     this.esperas = ESPERAS; this.tempoMax = 55000;
@@ -158,6 +158,41 @@ class Ponte {
     const n = (passos || []).map((x) => x.ferramenta || '').join(' ');
     if (/busca|oportunidades|leilao|conteudo|compradores|contatos_publicos|pesquisar/.test(n)) return 'scan'; if (/agenda|compromisso/.test(n)) return 'ag'; if (/caixa/.test(n)) return 'fin'; if (/imovel|imoveis/.test(n)) return 'imv'; if (/contrato|mensagem/.test(n)) return 'ctr'; if (/pessoa|etapa|descartar/.test(n)) return 'cart'; return '';
   }
+  // ===== Trabalhos de IA (faixa no topo): registra tarefas demoradas e consulta o andamento =====
+  _registrar(ia, tool, a, r, ev) {
+    if (!r || typeof r !== 'object') return; let fonte = '', ref = '';
+    if (r.tarefa_id && /^studio/.test(tool)) { fonte = 'studio'; ref = r.tarefa_id; }
+    else if (r.id && /^bm_busca_(comprador|vendedor)_iniciar$/.test(tool)) { fonte = /comprador/.test(tool) ? 'compra' : 'venda'; ref = r.id; }
+    else if (r.id && r.consultas !== undefined && tool === 'bm_varredura') { fonte = 'compra'; ref = r.id; }
+    if (!fonte) return;
+    const q = a.pasta ? ' da pasta ' + a.pasta : a.cidade ? ' em ' + a.cidade + (r.raioUsado !== undefined ? ' (raio ' + r.raioUsado + ' km)' : '') : '';
+    const base = { studio_criar_projeto: 'Importando vídeos', studio_cortar_silencios: 'Cortando as pausas do vídeo', bm_busca_comprador_iniciar: 'Buscando compradores', bm_busca_vendedor_iniciar: 'Buscando vendedores', bm_varredura: 'Varrendo oportunidades' }[tool] || (ev.resumo || tool);
+    this.trabalhos.push({ id: 'tr' + (++this.seqT) + '-' + Date.now().toString(36), ia: ia || 'IA online', titulo: base + q, fonte, ref, tool, aba: ev.aba || '', inicio: Date.now(), visto: false });
+    if (this.trabalhos.length > 30) this.trabalhos.shift();
+  }
+  async trabalhosLista() {
+    const api = this.tools.api; const out = [];
+    for (const w of this.trabalhos) {
+      let est = w.estado || 'rodando', pct = w.pct || 0, etapa = w.etapa || '', erro = w.erro || '', resumo = w.resumo || '';
+      if (!w.final) {
+        try {
+          if (w.fonte === 'studio') { const r = await api('POST', '/api/studio/comando', { acao: 'status', tarefa_id: w.ref }); const t = r.tarefa || {}; est = t.estado || est; pct = t.pct || 0; etapa = t.etapa || ''; erro = t.erro || ''; w.pausado = !!t.pausado; w.pid = t.projeto_id || (t.resultado && t.resultado.projeto_id) || w.pid;
+            if (t.resultado) resumo = t.resultado.depois !== undefined ? (t.resultado.alterado ? 'De ' + Math.round(t.resultado.antes) + ' s para ' + Math.round(t.resultado.depois) + ' s (' + (t.resultado.totalCortes || 0) + ' cortes).' : 'Nada para cortar.') : (t.resultado.importados ? t.resultado.importados + ' arquivo(s) importado(s).' : ''); }
+          else { const r = await api('GET', w.fonte === 'compra' ? '/api/prospeccao/compra?id=' + w.ref : '/api/busca/auto/' + w.ref); if (r) { pct = r.pct || 0; etapa = r.etapa || ''; erro = r.erro || ''; est = r.cancelado ? 'parado' : r.erro ? 'erro' : r.fim ? 'pronto' : 'rodando'; if (r.fim) resumo = ((r.contadores && r.contadores.validados) || r.leads || r.parcial || 0) + ' resultado(s) validado(s).'; } else { est = 'interrompido'; erro = 'O programa foi reiniciado.'; } }
+        } catch (e) { est = 'erro'; erro = String(e.message || e).slice(0, 200); }
+        if (est !== 'rodando') { w.final = true; w.fim = Date.now(); w.estado = est; w.pct = est === 'pronto' ? 100 : pct; w.etapa = etapa; w.erro = erro; w.resumo = resumo; }
+      }
+      out.push({ id: w.id, ia: w.ia, titulo: w.titulo, estado: est, pct, etapa, erro, resumo, aba: w.aba, fonte: w.fonte, projeto_id: w.pid || '', pausado: !!w.pausado, pausavel: w.fonte === 'studio', quando: w.inicio, fim: w.fim || 0 });
+    }
+    return out.reverse();
+  }
+  async controlarTrabalho(id, controle) {
+    const w = this.trabalhos.find((x) => x.id === id); if (!w) throw new Error('Trabalho não encontrado.'); const api = this.tools.api;
+    if (w.fonte === 'studio') { await api('POST', '/api/studio/comando', { acao: 'controlar', tarefa_id: w.ref, controle }); }
+    else if (controle === 'parar') { await api('DELETE', w.fonte === 'compra' ? '/api/prospeccao/compra/' + w.ref : '/api/busca/auto/' + w.ref).catch(() => {}); }
+    else throw new Error('Esta tarefa só pode ser parada.');
+    return { ok: true };
+  }
   _evento(ia, tool, resumo, aba, modo) { this.atividade.push({ id: ++this.seq, quando: new Date().toISOString(), ia: ia || 'IA online', tool, resumo, aba: aba || '', modo: modo || '' }); if (this.atividade.length > 40) this.atividade.shift(); }
   eventos(desde) { const d = Number(desde); return { ultimo: this.seq, eventos: Number.isFinite(d) ? this.atividade.filter((e) => e.id > d) : [] }; }
   _ferramentas() { const ok = new Set(); for (const [g, d] of Object.entries(GRUPOS)) if (this.cfg.perm[g]) d.tools.forEach((n) => ok.add(n)); return [...this.tools.TOOLS, ...this.extras].filter((t) => ok.has(t.name)); }
@@ -194,7 +229,7 @@ class Ponte {
     this._ev = { aba: ABA_BM[t.name] || '', modo: '' }; const ev = this._ev; const ia = String(this._nomeDe(m) || '').slice(0, 40); ev.ia = ia;
     try {
       const r = await Promise.race([t.run(m.args && typeof m.args === 'object' ? m.args : {}), new Promise((_, no) => setTimeout(() => no(new Error('O programa demorou para responder.')), this.tempoMax))]);
-      this._evento(ia, t.name, ev.resumo || RESUMO[t.name] || t.name, ev.aba, ev.modo);
+      this._evento(ia, t.name, ev.resumo || RESUMO[t.name] || t.name, ev.aba, ev.modo); this._registrar(ia, t.name, m.args || {}, r, ev);
       resp({ ok: true, content: [{ type: 'text', text: JSON.stringify(r, null, 1) }] });
     } catch (e) { resp({ ok: false, error: String(e.message || e).slice(0, 500) }); }
   }

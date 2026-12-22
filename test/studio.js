@@ -153,6 +153,12 @@ const ff = (a) => spawnSync('ffmpeg', ['-hide_banner', ...a], { encoding: 'utf8'
       assert.ok(/Pronto/.test(await SV.tratar(r.act, 'x', 'abrir o gbi studio', { acoes: [] })));
       assert.ok(/De qual pasta/.test(await SV.tratar(r.act, 'x', 'tire os vacuos do video', { acoes: [] })));
     }
+    { // faixa "IA trabalhando": registrar, consultar, pausar e parar uma tarefa pela ponte
+      const P = r.act.ponte; const c2 = await cmd({ acao: 'criar_projeto', pasta: 'Canon', nome: 'Faixa' }); assert.strictEqual(c2.s, 200);
+      P._registrar('Claude', 'studio_criar_projeto', { pasta: 'Canon' }, c2.j, { aba: 'studio' }); let L = await P.trabalhosLista(); assert.strictEqual(L[0].ia, 'Claude'); assert.ok(/Importando/.test(L[0].titulo) && /Canon/.test(L[0].titulo), L[0].titulo);
+      await P.controlarTrabalho(L[0].id, 'parar'); await new Promise((ok) => setTimeout(ok, 800)); L = await P.trabalhosLista(); assert.ok(['parado', 'pronto'].includes(L[0].estado), 'estado ' + L[0].estado);
+      const c3 = await cmd({ acao: 'criar_projeto', pasta: 'Canon', nome: 'Faixa2' }); P._registrar('Claude', 'studio_criar_projeto', { pasta: 'Canon' }, c3.j, { aba: 'studio' }); await new Promise((ok) => setTimeout(ok, 1500)); L = await P.trabalhosLista(); assert.strictEqual(L[0].estado, 'pronto'); assert.ok(L[0].resumo || L[0].pct === 100);
+    }
     console.log('Testes do GBI Studio PASSARAM');
   } finally { r.server.close(); try { r.act.studio.jobs.forEach((j) => { try { j._p.kill(); } catch (e) {} }); } catch (e) {} }
 })().catch((e) => { console.error('FALHOU:', e && e.stack || e); process.exit(1); });

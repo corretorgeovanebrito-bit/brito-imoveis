@@ -317,6 +317,7 @@ class Studio {
     if (acao === 'usar') { const p = this.ler(String(a.projetoId || '')); this.setAtual(p.id); return { projeto: CMD.descrever(p) }; }
     if (acao === 'listar_midia') return this.listarMidia(a.pasta);
     if (acao === 'criar_projeto') return this.criarProjetoAuto(a, ia);
+    if (acao === 'controlar') { const t = this.controlarTarefa(String(a.tarefa_id || ''), String(a.controle || '')); return { tarefa: this.statusTarefa(t.id) }; }
     if (acao === 'status') return { tarefa: this.statusTarefa(String(a.tarefa_id || a.id || '')) };
     if (acao === 'abrir') { const p0 = a.projetoId ? this.ler(String(a.projetoId)) : this._projetoAlvo(a); this.setAtual(p0.id); let aberto = false; try { aberto = !!(this.deps.abrirTela && await this.deps.abrirTela()); } catch (e) { /* sem janela */ } return { projeto: CMD.descrever(p0), aberto, aviso: aberto ? 'GBI Studio aberto na tela com o projeto carregado.' : 'Projeto marcado como atual; abra o GBI Studio no programa para ver.' }; }
     if (acao === 'exportacao') { const j = this.verJob(String(a.id || '')); if (!j) throw new Error('Exportação não encontrada.'); return { exportacao: j, onde: j.estado === 'pronto' ? 'Pasta do Studio > exportados > ' + j.arquivo + '. O corretor baixa pelo botão Exportar do GBI Studio.' : '' }; }

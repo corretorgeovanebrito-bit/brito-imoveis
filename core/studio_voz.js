@@ -6,7 +6,7 @@ const seg = (x) => { x = Math.round(x); return x >= 60 ? Math.floor(x / 60) + ' 
 
 async function esperar(st, id, limiteMs) {
   const ini = Date.now();
-  for (;;) { const t = st.statusTarefa(id); if (t.estado === 'pronto' || t.estado === 'erro') return t; if (Date.now() - ini > limiteMs) return t; await dorme(400); }
+  for (;;) { const t = st.statusTarefa(id); if (t.estado !== 'rodando') return t; if (Date.now() - ini > limiteMs) return t; await dorme(400); }
 }
 
 // devolve texto de resposta, ou null se a frase não é do Studio
