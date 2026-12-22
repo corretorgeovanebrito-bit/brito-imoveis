@@ -193,7 +193,7 @@ details.sec>.corpo{padding:0 18px 18px}.dica{color:var(--mu);font-size:14px;marg
  <div class="sidefoot"><span id="ver"></span><br><button class="b sm" id="ver-up" style="margin:6px 0">Verificar atualização</button><br>Desenvolvido por GBI Solutions</div>
 </aside>
 <main>
-<header class="top"><div class="pill" id="top-tit">GBI IMOB</div><div class="topr"><button class="user" id="us-btn" title="Meu perfil"><span class="av" id="us-av"></span><span class="ut"><b id="us-nome">Meu perfil</b><small id="us-func">Administrador</small></span><span class="chev">›</span></button><button type="button" id="up-top" class="uptop" hidden></button></div></header>
+<header class="top"><div class="pill" id="top-tit">GBI IMOB</div><div class="topr"><button class="uptop" id="btn-f5" type="button" title="Atualizar a tela (igual ao F5)" onclick="location.reload()">🔄 Atualizar</button><button class="user" id="us-btn" title="Meu perfil"><span class="av" id="us-av"></span><span class="ut"><b id="us-nome">Meu perfil</b><small id="us-func">Administrador</small></span><span class="chev">›</span></button><button type="button" id="up-top" class="uptop" hidden></button></div></header>
 <div id="banner"></div>
 
 <section id="t-lic" hidden>
@@ -1040,7 +1040,7 @@ async function saveCfg(){const ai={provider:$("c-prov").value,claudeModel:$("c-c
  const metaPerfil={pageId:$("c-mpage").value.trim(),igId:$("c-mig").value.trim()};if($("c-mtok").value.trim())metaPerfil.token=$("c-mtok").value.trim();
  try{await api("POST","/api/config",{ai,youtube,metaPerfil,limiteMensalUSD:Number($("c-limite").value)||0,baseCidade:$("c-base").value.trim(),raioPadrao:Number($("c-raiop").value)||200,nomeImobiliaria:$("c-nome").value.trim(),whatsappImobiliaria:$("c-wa").value.trim()});for(const i of["c-ckey","c-okey","c-mkey","c-ykey","c-mtok"])$(i).value="";toast("Salvo");await load()}catch(e){toast(e.message)}}
 function upTexto(){const u=UP,t={ocioso:"Clique em verificar para ver se há versão nova.",verificando:"Verificando...",atualizado:"Você está na versão mais recente.",disponivel:"Nova versão "+u.versao+" disponível.",baixando:"Baixando a atualização... "+(u.progresso||0)+"%",pronta:"Atualização pronta. Ao atualizar, o programa fecha e abre de novo.",erro:"Não consegui verificar agora"+(u.erro?" ("+u.erro+")":"")+".",desenvolvimento:"Modo de teste: a atualização só funciona no programa instalado.",indisponivel:"Atualização indisponível nesta versão."}[u.estado]||"";return"Versão instalada: "+(u.atual||VERSAO)+". "+t}
-let UPAVISADO="";
+let UPAVISADO="";document.addEventListener("keydown",e=>{if(e.key==="F5"||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="r")){e.preventDefault();location.reload()}});
 function upTop(){const b=$("up-top");if(!b)return;const u=UP||{},e=u.estado;let t="",cl="uptop",fn=null;
  if(e==="disponivel"){t="Nova versão "+(u.versao||"")+" · Atualizar";cl+=" novo";fn=upAgir}
  else if(e==="pronta"){t="Pronta · Reiniciar e atualizar";cl+=" novo";fn=upAgir}
