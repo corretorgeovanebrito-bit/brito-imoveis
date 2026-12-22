@@ -288,6 +288,7 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         store.setConfig({ ...b, ai: ai2 });
         return json(res, 200, { config: publicConfig(store) });
       }
+      if (p === '/api/prospeccao-lexico' && m === 'GET') { const I = require('./interesse'); const f = I.gerarFrases(99999); const v = I.vocabulario(); return json(res, 200, { frases: f.length, palavras: v.length, exemplosFrases: f.slice(0, 60), exemplosPalavras: v.slice(0, 80), ocultos: act.prospeccao.d.compradores.filter((x) => x.ruido).length }); }
       if (p === '/api/youtube/leitura' && m === 'GET') return json(res, 200, act.prospeccao.statusYoutube());
       if (p === '/api/youtube/ler' && m === 'POST') { try { const j = act.prospeccao.iniciarYoutube({ forcar: true }); return json(res, 200, { ok: true, id: j.id }); } catch (e) { return json(res, 400, { erro: e.message }); } }
       if (p === '/api/youtube/parar' && m === 'POST') { const j = act.prospeccao._ytJob; if (j) j.cancelado = true; return json(res, 200, { ok: true }); }

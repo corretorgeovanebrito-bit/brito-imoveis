@@ -2,7 +2,7 @@
 // Prospecção: Busca de Compra (quem quer comprar), temperatura dos leads, Combinações (venda x compra),
 // pesquisas salvas/monitoramento. Só pesquisa e organiza: nunca envia mensagem, comenta, segue ou contata ninguém.
 const crypto = require('crypto');
-const L = require('./logic'); const W = require('./web'); const M = require('./manual'); const yt = require('./youtube');
+const L = require('./logic'); const W = require('./web'); const M = require('./manual'); const yt = require('./youtube'); const IL = require('./interesse');
 const norm = L.norm;
 const HA_ALQ = 4.84; // alqueire mineiro (Guaranésia é MG). Paulista seria 2,42.
 const hash = (s) => crypto.createHash('sha1').update(String(s)).digest('hex').slice(0, 12);
@@ -81,10 +81,10 @@ function idadeDias(dataISO, agora) { if (!dataISO) return null; const d = Date.p
 // quente = recente + interesse forte; morno = só perguntou valor/informação; frio = comentário fraco, reclamou, "sem dinheiro", sem contato.
 const R_FRIO = /(nao tenho (dinheiro|condicoes|como)|sem dinheiro|sem condicoes|nao tenho grana|muito caro|caro demais|ta caro|esta caro|absurd|abusiv|roubo|nao vale|nao compensa|so (olhando|curiosidade|sonhando)|quem dera|sonhar nao custa|longe demais|feio|horrivel|lixo|nada a ver)/;
 const FORTES = new Set(['compra', 'procura', 'visita', 'interesse', 'contato']);
-function classificarComprador({ texto, intencao: nivel, dataISO, contato, agora }) {
+function classificarComprador({ texto, intencao: nivel, dataISO, contato, agora, forteLex, familias }) {
   const t = norm(texto || ''); const dias = idadeDias(dataISO, agora); const tel = !!(contato && ((contato.telefones || []).length || (contato.emails || []).length));
-  const it = intencao(texto || ''); const tipos = new Set((it.sinais || []).map((x) => x.tipo)); const forte = [...tipos].some((x) => FORTES.has(x)) && nivel >= 55 && it.direta !== false;
-  const pediuContato = tipos.has('contato'); const frioTxt = R_FRIO.test(t);
+  const it = intencao(texto || ''); const tipos = new Set((it.sinais || []).map((x) => x.tipo)); const forte = (([...tipos].some((x) => FORTES.has(x)) && it.direta !== false) || !!forteLex) && nivel >= 55;
+  const pediuContato = tipos.has('contato') || !!(familias && familias.includes('contato')); const frioTxt = R_FRIO.test(t);
   const R = (temp, j) => ({ temp, dias, justificativa: j });
   if (nivel <= 0) return R('sem_intencao', 'Sem intenção comercial identificável.');
   if (frioTxt && !tel && !forte) return R('frio', 'Comentário fraco: reclamou do preço/imóvel ou disse que não tem dinheiro, e não deixou contato.');
@@ -194,10 +194,10 @@ class Prospeccao {
   }
   // ----- leads -----
   _montarLead({ nome, perfil, texto, dataISO, plataforma, link, fonteUrl, origem, contexto, confianca, publicacao, avisos, cidadePub }) {
-    const it = intencao(texto); if (it.nivel <= 0) return { descartado: it }; const ctxTxt = (contexto || '') + ' ' + (texto || '');
+    const it0 = intencao(texto); const gi = IL.avaliar(texto); if (!gi.ok) return { descartado: { ...it0, nivel: 0, rotulo: gi.motivo } }; const it = { ...it0, nivel: Math.max(it0.nivel, gi.nivel), rotulo: it0.nivel > 0 ? it0.rotulo : gi.rotulo, direta: it0.nivel > 0 ? it0.direta : true }; const ctxTxt = (contexto || '') + ' ' + (texto || '');
     const tipoTxt = tipoDe(texto); const tipo = tipoTxt || tipoDe(contexto || '') || null; const a = areaHa(texto) || null; const fx = faixaHa(texto); const valor = (/r\$|reais|milh|mil\b/i.test(texto) ? valorBR(texto) : null); const cid = (L.findCity(String(texto)) || null);
     const pubCid = cidadePub || L.findCity(String(contexto || '')); const cidade = cid ? cid[0] + ' ' + cid[1] : (pubCid ? pubCid[0] + ' ' + pubCid[1] : ''); const localTipo = cid ? 'declarada' : pubCid ? 'publicacao' : 'desconhecida';
-    const cont = contatosNoTexto(texto); const tmp = classificarComprador({ texto, intencao: it.nivel, dataISO, contato: cont });
+    const cont = contatosNoTexto(texto); const tmp = classificarComprador({ texto, intencao: it.nivel, dataISO, contato: cont, forteLex: gi.forte, familias: gi.familias });
     return { id: 'c' + hash(plataforma + '|' + (perfil || nome || '') + '|' + norm(texto).slice(0, 160)), nome: nome || 'Perfil sem nome público', perfil: perfil || '', plataforma, link: link || '', fonteUrl: fonteUrl || link || '', publicacao: publicacao || '', comentario: String(texto).slice(0, 600), data: dataISO || '', dataConhecida: !!dataISO, tipo, rural: RURAIS.has(tipo) || /(terra|rural|fazenda|sitio|chacara)/.test(norm(ctxTxt)), ha: fx ? fx.min : (a ? a.ha : null), haMin: a ? !!a.min : false, haFaixa: fx || null, finalidade: finalidadeDe(texto), caracteristicas: caracteristicasDe(texto), intencaoDireta: it.direta !== false, confirmado: it.direta !== false && it.nivel >= 55, campos: { tipo: tipoTxt ? 'dita pela própria pessoa' : tipo ? 'inferido pela IA (do título da publicação)' : 'não identificado', area: a || fx ? 'dita pela própria pessoa' : 'não identificado', local: cid ? 'dita pela própria pessoa' : pubCid ? 'inferido (local da publicação)' : 'não identificado', preco: valor ? 'dito pela própria pessoa' : 'não identificado', contato: cont.telefones.length || cont.emails.length ? 'encontrado em fonte pública' : 'não identificado' }, historico: [], preco: valor, cidade, uf: cidade ? cidade.split(' ').pop() : '', localTipo, intencao: it.nivel, intencaoNivel: NIVEIS(it.nivel), sinais: it.rotulo, temp: tmp.temp, justificativa: tmp.justificativa + ' Sinais: ' + it.rotulo + '.', contato: { telefones: cont.telefones, emails: cont.emails, origem: cont.telefones.length || cont.emails.length ? 'escrito pela própria pessoa no comentário' : '', status: cont.telefones.length || cont.emails.length ? 'encontrado' : 'não encontrado — use o link da publicação para conferir' }, origem: origem || '', confianca: confianca || 'média', consultadoEm: new Date().toISOString(), status: 'novo', favorito: false, obs: '', avisos: avisos || [] };
   }
   adicionarLeads(lista) { // evita duplicidade da mesma pessoa/manifestação; mesma pessoa em outra manifestação = histórico
@@ -212,7 +212,7 @@ class Prospeccao {
     }
     this.reclassificar(); this._save(); try { for (const id of vistos) this.act.oport.aoMudar('lead', id); } catch (e) { /* ok */ } return { novos, repetidos, ids: vistos };
   }
-  reclassificar(agora) { for (const l of this.d.compradores) { const t = classificarComprador({ texto: l.comentario, intencao: l.intencao, dataISO: l.dataConhecida ? l.data : null, contato: l.contato, agora }); l.temp = t.temp; l.justificativa = t.justificativa + ' Sinais: ' + l.sinais + '.'; } }
+  reclassificar(agora) { for (const l of this.d.compradores) { const g = IL.avaliar(l.comentario); l.forteLex = g.forte; l.familias = g.familias; const mexido = l.favorito || (l.status && l.status !== 'novo'); l.ruido = !g.ok && !mexido; l.motivoRuido = l.ruido ? g.motivo : ''; const t = classificarComprador({ texto: l.comentario, intencao: l.intencao, dataISO: l.dataConhecida ? l.data : null, contato: l.contato, agora, forteLex: g.forte, familias: g.familias }); l.temp = t.temp; l.justificativa = t.justificativa + ' Sinais: ' + l.sinais + '.'; } }
   importarComentarios({ texto, link = '', plataforma = '', data = '', publicacao = '', tipoImovel = '', cidade = '' }) {
     // um comentário por linha: "Nome: comentário" ou "Nome | 12/03/2026 | comentário"
     const plat = plataforma || plataformaDe(link); const linhas = String(texto || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean); const out = []; let lidos = 0; const sem = [];
@@ -225,7 +225,7 @@ class Prospeccao {
   }
   _data(s) { if (!s) return ''; const t = String(s).trim(); let m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t); if (m) return new Date(Date.UTC(+m[3], +m[2] - 1, +m[1], 12)).toISOString(); m = /^\d{4}-\d{2}-\d{2}/.exec(t); if (m) { const d = Date.parse(t); return Number.isFinite(d) ? new Date(d).toISOString() : ''; } return ''; }
   listarLeads(f = {}) {
-    let r = this.d.compradores.slice(); const has = (a) => Array.isArray(a) && a.length;
+    let r = this.d.compradores.filter((x) => f.incluirRuido || !x.ruido); const has = (a) => Array.isArray(a) && a.length;
     if (has(f.temp)) r = r.filter((x) => f.temp.includes(x.temp)); if (f.tipo) r = r.filter((x) => x.tipo === f.tipo); if (f.plataforma) r = r.filter((x) => x.plataforma === f.plataforma);
     if (f.cidade) r = r.filter((x) => norm(x.cidade).includes(norm(f.cidade))); if (f.origem) r = r.filter((x) => norm(x.origem).includes(norm(f.origem))); if (f.favorito) r = r.filter((x) => x.favorito); if (f.status) r = r.filter((x) => x.status === f.status);
     if (f.desde) r = r.filter((x) => x.data && x.data >= f.desde); if (f.q) r = r.filter((x) => norm(x.nome + ' ' + x.comentario + ' ' + x.publicacao).includes(norm(f.q)));
@@ -420,4 +420,4 @@ class Prospeccao {
   }
   agendar() { if (this.timer) return; this.timer = setInterval(() => { for (const s of this.d.pesquisasSalvas) { if (!s.auto || s.estado !== 'ativo') continue; const ult = s.ultimaVerificacao ? Date.parse(s.ultimaVerificacao) : 0; if (Date.now() - ult >= s.intervaloH * 36e5) { try { this.verificar(s.id); } catch (e) { /* tenta depois */ } } } try { const yc = this.act.store.config.youtube || {}; const u = this.yl.ultimo; if (yc.apiKey && (yc.canais || []).length && (!u || u.cota || Date.now() - Date.parse(u.quando) >= 12 * 36e5) && !(this.yl.retomaEm && Date.now() < Date.parse(this.yl.retomaEm))) this.iniciarYoutube(); } catch (e) { /* tenta depois */ } }, 30 * 60 * 1000); if (this.timer.unref) this.timer.unref(); }
 }
-module.exports = { classificarComprador, kmDe, pontuar, faixaHa, finalidadeDe, Prospeccao, intencao, temperatura, compat, interpretar, areaHa, tipoDe, raioDe, contatosNoTexto, ROT_TEMP, HA_ALQ };
+module.exports = { classificarComprador, interesse: IL, kmDe, pontuar, faixaHa, finalidadeDe, Prospeccao, intencao, temperatura, compat, interpretar, areaHa, tipoDe, raioDe, contatosNoTexto, ROT_TEMP, HA_ALQ };
