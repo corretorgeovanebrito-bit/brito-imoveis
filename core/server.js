@@ -32,7 +32,7 @@ function publicConfig(store) {
   };
 }
 
-function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui'), fetchImpl, agendador = false, onAviso, updater, mcp, escolherPasta, abrirWhatsapp, claudeConfigPath, licenca: licOpts, voz: voxOpts, navegador } = {}) {
+function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui'), fetchImpl, agendador = false, onAviso, updater, mcp, escolherPasta, abrirWhatsapp, claudeConfigPath, licenca: licOpts, voz: voxOpts, navegador, studio: studioOpts } = {}) {
   const store = new Store(dataDir);
   const ai = new AI(store, fetchImpl);
   const act = new Actions(store, ai, fetchImpl);
@@ -64,7 +64,8 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
   const lic = new Licenca(dataDir, { fetchImpl, ...(licOpts || {}) });
   const mascara = (v) => (v ? '••••' + String(v).slice(-4) : '');
   act.ferramentas = require('./ferramentas').criar({ store, act, imv, agenda });
-  const studio = new (require('./studio').Studio)({ dataDir, ffmpeg: (voxOpts && voxOpts.ffmpegStudio !== undefined) ? voxOpts.ffmpegStudio : undefined }); act.studio = studio;
+  const studio = new (require('./studio').Studio)({ dataDir, ffmpeg: studioOpts && studioOpts.ffmpeg, renderTextos: studioOpts && studioOpts.renderTextos }); act.studio = studio;
+  studio.deps = { imv, empresa: () => ({ whatsapp: store.config.whatsappImobiliaria || '', creci: (store.config.empresa || {}).creci || '' }) };
   act.ponte = new (require('./ponte').Ponte)({ dataDir, versao: require('../package.json').version, tools: require('../mcp/brito-mcp.js') });
   if (agendador) store.onSave = () => bk.agendar();
   const server = http.createServer(async (req, res) => {
@@ -179,6 +180,9 @@ function start({ dataDir, port = 47890, uiDir = path.join(__dirname, '..', 'ui')
         const sub = p.slice('/api/studio/'.length); let mm;
         if (sub === 'estado' && m === 'GET') return json(res, 200, studio.estado());
         if (sub === 'projetos' && m === 'GET') return json(res, 200, { projetos: studio.listar() });
+        if (sub === 'comando' && m === 'POST') { const b = await body(req, 4e6); const ia = String(b._ia || 'Gbizinho'); delete b._ia; return json(res, 200, await studio.comando(b, ia)); }
+        if ((mm = /^atual\/([\w-]+)$/.exec(sub)) && m === 'POST') { studio.setAtual(mm[1]); return json(res, 200, { ok: true }); }
+        if ((mm = /^projeto\/([\w-]+)\/rev$/.exec(sub)) && m === 'GET') return json(res, 200, studio.rev(mm[1]));
         if (sub === 'projeto' && m === 'POST') return json(res, 200, { projeto: studio.novo(await body(req)) });
         if ((mm = /^projeto\/([\w-]+)$/.exec(sub))) {
           if (m === 'GET') return json(res, 200, { projeto: studio.ler(mm[1]) });

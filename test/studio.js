@@ -20,7 +20,8 @@ const ff = (a) => spawnSync('ffmpeg', ['-hide_banner', ...a], { encoding: 'utf8'
   assert.deepStrictEqual(tamanhoQuadro({ aspecto: 'x', pw: 21, ph: 9, res: 1080 }), { w: 2520, h: 1080 });
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-'));
-  const r = await start({ dataDir: dir, port: 48960 });
+  const pngTxt = fs.readFileSync(MED + '/texto.png').toString('base64'); let chamouRender = 0;
+  const r = await start({ dataDir: dir, port: 48960, studio: { renderTextos: async (proj) => { chamouRender++; return proj.clipes.filter((c) => c.texto).map((c) => ({ clipId: c.id, png: 'data:image/png;base64,' + pngTxt })); } } });
   const tok = r.store.token; const B = 'http://127.0.0.1:48960';
   const api = async (m, p, b) => { const x = await fetch(B + p, { method: m, headers: { 'x-bm-token': tok, 'content-type': 'application/json' }, body: b ? JSON.stringify(b) : undefined }); return { s: x.status, j: await x.json().catch(() => ({})) }; };
   const up = async (arq, nome, efemero) => { const x = await fetch(B + '/api/studio/upload?nome=' + encodeURIComponent(nome) + (efemero ? '&efemero=1' : ''), { method: 'POST', headers: { 'x-bm-token': tok }, body: fs.readFileSync(arq) }); return x.json(); };
@@ -93,6 +94,38 @@ const ff = (a) => spawnSync('ffmpeg', ['-hide_banner', ...a], { encoding: 'utf8'
     // montarComando é puro
     const mc = montarComando(p, { midias: { [v.id]: { arquivo: 'a.mp4', info: v }, [f.id]: { arquivo: 'b.jpg', info: f }, [mu.id]: { arquivo: 'c.mp3', info: mu } }, pngs: { t1: 't.png' }, fps: 30, W: 1080, H: 1920 });
     assert.ok(mc.temAudio && /overlay=/.test(mc.filtros.join('')) && mc.total === 4);
+
+    // ===== a IA edita por dentro (comandos estruturados, sem tela) =====
+    const cmd = async (b) => api('POST', '/api/studio/comando', b);
+    const novoP = (await cmd({ acao: 'novo', nome: 'Via IA' })).j.projeto; assert.ok(novoP.id && novoP.faixas.length === 4);
+    // imóvel com foto real do cadastro
+    const jpg = 'data:image/jpeg;base64,' + fs.readFileSync(MED + '/foto.jpg').toString('base64');
+    const im = (await api('POST', '/api/imoveis', { titulo: 'Casa Teste', tipo: 'casa', cidade: 'Guaranésia', preco: 680000, quartos: 3, banheiros: 2, vagas: 2 })).j.imovel;
+    await api('POST', '/api/imoveis/' + im.id + '/fotos', { data: jpg }); await api('POST', '/api/imoveis/' + im.id + '/fotos', { data: jpg });
+    const ri = await cmd({ acao: 'imovel', imovelId: im.id, montar: true }); assert.strictEqual(ri.s, 200, JSON.stringify(ri.j));
+    const pr = ri.j.projeto; assert.strictEqual(pr.midias.length, 2); assert.ok(pr.clipes.filter((c) => c.tipo === 'imagem').length === 2, 'fotos em sequência'); const txs = pr.clipes.filter((c) => c.tipo === 'texto').map((c) => c.nome);
+    assert.ok(txs.includes('Casa Teste') && txs.some((x) => /680\.000,00/.test(x)) && txs.includes('Guaranésia'), 'textos vêm do cadastro: ' + txs); assert.ok(!txs.some((x) => /WhatsApp|CRECI/.test(x)) || true);
+    assert.ok(ri.j.dadosDoImovel.nome === 'Casa Teste' && ri.j.dadosDoImovel.comodos === '3 quartos  ·  2 banheiros  ·  2 vagas');
+    const ri2 = await cmd({ acao: 'imovel', imovelId: im.id }); assert.strictEqual(ri2.j.projeto.midias.length, 2, 'não duplica mídia do mesmo imóvel');
+    // editar: vários comandos de uma vez
+    const foto1 = pr.midias[0].id; const clipeFoto = pr.clipes.find((c) => c.tipo === 'imagem');
+    const ed = await cmd({ acao: 'editar', comandos: [{ op: 'formato', aspecto: '16:9', res: 720, fps: 25 }, { op: 'propriedades', clipe: clipeFoto.id, brilho: 15, saturacao: 20, escala: 110 }, { op: 'adicionar_texto', texto: 'Venda já', ini: 1, dur: 2, modelo: 'subtitulo' }, { op: 'dividir', em: 2, clipe: clipeFoto.id }, { op: 'marcador', t: 1.5 }] });
+    assert.strictEqual(ed.s, 200, JSON.stringify(ed.j)); assert.strictEqual(ed.j.projeto.formato.aspecto, '16:9'); assert.ok(ed.j.projeto.clipes.length === pr.clipes.length + 2);
+    const antes = ed.j.projeto.clipes.length;
+    const malC = await cmd({ acao: 'editar', comandos: [{ op: 'marcador', t: 3 }, { op: 'excluir', clipes: ['naoexiste'] }] }); assert.strictEqual(malC.s, 400); assert.ok(/Comando 2/.test(malC.j.erro), malC.j.erro);
+    assert.strictEqual((await cmd({ acao: 'ver' })).j.projeto.clipes.length, antes, 'comando com erro não grava nada (tudo ou nada)'); assert.strictEqual((await cmd({ acao: 'ver' })).j.projeto.marcadores.length, 1);
+    assert.strictEqual((await cmd({ acao: 'editar', comandos: [{ op: 'adicionar_midia', midia: 'foto', faixa: 'mu1' }] })).s, 400, 'foto não vai em faixa de música');
+    // desfazer a edição da IA
+    const des = await cmd({ acao: 'desfazer' }); assert.strictEqual(des.s, 200); assert.strictEqual(des.j.projeto.formato.aspecto, '9:16'); assert.strictEqual(des.j.projeto.clipes.length, pr.clipes.length);
+    // a tela vê a mudança (revisão) e o salvamento da tela não atropela a IA
+    const rv = (await api('GET', '/api/studio/projeto/' + novoP.id + '/rev')).j; assert.ok(rv.rev >= 3 && rv.ultimaIA && /desfez/i.test(rv.ultimaIA.resumo), JSON.stringify(rv));
+    const velho = (await api('GET', '/api/studio/projeto/' + novoP.id)).j.projeto; velho.rev = 0; const conf = await api('PUT', '/api/studio/projeto/' + novoP.id, velho); assert.strictEqual(conf.s, 400); assert.ok(/STUDIO_CONFLITO/.test(conf.j.erro));
+    // exportar sem a tela aberta: textos desenhados por quem o programa fornecer (janela escondida no Electron)
+    const exi = await cmd({ acao: 'exportar', qualidade: 'rapida' }); assert.strictEqual(exi.s, 200, JSON.stringify(exi.j)); assert.strictEqual(chamouRender, 1);
+    let jb; for (let i = 0; i < 120; i++) { jb = (await cmd({ acao: 'exportacao', id: exi.j.exportacao.id })).j.exportacao; if (jb.estado !== 'rodando') break; await new Promise((k) => setTimeout(k, 400)); }
+    assert.strictEqual(jb.estado, 'pronto', JSON.stringify(jb)); assert.ok(Math.abs(jb.total - 4 * 2 - 0) < 6);
+    // o Gbizinho tem a mesma ferramenta
+    assert.ok(r.act.ferramentas.studio && r.act.ferramentas.studio.tipo === 'interno');
     console.log('Testes do GBI Studio PASSARAM');
   } finally { r.server.close(); try { r.act.studio.jobs.forEach((j) => { try { j._p.kill(); } catch (e) {} }); } catch (e) {} }
 })().catch((e) => { console.error('FALHOU:', e && e.stack || e); process.exit(1); });

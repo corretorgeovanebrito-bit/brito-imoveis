@@ -18,16 +18,18 @@ const GRUPOS = { // o que a IA online pode fazer (cada grupo liga/desliga sozinh
   contratos: { rotulo: 'Gerar contratos e mensagens', obs: 'Mensagens só são preparadas; você é quem envia.', tools: ['bm_contrato', 'bm_mensagem'] },
   divulgar: { rotulo: 'Divulgar imóveis', obs: 'Publicar para o público sempre pede a sua permissão no programa.', tools: ['bm_divulgar'] },
   caixa: { rotulo: 'Lançar no caixa (finanças)', obs: '', tools: ['bm_caixa_lancar'] },
+  studio: { rotulo: 'Editar vídeos no GBI Studio (por dentro, sem mexer no mouse)', obs: 'Cria e edita projetos e exporta o MP4. Cada edição fica registrada e pode ser desfeita.', tools: ['studio'] },
 };
 const LEITURA = GRUPOS.consultar.tools;
 const ESPERAS = [2000, 5000, 10000, 30000];
 const INSTRUCOES = 'GBI IMOB: programa de uma corretora de imóveis (Brito Imóveis, Guaranésia-MG), aberto no computador do corretor. Você trabalha JUNTO com o Gbizinho, o assistente do programa.\n' +
   'REGRA PRINCIPAL: para qualquer pedido do corretor (buscar vendedores ou compradores, oportunidades da carteira, leilões, cadastrar, agenda, imóveis, mensagens, contratos, caixa), chame a ferramenta "gbizinho" com o pedido em português, como o corretor falou. Ele executa sozinho por dentro do programa; buscas longas continuam em segundo plano e você acompanha com "gbizinho_tarefas".\n' +
+  'VÍDEOS: para criar ou editar vídeo no GBI Studio use a ferramenta "studio" (é o editor do Gbizinho, por dentro do programa). Fluxo: acao "ver"; acao "imovel" com montar:true para trazer as fotos e dados reais de um imóvel; acao "editar" com uma lista de comandos; acao "exportar". Tudo pode ser desfeito com acao "desfazer".\n' +
   'NUNCA use controle do computador, mouse, teclado ou captura de tela para o GBI IMOB, e não peça acesso ao computador.\n' +
   'O que altera dados ou publica fica como proposta aguardando o "Permitir" do corretor no programa: avise que está aguardando. Mensagens de WhatsApp só são preparadas; quem envia é o corretor.\n' +
   'Nunca invente telefone, e-mail, nome, valor ou localização; o que faltar, diga que falta. Só informação pública. Responda em português simples e curto, e diga o que o Gbizinho encontrou ou fez.';
 const ABA_BM = { bm_listar: 'cart', bm_cadastrar: 'cart', bm_mudar_etapa: 'cart', bm_parceiro: 'cart', bm_descartar: 'cart', bm_cruzamentos: 'match', bm_varredura: 'scan', bm_agenda: 'ag', bm_agenda_criar: 'ag', bm_imoveis: 'imv', bm_imovel_cadastrar: 'imv', bm_contrato: 'ctr', bm_mensagem: 'ctr', bm_caixa_lancar: 'fin', bm_caixa_fluxo: 'fin' };
-const RESUMO = { gbizinho: 'pediu ao Gbizinho', gbizinho_tarefas: 'olhou as tarefas em andamento', bm_listar: 'consultou a carteira', bm_cadastrar: 'cadastrou alguém', bm_mudar_etapa: 'mudou uma etapa', bm_cruzamentos: 'consultou os cruzamentos', bm_varredura: 'iniciou uma varredura', bm_parceiro: 'cadastrou um parceiro', bm_descartar: 'descartou um registro', bm_avisos: 'consultou os avisos', bm_agenda: 'consultou a agenda', bm_agenda_criar: 'criou um compromisso', bm_divulgar: 'preparou uma divulgação', bm_imoveis: 'consultou os imóveis', bm_imovel_cadastrar: 'cadastrou um imóvel', bm_contrato: 'montou um contrato', bm_mensagem: 'preparou uma mensagem', bm_caixa_lancar: 'lançou no caixa', bm_caixa_fluxo: 'consultou o caixa' };
+const RESUMO = { studio: 'editou no GBI Studio', gbizinho: 'pediu ao Gbizinho', gbizinho_tarefas: 'olhou as tarefas em andamento', bm_listar: 'consultou a carteira', bm_cadastrar: 'cadastrou alguém', bm_mudar_etapa: 'mudou uma etapa', bm_cruzamentos: 'consultou os cruzamentos', bm_varredura: 'iniciou uma varredura', bm_parceiro: 'cadastrou um parceiro', bm_descartar: 'descartou um registro', bm_avisos: 'consultou os avisos', bm_agenda: 'consultou a agenda', bm_agenda_criar: 'criou um compromisso', bm_divulgar: 'preparou uma divulgação', bm_imoveis: 'consultou os imóveis', bm_imovel_cadastrar: 'cadastrou um imóvel', bm_contrato: 'montou um contrato', bm_mensagem: 'preparou uma mensagem', bm_caixa_lancar: 'lançou no caixa', bm_caixa_fluxo: 'consultou o caixa' };
 
 // ---- WebSocket cliente mínimo (RFC 6455): texto, ping/pong, fechamento, fragmentação ----
 class WS {
@@ -98,6 +100,7 @@ class Ponte {
     if (this.cfg.site === 'https://britoimoveisminas.com.br') this.cfg.site = SITE_PADRAO; // endereço antigo (sem www)
     if (!this.cfg.perm || typeof this.cfg.perm !== 'object') this.cfg.perm = { consultar: true };
     if (this.cfg.perm.gbizinho === undefined) this.cfg.perm.gbizinho = true;
+    if (this.cfg.perm.studio === undefined) this.cfg.perm.studio = true;
     if (this.cfg.alterar === true) { for (const g of Object.keys(GRUPOS)) this.cfg.perm[g] = true; delete this.cfg.alterar; } // versão 0.51.0 tinha uma chave só
     this.clientes = new Map(); this.atividade = []; this.seq = 0; this.chatId = '';
     this.extras = this._extras();
@@ -134,6 +137,9 @@ class Ponte {
           this._ev.aba = busca ? 'scan' : this._abaPorPassos(r.passos); this._ev.modo = busca ? (busca.tipo === 'compra' ? 'compra' : 'venda') : '';
           return { resposta: r.resposta, estado: r.estado || '', propostasAguardandoPermitir: (r.propostas || []).map((x) => ({ id: x.id, texto: x.texto || x.descricao || x.resumo || x.titulo || '' })), buscaIniciada: busca ? { id: busca.id, titulo: busca.titulo, andamento: busca.fim ? 'terminou' : (busca.pct || 0) + '%' } : null, aviso: (r.propostas || []).length ? 'Há ação aguardando o Permitir do corretor no programa.' : '' };
         } },
+      { name: 'studio', description: 'EDITOR DE VÍDEO do programa (GBI Studio), usado por dentro, sem mouse, sem teclado e sem tela. Use SEMPRE esta ferramenta para criar/editar vídeo de imóvel. Parâmetro "acao": "projetos" (lista), "novo" {nome}, "usar" {projetoId}, "ver" (mostra mídias, faixas e clipes com ids), "imovel" {imovelId ou texto, montar:true} (traz fotos/vídeos e dados REAIS do imóvel e monta a sequência com nome, local, preço e contato), "editar" {comandos:[...]}, "desfazer" (desfaz a última edição da IA), "exportar" {qualidade:rapida|boa|maxima, nome, formato:{aspecto,res,fps}}, "exportacao" {id}, "cancelar" {id}. Comandos de "editar" (campo "op"): adicionar_midia {midia (id, nome ou número), faixa?, ini?, dur?, corte?}; sequencia {midias:[...], dur_foto?}; adicionar_texto {texto, ini, dur, modelo: titulo|subtitulo|preco|local|contato|livre, y?, tam?, cor?, fundo?, fundoOp?}; dividir {em (segundos), clipe?}; excluir {clipes:[ids], juntar?}; mover {clipe, ini, faixa?}; aparar {clipe, ini?, dur?}; propriedades {clipe|clipes, escala, x, y, rot, op, brilho, contraste, saturacao, vol, vel, fadeIn, fadeOut, ajuste:cobrir|conter}; texto {clipe, t, tam, cor, fonte, neg, fundo, fundoOp, alin}; formato {aspecto:9:16|16:9|1:1|4:5, res:720|1080|1440|2160, fps:24|25|30|50|60}; marcador {t}; faixa_add {tipo:video|texto|audio|musica}; faixa {faixa, bloquear, ocultar, mudo}; nome {nome}. Nunca invente dados do imóvel: só o que está no cadastro. Ainda não existem no Studio: transições, efeitos, legendas automáticas, música pronta e edição por IA de cenas.',
+        inputSchema: { type: 'object', properties: { acao: { type: 'string' }, projetoId: { type: 'string' }, nome: { type: 'string' }, imovelId: { type: 'string' }, texto: { type: 'string' }, montar: { type: 'boolean' }, dur_foto: { type: 'number' }, comandos: { type: 'array', items: { type: 'object' } }, qualidade: { type: 'string' }, formato: { type: 'object' }, id: { type: 'string' } }, required: ['acao'] },
+        run: async (a) => { const r = await api('POST', '/api/studio/comando', { ...a, _ia: this._ev && this._ev.ia }); this._ev.aba = 'studio'; const acao = String(a.acao || ''); this._ev.resumo = { editar: 'editou o vídeo no GBI Studio', imovel: 'trouxe o imóvel para o GBI Studio', exportar: 'iniciou a exportação do vídeo', desfazer: 'desfez uma edição no GBI Studio', novo: 'criou um projeto no GBI Studio' }[acao] || ''; return r; } },
       { name: 'gbizinho_tarefas', description: 'Mostra as buscas e tarefas em andamento no programa, com a porcentagem e a etapa atual. Use para acompanhar o que o Gbizinho está fazendo.', inputSchema: { type: 'object', properties: {} },
         run: async () => { const r = await api('GET', '/api/prospeccao/tarefas'); this._ev.aba = 'scan'; return { tarefas: (r.tarefas || []).slice(0, 10).map((t) => ({ id: t.id, titulo: t.titulo, tipo: t.tipo, andamento: t.fim ? 'terminou' : (t.pct || 0) + '%', etapa: t.etapa, erro: t.erro || '', resultado: t.resultado || '' })) }; } },
     ];
@@ -175,10 +181,10 @@ class Ponte {
     const t = this._ferramentas().find((x) => x.name === m.tool);
     if (!t) { const existe = [...this.tools.TOOLS, ...this.extras].some((x) => x.name === m.tool); return resp({ ok: false, error: existe ? 'Esta ação está desligada para a IA online. Ligue em Conexões com IA, no GBI IMOB.' : 'Ferramenta desconhecida.' }); }
     this.chamadas++; this.ultima = new Date().toISOString(); this._viuCliente(this._nomeDe(m), true);
-    this._ev = { aba: ABA_BM[t.name] || '', modo: '' }; const ev = this._ev; const ia = String(this._nomeDe(m) || '').slice(0, 40);
+    this._ev = { aba: ABA_BM[t.name] || '', modo: '' }; const ev = this._ev; const ia = String(this._nomeDe(m) || '').slice(0, 40); ev.ia = ia;
     try {
       const r = await Promise.race([t.run(m.args && typeof m.args === 'object' ? m.args : {}), new Promise((_, no) => setTimeout(() => no(new Error('O programa demorou para responder.')), this.tempoMax))]);
-      this._evento(ia, t.name, RESUMO[t.name] || t.name, ev.aba, ev.modo);
+      this._evento(ia, t.name, ev.resumo || RESUMO[t.name] || t.name, ev.aba, ev.modo);
       resp({ ok: true, content: [{ type: 'text', text: JSON.stringify(r, null, 1) }] });
     } catch (e) { resp({ ok: false, error: String(e.message || e).slice(0, 500) }); }
   }

@@ -266,8 +266,8 @@ async function salvarAgora() {
   if (!P) return; clearTimeout(tSave);
   if (salvando) { tSave = setTimeout(salvarAgora, 600); return; }
   salvando = true;
-  try { await api("PUT", "/api/studio/projeto/" + P.id, P); sujo = false; svEstado("", "Salvo automaticamente"); }
-  catch (e) { svEstado("err", "Não salvou: " + e.message); }
+  try { const r = await api("PUT", "/api/studio/projeto/" + P.id, P); P.rev = r.rev; sujo = false; svEstado("", "Salvo automaticamente"); }
+  catch (e) { if (/STUDIO_CONFLITO/.test(e.message)) { salvando = false; await recarregar(true); return; } svEstado("err", "Não salvou: " + e.message); }
   salvando = false;
 }
 function mudou(leve) { if (!leve) { renderTimeline(); renderProps(); } atualizarRodape(); draw(t); agendarSalvar(); }
@@ -823,7 +823,7 @@ async function abrirProjeto(id) {
   let p; try { p = (await api("GET", "/api/studio/projeto/" + id)).projeto; } catch (e) { return toast(e.message, true); }
   p.formato = Object.assign({ aspecto: "9:16", res: 1080, fps: 30 }, p.formato || {}); p.marcadores = p.marcadores || []; p.midias = p.midias || []; for (const c of p.clipes) { if (c.faixa == null) c.faixa = p.faixas[0].id; }
   if (playing) tocar(); for (const e of ELS.values()) { try { e.pause(); e.removeAttribute("src"); e.load(); } catch (x) { /* ok */ } } ELS.clear(); IMGS.clear();
-  P = p; MED = new Map(P.midias.map((m) => [m.id, m])); sel = new Set(); UNDO = []; REDO = []; t = 0; sujo = false; try { localStorage.setItem("gbi-studio-ult", P.id); } catch (e) { /* ok */ }
+  P = p; MED = new Map(P.midias.map((m) => [m.id, m])); sel = new Set(); UNDO = []; REDO = []; t = 0; sujo = false; try { localStorage.setItem("gbi-studio-ult", P.id); } catch (e) { /* ok */ } api("POST", "/api/studio/atual/" + P.id).catch(() => {});
   for (const m of P.midias) if (m.tipo === "audio" || m.temAudio) peaksDe(m.id);
   svEstado("", "Salvo automaticamente"); zoom = clamp(($("#tls").clientWidth - 220) / Math.max(total() + 2, 12), 20, 140); const z = $("#zr"); if (z) z.value = zoom;
   renderRail(); renderLeft(); renderTimeline(); renderProps(); atualizarRodape(); draw(0);
@@ -862,8 +862,29 @@ $("#b-sair").onclick = async () => { await salvarAgora(); if (parent !== window)
 addEventListener("beforeunload", () => { if (sujo && P) { try { navigator.sendBeacon && 0; } catch (e) { /* ok */ } } });
 $("#s-prev").value = CFG.previa;
 
+
+// ---------- a IA editou por dentro: o Studio acompanha ao vivo (sem ela mexer em nada na tela) ----------
+async function recarregar(conflito) {
+  if (!P) return; let p; try { p = (await api("GET", "/api/studio/projeto/" + P.id)).projeto; } catch (e) { return; }
+  p.formato = Object.assign({ aspecto: "9:16", res: 1080, fps: 30 }, p.formato || {}); p.marcadores = p.marcadores || []; p.midias = p.midias || [];
+  const tt = t; P = p; MED = new Map(P.midias.map((m) => [m.id, m])); sel = new Set([...sel].filter((id) => clipe(id))); UNDO = []; REDO = []; sujo = false;
+  for (const e of ELS.values()) { try { e.pause(); e.removeAttribute("src"); e.load(); } catch (x) { /* ok */ } } ELS.clear();
+  for (const m of P.midias) if (m.tipo === "audio" || m.temAudio) peaksDe(m.id);
+  renderLeft(); renderTimeline(); renderProps(); atualizarRodape(); irPara(tt); svEstado("", "Salvo automaticamente");
+  const u = P.ultimaIA; if (u) toast("🤖 " + (u.ia || "IA") + ": " + u.resumo + " (para voltar: Projetos › Versões, ou peça “desfazer”)"); else if (conflito) toast("Carreguei a versão mais nova do projeto.");
+}
+setInterval(async () => {
+  if (!P || document.hidden || salvando) return; try { const r = await api("GET", "/api/studio/projeto/" + P.id + "/rev"); if ((r.rev || 0) > (P.rev || 0)) { if (sujo) { await salvarAgora(); } else await recarregar(false); } } catch (e) { /* sem rede local: ignora */ }
+}, 2500);
+
 // ================= INÍCIO =================
+window.renderTextos = function (proj) {
+  const q = quadroDe(proj.formato); const out = [];
+  for (const c of proj.clipes || []) { const f = (proj.faixas || []).find((x) => x.id === c.faixa); if (!c.texto || !f || f.tipo !== "texto" || f.oculta) continue; const k = document.createElement("canvas"); k.width = q.w; k.height = q.h; desenharTexto(k.getContext("2d"), c, q.w, q.h, 1); out.push({ clipId: c.id, png: k.toDataURL("image/png") }); }
+  return out;
+};
 (async function init() {
+  if (/[?&]render=1/.test(location.search)) return;
   icons(document); $("#b-play").innerHTML = ic("play"); barraFerramentas(); renderRail();
   try {
     const e = await api("GET", "/api/studio/estado"); if (!e.ok) toast(e.erro, true);

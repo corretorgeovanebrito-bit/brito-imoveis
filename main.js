@@ -30,10 +30,11 @@ app.setPath('userData', path.join(app.getPath('appData'), 'brito-imoveis'));
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
-let win, wpp;
+let win, wpp, portaAtual = 47890;
 async function createWindow() {
   const { port } = await start({
     dataDir: app.getPath('userData'), agendador: true, updater,
+ studio: { renderTextos: async (proj) => { const w = new BrowserWindow({ show: false, width: 480, height: 320, webPreferences: { contextIsolation: true, sandbox: true, backgroundThrottling: false } }); try { await w.loadURL('http://127.0.0.1:' + portaAtual + '/studio?render=1'); return await w.webContents.executeJavaScript('window.renderTextos(' + JSON.stringify(proj) + ')'); } finally { if (!w.isDestroyed()) w.destroy(); } } },
     escolherPasta: async () => { const r = await dialog.showOpenDialog(win, { title: 'Escolha a pasta do Google Drive, OneDrive ou Dropbox', properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? '' : r.filePaths[0]; },
     navegador: require('./core/navegador').criarNavegador(() => new BrowserWindow({ show: false, width: 1200, height: 900, webPreferences: { partition: 'persist:busca', contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false } })),
     abrirWhatsapp: () => {
@@ -56,7 +57,7 @@ async function createWindow() {
   // links externos (WhatsApp, publicações) abrem no navegador padrão
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('http://127.0.0.1:')) { e.preventDefault(); if (url.startsWith('https://')) shell.openExternal(url); } });
-  win.loadURL('http://127.0.0.1:' + port + '/');
+  portaAtual = port; win.loadURL('http://127.0.0.1:' + port + '/');
   if (app.isPackaged) { setTimeout(() => updater.verificar(), 20000); setInterval(() => updater.verificar(), 6 * 3600 * 1000); }
 }
 

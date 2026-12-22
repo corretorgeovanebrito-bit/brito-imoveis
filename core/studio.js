@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
+const CMD = require('./studio_cmd');
 
 const EXT_IMG = ['.jpg', '.jpeg', '.png', '.webp', '.bmp'];
 const EXT_AUD = ['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac', '.wma', '.opus'];
@@ -173,7 +174,8 @@ function montarComando(proj, op) {
 }
 
 class Studio {
-  constructor({ dataDir, ffmpeg } = {}) {
+  constructor({ dataDir, ffmpeg, renderTextos } = {}) {
+    this.renderTextos = renderTextos || null; this.deps = {};
     this.raiz = path.join(dataDir, 'studio');
     this.dir = { midia: path.join(this.raiz, 'midia'), projetos: path.join(this.raiz, 'projetos'), versoes: path.join(this.raiz, 'versoes'), saida: path.join(this.raiz, 'exportados'), tmp: path.join(this.raiz, 'tmp'), lixeira: path.join(this.raiz, 'projetos', '_lixeira') };
     for (const d of Object.values(this.dir)) fs.mkdirSync(d, { recursive: true });
@@ -266,6 +268,9 @@ class Studio {
   salvar(id, p) {
     const arq = this._pArq(id);
     if (!p || typeof p !== 'object' || p.id !== id || !Array.isArray(p.clipes) || !Array.isArray(p.faixas)) throw new Error('Projeto inválido: nada foi gravado.');
+    let atual = null; try { atual = JSON.parse(fs.readFileSync(arq, 'utf8')); } catch (e) { /* projeto novo */ }
+    if (atual && (atual.rev || 0) > (p.rev || 0)) throw new Error('STUDIO_CONFLITO: a IA mexeu neste projeto enquanto você editava. Vou carregar a versão mais nova.');
+    p.rev = (atual ? (atual.rev || 0) : 0) + 1; if (atual) { p.historicoIA = atual.historicoIA || p.historicoIA; p.ultimaIA = atual.ultimaIA || p.ultimaIA; }
     p.atualizadoEm = new Date().toISOString();
     const tmp = arq + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(p)); fs.renameSync(tmp, arq);
     // histórico de versões: uma a cada 2 minutos, guarda as 12 últimas
@@ -275,12 +280,81 @@ class Studio {
       const ult = arqs.length ? Number(arqs[arqs.length - 1].replace('.json', '')) : 0;
       if (Date.now() - ult > 120000) { fs.writeFileSync(path.join(vd, Date.now() + '.json'), JSON.stringify(p)); for (const velho of arqs.slice(0, Math.max(0, arqs.length + 1 - 12))) fs.unlinkSync(path.join(vd, velho)); }
     } catch (e) { /* versões são extra */ }
-    return { ok: true, atualizadoEm: p.atualizadoEm };
+    return { ok: true, atualizadoEm: p.atualizadoEm, rev: p.rev };
   }
   versoes(id) { try { return fs.readdirSync(path.join(this.dir.versoes, id)).filter((x) => x.endsWith('.json')).sort().reverse().map((x) => ({ v: x.replace('.json', ''), quando: new Date(Number(x.replace('.json', ''))).toISOString() })); } catch (e) { return []; } }
   versao(id, v) { if (!/^\d+$/.test(v)) throw new Error('Versão inválida.'); return JSON.parse(fs.readFileSync(path.join(this.dir.versoes, id, v + '.json'), 'utf8')); }
   duplicar(id) { const p = this.ler(id); const q = this.novo({ nome: p.nome + ' (cópia)' }); const c = { ...JSON.parse(JSON.stringify(p)), id: q.id, nome: q.nome, criadoEm: q.criadoEm }; this.salvar(q.id, c); return c; }
   apagar(id) { const arq = this._pArq(id); if (!fs.existsSync(arq)) throw new Error('Projeto não encontrado.'); fs.renameSync(arq, path.join(this.dir.lixeira, id + '-' + Date.now() + '.json')); return { ok: true }; }
+
+
+  // ---------- a IA edita POR DENTRO (sem mouse e sem tela) ----------
+  atualId() { if (this._atual) return this._atual; try { this._atual = JSON.parse(fs.readFileSync(path.join(this.raiz, 'atual.json'), 'utf8')).id; } catch (e) { this._atual = ''; } return this._atual; }
+  setAtual(id) { this._atual = id; try { fs.writeFileSync(path.join(this.raiz, 'atual.json'), JSON.stringify({ id })); } catch (e) { /* ok */ } }
+  rev(id) { const p = this.ler(id); return { rev: p.rev || 0, ultimaIA: p.ultimaIA || null }; }
+  _snapIA(id) { const d = path.join(this.dir.versoes, id, 'ia'); fs.mkdirSync(d, { recursive: true }); fs.copyFileSync(this._pArq(id), path.join(d, Date.now() + '.json')); const L = fs.readdirSync(d).filter((x) => x.endsWith('.json')).sort(); for (const v of L.slice(0, Math.max(0, L.length - 30))) fs.renameSync(path.join(d, v), path.join(d, v + '.velho')); }
+  _gravarIA(p, resumo, ia) {
+    const atual = this.ler(p.id); p.rev = (atual.rev || 0) + 1; p.atualizadoEm = new Date().toISOString(); p.historicoIA = [...(atual.historicoIA || []), { quando: p.atualizadoEm, ia: ia || 'IA', resumo }].slice(-60); p.ultimaIA = { quando: p.atualizadoEm, ia: ia || 'IA', resumo };
+    const arq = this._pArq(p.id); const tmp = arq + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(p)); fs.renameSync(tmp, arq);
+  }
+  _miniatura(arq, info) {
+    try {
+      if (info.tipo === 'audio') return ''; const f = this.ff(); if (!f) return '';
+      const args = ['-hide_banner', '-loglevel', 'error']; if (info.tipo === 'video') args.push('-ss', String(Math.min(1, (info.dur || 2) * 0.1))); args.push('-i', arq, '-frames:v', '1', '-vf', 'scale=220:-2', '-f', 'image2pipe', '-c:v', 'mjpeg', '-q:v', '5', '-');
+      const r = spawnSync(f.caminho, args, { timeout: 20000, windowsHide: true, maxBuffer: 5e6 }); return r.status === 0 && r.stdout.length ? 'data:image/jpeg;base64,' + r.stdout.toString('base64') : '';
+    } catch (e) { return ''; }
+  }
+  _projetoAlvo(a) {
+    if (a.projetoId) return this.ler(String(a.projetoId));
+    const id = this.atualId(); if (id) { try { return this.ler(id); } catch (e) { /* sumiu */ } }
+    const L = this.listar(); if (L.length) return this.ler(L[0].id); return this.novo({ nome: 'Novo vídeo' });
+  }
+  async comando(a, ia) {
+    a = a || {}; const acao = String(a.acao || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const { imv, empresa } = this.deps; const emp = empresa ? empresa() : {};
+    if (acao === 'projetos') return { projetos: this.listar(), atual: this.atualId() };
+    if (acao === 'novo') { const p = this.novo({ nome: a.nome || 'Novo vídeo' }); this.setAtual(p.id); this._gravarIA(p, 'Criou o projeto "' + p.nome + '".', ia); return { feito: ['Projeto criado e aberto.'], projeto: CMD.descrever(this.ler(p.id)) }; }
+    if (acao === 'usar') { const p = this.ler(String(a.projetoId || '')); this.setAtual(p.id); return { projeto: CMD.descrever(p) }; }
+    if (acao === 'exportacao') { const j = this.verJob(String(a.id || '')); if (!j) throw new Error('Exportação não encontrada.'); return { exportacao: j, onde: j.estado === 'pronto' ? 'Pasta do Studio > exportados > ' + j.arquivo + '. O corretor baixa pelo botão Exportar do GBI Studio.' : '' }; }
+    if (acao === 'cancelar') { const j = this.cancelar(String(a.id || '')); if (!j) throw new Error('Exportação não encontrada.'); return { exportacao: j }; }
+    const p = this._projetoAlvo(a);
+    if (acao === 'ver' || !acao) return { projeto: CMD.descrever(p), dica: 'Para mexer: acao "editar" com "comandos" (lista). Para trazer as fotos de um imóvel: acao "imovel".' };
+    if (acao === 'desfazer') {
+      const d = path.join(this.dir.versoes, p.id, 'ia'); let L = []; try { L = fs.readdirSync(d).filter((x) => x.endsWith('.json')).sort(); } catch (e) { /* nada */ }
+      if (!L.length) throw new Error('Não há edição da IA para desfazer neste projeto.'); const arq = path.join(d, L[L.length - 1]); const o = JSON.parse(fs.readFileSync(arq, 'utf8'));
+      o.rev = p.rev || 0; this._gravarIA(o, 'Desfez a última edição da IA.', ia); fs.renameSync(arq, arq + '.usado'); return { feito: ['Última edição da IA desfeita.'], projeto: CMD.descrever(this.ler(p.id)) };
+    }
+    if (acao === 'editar') {
+      const cmds = Array.isArray(a.comandos) ? a.comandos : (a.comando ? [a.comando] : []); if (!cmds.length) throw new Error('Envie "comandos": uma lista, ex.: [{"op":"adicionar_texto","texto":"Casa à venda","ini":0,"dur":3,"modelo":"titulo"}].');
+      if (cmds.length > 60) throw new Error('No máximo 60 comandos por vez.'); const c = JSON.parse(JSON.stringify(p)); const feito = CMD.aplicar(c, cmds);
+      this._snapIA(p.id); this._gravarIA(c, feito.length > 1 ? feito.length + ' edições no vídeo (' + feito[0] + ')' : feito[0], ia); this.setAtual(p.id);
+      return { feito, projeto: CMD.descrever(this.ler(p.id)), aviso: 'Pode desfazer com acao "desfazer". O corretor vê o resultado ao abrir o GBI Studio.' };
+    }
+    if (acao === 'imovel') {
+      if (!imv) throw new Error('Imóveis indisponíveis.'); const norm = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); const todos = imv.list();
+      const i = a.imovelId ? todos.find((x) => x.id === a.imovelId) : todos.find((x) => norm(x.titulo).includes(norm(a.texto || a.nome || '@@'))) || (todos.length === 1 ? todos[0] : null);
+      if (!i) throw new Error('Imóvel não encontrado. Use bm_imoveis para ver os ids.'); const c = JSON.parse(JSON.stringify(p)); this._snapIA(p.id); const novas = []; const ja = new Set((c.midias || []).map((m) => m.origem).filter(Boolean));
+      for (const [lista, tipo] of [[i.fotos || [], 'foto'], [i.videos || [], 'video']]) for (const nome of lista) {
+        const chave = 'imovel:' + i.id + ':' + nome; if (ja.has(chave)) continue; const fp = tipo === 'video' ? imv.videoPath(i.id, nome) : imv.fotoPath(i.id, nome); if (!fp) continue;
+        const rec = this.copiarDe(fp, (tipo === 'video' ? 'video-' : 'foto-') + String(i.titulo || 'imovel').slice(0, 30) + require('path').extname(fp)); rec.origem = chave; rec.thumb = this._miniatura(this.arquivoDe(rec.id), rec); c.midias.push(rec); novas.push(rec.id);
+      }
+      c.imovelId = i.id; if (/^Novo v[ií]deo/i.test(c.nome)) c.nome = String(i.titulo).slice(0, 60); const feito = ['Trouxe ' + novas.length + ' arquivo(s) do imóvel "' + i.titulo + '" para a biblioteca (originais intactos).'];
+      if (a.montar) { const r = CMD.montarImovel(c, i, emp, { dur_foto: a.dur_foto }); feito.push('Montei a sequência: ' + r.fotos + ' foto(s)/vídeo(s), ' + r.duracao + ' s, com os dados que existem no cadastro (' + r.usou.join(', ') + ').'); }
+      this._gravarIA(c, feito.join(' '), ia); this.setAtual(c.id); return { feito, dadosDoImovel: CMD.dadosImovel(i, emp), projeto: CMD.descrever(this.ler(c.id)) };
+    }
+    if (acao === 'exportar') { const j = await this.exportarProjeto(p.id, { qualidade: a.qualidade, nome: a.nome, formato: a.formato }); this._gravarIA({ ...this.ler(p.id) }, 'Iniciou a exportação do MP4.', ia); return { exportacao: j, aviso: 'Acompanhe com acao "exportacao" e o id. Quando ficar "pronto", o arquivo está na pasta do Studio (exportados).' }; }
+    throw new Error('Ação desconhecida. Use: projetos, novo, usar, ver, imovel, editar, desfazer, exportar, exportacao, cancelar.');
+  }
+  // exporta sem a tela aberta: os textos são desenhados por uma janela escondida do programa
+  async exportarProjeto(id, opcoes = {}) {
+    const proj = this.ler(id); const textos = (proj.clipes || []).filter((c) => { const f = (proj.faixas || []).find((x) => x.id === c.faixa); return c.texto && f && f.tipo === 'texto' && !f.oculta; }); const pngs = {};
+    if (textos.length) {
+      if (!this.renderTextos) throw new Error('Este projeto tem textos, e o desenho dos textos não está disponível aqui.');
+      const fmt = { ...(proj.formato || {}), ...(opcoes.formato || {}) }; const r = await this.renderTextos({ ...proj, formato: fmt });
+      for (const x of r || []) { const pid = rid(); fs.writeFileSync(path.join(this.dir.tmp, pid + '.png'), Buffer.from(String(x.png).replace(/^data:image\/png;base64,/, ''), 'base64')); pngs[x.clipId] = pid; }
+    }
+    return this.exportar(proj, { ...opcoes, pngs });
+  }
 
   // ---------- exportação ----------
   exportar(proj, opcoes = {}) {
